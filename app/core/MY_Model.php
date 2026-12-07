@@ -292,8 +292,8 @@ class MY_Model extends CI_Model
 
 		$website_link = PATH;
 		$website_logo = get_option('website_logo', BASE."assets/images/logo.png");
-		$website_name = get_option("website_name", "SMM PANEL");
-		$copyright    = "&copy; 2019. ".get_option("website_name", "SMM PANEL");
+		$website_name = get_option("website_name", "SEGUE INSTAA");
+		$copyright    = "&copy; 2019. ".get_option("website_name", "SEGUE INSTAA");
 
 		/*----------  Need to replace subject, content or Not  ----------*/
 		if ($check_replace) {

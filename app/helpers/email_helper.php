@@ -9,14 +9,14 @@ if (!function_exists('getEmailTemplate')) {
 			switch ($key) {
 
 				case 'new_order_notification_send_to_customer':
-					$result->subject = "{{website_name}} -  Place order Successfully!";
-					$result->content = "<p><span xss='removed'>Hello there,</span></p> <p><span xss='removed'>Thank you for your purchase.</span></p> <p><span xss='removed'>You  have already placed order successfully in our servivce -  <strong>{{website_name}}</strong></span></p> <p><span xss='removed'>Below is your product delivery information:</span></p> <ul> <li><span xss='removed'>Email: <strong>{{customer_email}}</strong></span></li> <li><span xss='removed'>OrderID:<strong> {{order_id}}</strong></span></li> <li><span xss='removed'>Amount:<strong> {{amount}}</strong></span></li> <li><span xss='removed'>Package:<strong> {{package_name}}</strong></span></li> <li><span xss='removed'>Manage your order link<strong>: {{manage_orders_link}}</strong></span></li> </ul> <p><span xss='removed'>It has been a pleasure doing business with you. We wish you the best of luck.</span></p> <p><span xss='removed'>Thanks and Best Regards!</span></p>";
+					$result->subject = "{{website_name}} - Pedido realizado com sucesso!";
+					$result->content = "<p><span xss='removed'>Olá,</span></p> <p><span xss='removed'>Obrigado pela sua compra.</span></p> <p><span xss='removed'>Você realizou seu pedido com sucesso em nosso serviço - <strong>{{website_name}}</strong></span></p> <p><span xss='removed'>Veja abaixo as informações de entrega do seu produto:</span></p> <ul> <li><span xss='removed'>E-mail: <strong>{{customer_email}}</strong></span></li> <li><span xss='removed'>ID do pedido: <strong>{{order_id}}</strong></span></li> <li><span xss='removed'>Valor: <strong>{{amount}}</strong></span></li> <li><span xss='removed'>Pacote: <strong>{{package_name}}</strong></span></li> <li><span xss='removed'>Link para gerenciar seu pedido: <strong>{{manage_orders_link}}</strong></span></li> </ul> <p><span xss='removed'>Foi um prazer fazer negócios com você. Desejamos muito sucesso!</span></p> <p><span xss='removed'>Obrigado e até mais!</span></p>";
 					return $result;
 					break;
 
                 case 'new_order_notification_send_to_admin':
-                    $result->subject = "{{website_name}} -  New order successfully!";
-                    $result->content = '<p><span xss="removed">Hi Admin!</span></p> <p><span xss="removed">Someone have already placed order successfully in <strong>{{website_name}}</strong> with follow data:</span></p> <ul xss="removed"> <li><span xss="removed">Email: <strong>{{customer_email}}</strong></span></li> <li><span xss="removed">OrderID: <strong>{{order_id}}</strong></span></li> <li><span xss="removed">Amount:<strong> {{amount}}</strong></span></li> <li><span xss="removed">Package: <strong>{{package_name}}</strong></span></li> </ul>';
+                    $result->subject = "{{website_name}} - Novo pedido realizado com sucesso!";
+                    $result->content = '<p><span xss="removed">Olá, Admin!</span></p> <p><span xss="removed">Alguém realizou um pedido com sucesso em <strong>{{website_name}}</strong> com os seguintes dados:</span></p> <ul xss="removed"> <li><span xss="removed">E-mail: <strong>{{customer_email}}</strong></span></li> <li><span xss="removed">ID do pedido: <strong>{{order_id}}</strong></span></li> <li><span xss="removed">Valor: <strong>{{amount}}</strong></span></li> <li><span xss="removed">Pacote: <strong>{{package_name}}</strong></span></li> </ul>';
 
                     return $result;
                     break;
@@ -45,8 +45,8 @@ if (!function_exists('parse_merge_fields')) {
             "{{email_content}}" => $content,
             "{{website_logo}}"  => get_option('website_logo', BASE."assets/images/logo.png"),
             "{{website_link}}"  => PATH,
-            "{{website_name}}"  => get_option("website_name", "SMM PANEL"),
-            "{{copyright}}"     => "&copy; 2019. ".get_option("website_name", "SMM PANEL"),
+            "{{website_name}}"  => get_option("website_name", "SEGUE INSTAA"),
+            "{{copyright}}"     => "&copy; 2019. ".get_option("website_name", "SEGUE INSTAA"),
         );
 
         if (is_array($merge_fields)) {

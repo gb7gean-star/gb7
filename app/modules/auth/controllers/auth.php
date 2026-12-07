@@ -90,12 +90,12 @@ class auth extends MX_Controller {
 			/*----------  Send email notificaltion for Admin  ----------*/
 			if (get_option("is_new_user_email", '')) {
 				$subject = get_option('email_new_registration_subject', '');
-				$subject = str_replace("{{website_name}}", get_option("website_name", "SmartPanel"), $subject);
+				$subject = str_replace("{{website_name}}", get_option("website_name", "SEGUE INSTAA"), $subject);
 
 				$email_content = get_option('email_new_registration_content', '');
 				$email_content = str_replace("{{user_firstname}}", $user->first_name, $email_content);
 				$email_content = str_replace("{{user_lastname}}", $user->last_name, $email_content);
-				$email_content = str_replace("{{website_name}}", get_option("website_name", "SmartPanel"), $email_content);
+				$email_content = str_replace("{{website_name}}", get_option("website_name", "SEGUE INSTAA"), $email_content);
 				$email_content = str_replace("{{user_timezone}}", $user->timezone, $email_content);
 				$email_content = str_replace("{{user_email}}", $user->email, $email_content);
 

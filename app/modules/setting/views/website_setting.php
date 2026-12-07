@@ -22,23 +22,23 @@
               
               <div class="form-group">
                 <label class="form-label"><?php echo lang("website_name"); ?></label>
-                <input class="form-control" name="website_name" value="<?php echo strip_tags(get_option('website_name', "SmartStore")); ?>">
+                <input class="form-control" name="website_name" value="<?php echo strip_tags(get_option('website_name', "SEGUE INSTAA")); ?>">
               </div>  
 
               <div class="form-group">
                 <label class="form-label"><?php echo lang("website_description"); ?></label>
-                <textarea rows="8" name="website_desc" class="form-control"><?php echo strip_tags(get_option('website_desc', "SmartStore is the best option to get all social media services in website. Easy build Social Media Marketing Store with a unique design and business process automation")); ?>
+                <textarea rows="8" name="website_desc" class="form-control"><?php echo strip_tags(get_option('website_desc', "Compre seguidores, curtidas e visualizações no Instagram e TikTok de forma rápida e segura. Aumente seu engajamento facilmente no SEGUE INSTAA e veja resultados imediatos. Teste agora!")); ?>
                 </textarea>
               </div>
 
               <div class="form-group">
                 <label class="form-label"><?php echo lang("website_keywords"); ?></label>
-                <textarea rows="8" name="website_keywords" class="form-control"><?php echo strip_tags(get_option('website_keywords', "SmartStore, smm reseller panel, smmpanel, panelsmm, create smm store, business smm, socialmedia, instagram reseller panel, create smm store, resell smm services, smm store, start smm business, cheap smm business, buy instagram followers, instagram likes, facebook followers, facebook likes, twitter likes, youtube views, soundclound")); ?>
+                <textarea rows="8" name="website_keywords" class="form-control"><?php echo strip_tags(get_option('website_keywords', "segue instaa, segueinstaa, comprar seguidores Instagram, comprar seguidores TikTok, conseguir seguidores reais Instagram, seguidores reais TikTok, seguidores Instagram baratos, comprar likes Instagram, aumentar seguidores TikTok, serviços de crescimento Instagram, serviço de crescimento TikTok, marketing Instagram, marketing TikTok, aumentar engajamento Instagram, aumentar engajamento TikTok, aumentar seguidores Instagram, marketing de influenciadores TikTok, seguidores Instagram rápidos, comprar seguidores de mídia social, seguidores orgânicos Instagram, comprar comentários Instagram, likes reais TikTok, crescer seguidores Instagram, pacotes de seguidores TikTok, seguidores seguros Instagram, crescimento de influenciadores Instagram, aumento de seguidores TikTok, marketing digital, social media marketing, engajamento redes sociais, aumento de seguidores, impulsionar redes sociais, compra seguidores tiktok, comprar curtidas tiktok, ganhar visualizações tiktok, seguidores reais tiktok, aumentar engajamento tiktok, compra seguidores instagram, comprar curtidas instagram, ganhar visualizações instagram, seguidores reais instagram, aumentar engajamento instagram")); ?>
                 </textarea>
               </div>
               <div class="form-group">
                 <label class="form-label"><?php echo lang("website_title"); ?></label>
-                <input class="form-control" name="website_title" value="<?php echo get_option('website_title', "SmartStore - Social Media Marketing Store Script"); ?>">
+                <input class="form-control" name="website_title" value="<?php echo get_option('website_title', "SEGUE INSTAA - Seguidores e curtidas no Instagram & TikTok"); ?>">
               </div>
             </div>
             <div class="col-md-12">

@@ -2,28 +2,28 @@
     if (isset($page_title) && $page_title != "") {
         $title = $page_title;
     }else{
-        $title = get_option('website_title', "SmartStore - Social Media Marketing Store Script");
+        $title = get_option('website_title', "SEGUE INSTAA - Seguidores e curtidas no Instagram & TikTok");
     }
 
     if (isset($page_meta_keywords) && $page_meta_keywords != "") {
         $meta_keywords = $page_meta_keywords;
     }else{
-        $meta_keywords = get_option('website_keywords', "SmartStore, smm reseller panel, smmpanel, panelsmm, create smm store, business smm, socialmedia, instagram reseller panel, create smm store, resell smm services, smm store, start smm business, cheap smm business, buy instagram followers, instagram likes, facebook followers, facebook likes, twitter likes, youtube views, soundclound");
+        $meta_keywords = get_option('website_keywords', "segue instaa, segueinstaa, comprar seguidores Instagram, comprar seguidores TikTok, conseguir seguidores reais Instagram, seguidores reais TikTok, seguidores Instagram baratos, comprar likes Instagram, aumentar seguidores TikTok, serviços de crescimento Instagram, serviço de crescimento TikTok, marketing Instagram, marketing TikTok, aumentar engajamento Instagram, aumentar engajamento TikTok, aumentar seguidores Instagram, marketing de influenciadores TikTok, seguidores Instagram rápidos, comprar seguidores de mídia social, seguidores orgânicos Instagram, comprar comentários Instagram, likes reais TikTok, crescer seguidores Instagram, pacotes de seguidores TikTok, seguidores seguros Instagram, crescimento de influenciadores Instagram, aumento de seguidores TikTok, marketing digital, social media marketing, engajamento redes sociais, aumento de seguidores, impulsionar redes sociais, compra seguidores tiktok, comprar curtidas tiktok, ganhar visualizações tiktok, seguidores reais tiktok, aumentar engajamento tiktok, compra seguidores instagram, comprar curtidas instagram, ganhar visualizações instagram, seguidores reais instagram, aumentar engajamento instagram");
     }
 
     if (isset($page_meta_description) && $page_meta_description != "") {
         $meta_description = $page_meta_description;
     }else{
-        $meta_description = get_option('website_desc', "SmartStore is the best option to get all social media services in website. Easy build Social Media Marketing Store with a unique design and business process automation");
+        $meta_description = get_option('website_desc', "Compre seguidores, curtidas e visualizações no Instagram e TikTok de forma rápida e segura. Aumente seu engajamento facilmente no SEGUE INSTAA e veja resultados imediatos. Teste agora!");
     }
 ?>
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="pt-BR" dir="ltr">
   <head>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <meta http-equiv="Content-Language" content="en" >
+    <meta http-equiv="Content-Language" content="pt-BR" >
     <meta name="description" content="<?php echo strip_tags($meta_description)?>">
     <meta name="keywords" content="<?php echo strip_tags($meta_keywords)?>">
     <title><?php echo strip_tags($title); ?></title>

@@ -4,10 +4,10 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
       <meta http-equiv="X-UA-Compatible" content="ie=edge">
-      <meta http-equiv="Content-Language" content="en" >
+      <meta http-equiv="Content-Language" content="pt-BR" >
       <meta name="description" content="<?php echo strip_tags($page_meta_description); ?>">
       <meta name="keywords" content="<?php echo strip_tags($page_meta_keywords); ?>">
-      <title><?php echo strip_tags(get_option('website_title', "SmartStore - Social Media Marketing Store Script")); ?></title>
+      <title><?php echo strip_tags(get_option('website_title', "SEGUE INSTAA - Seguidores e curtidas no Instagram & TikTok")); ?></title>
       <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
       <meta name="apple-mobile-web-app-capable" content="yes">
       <meta name="mobile-web-app-capable" content="yes">
