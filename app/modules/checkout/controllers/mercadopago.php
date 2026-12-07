@@ -166,6 +166,11 @@ class mercadopago extends MX_Controller
                 ]);
             }
 
+            // Notificação no Telegram: Pix gerado (aguardando pagamento).
+            // telegram_notify() retorna false em silêncio sem token/chat ID
+            // e nunca quebra o checkout se o Telegram falhar.
+            telegram_notify("🧾 Pix gerado — R$ " . number_format((float)$amount, 2, ',', '.') . " — " . $produto . " — cliente " . $email . " (aguardando pagamento)");
+
             $user = $this->model->get(
                 "id, total_orders, total_spent",
                 $this->tb_users,
