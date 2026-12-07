@@ -43,6 +43,36 @@ try {
     $services = $cached->services;
     $n = count($services);
 
+    // Modo json: mede o caminho do novo endpoint JSON (compacto, sem HTML)
+    if (isset($_GET['mode']) && $_GET['mode'] === 'json') {
+        $t1 = microtime(true);
+        $out = array();
+        foreach ($services as $row) {
+            $out[] = array(
+                "service"  => isset($row->service) ? (string)$row->service : "",
+                "name"     => isset($row->name) ? (string)$row->name : "",
+                "category" => isset($row->category) ? (string)$row->category : "",
+                "rate"     => isset($row->rate) ? (string)$row->rate : "",
+                "min"      => isset($row->min) ? (string)$row->min : "",
+                "max"      => isset($row->max) ? (string)$row->max : "",
+                "type"     => isset($row->type) ? strtolower((string)$row->type) : "default",
+            );
+        }
+        $json = json_encode(array(
+            "status" => "success", "total" => count($out), "api_id" => 3,
+            "from_cache" => true, "cache_updated_at" => (int)$cached->updated_at,
+            "refresh_result" => "", "services" => $out,
+        ));
+        lap($t1, 'json_build_encode', $timings);
+        lap($t0, 'total_server', $timings);
+        header('Content-Type: application/json');
+        echo json_encode(array(
+            'timings' => $timings, 'services' => $n,
+            'json_bytes' => strlen($json), 'json_kb' => round(strlen($json) / 1024, 1),
+        ));
+        exit;
+    }
+
     // 3) Render da view real (ajax/get_services_list.php) com stubs dos
     // helpers do CI. Mede o custo de renderizar as 2.359 linhas.
     if (!function_exists('lang')) { function lang($k) { return $k; } }
