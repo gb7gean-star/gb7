@@ -163,14 +163,17 @@ class services extends MX_Controller {
 
 			// Quantidade base fora do limite do fornecedor: ajusta ao limite
 			$adjusted = array();
+			$real_adjusted = false;
 			$base_qty = $base_quantity;
 			if ($add_type == 'api') {
 				if ($min > 0 && $base_qty < $min) {
 					$base_qty = $min;
+					$real_adjusted = true;
 					$adjusted[] = array("quantity" => $base_quantity, "adjusted_to" => $base_qty, "price" => 0, "reason" => "Quantidade base ajustada ao mínimo do fornecedor");
 				}
 				if ($max > 0 && $base_qty > $max) {
 					$base_qty = $max;
+					$real_adjusted = true;
 					$adjusted[] = array("quantity" => $base_quantity, "adjusted_to" => $base_qty, "price" => 0, "reason" => "Quantidade base ajustada ao máximo do fornecedor");
 				}
 			}
@@ -237,13 +240,14 @@ class services extends MX_Controller {
 				$created++;
 				$packages[] = array("quantity" => $final_qty, "price" => $pkg_price, "name" => $pkg_name);
 				if ($was_adjusted) {
+					$real_adjusted = true;
 					$adjusted[] = array("quantity" => $base_qty + 200 * $i, "adjusted_to" => $final_qty, "price" => $pkg_price, "reason" => "Ajustado ao limite do fornecedor");
 				}
 			}
 
 			$message = $created . " pacote(s) criado(s)";
 			if ($skipped > 0) $message .= ", " . $skipped . " já existia(m) ou repetido(s)";
-			if (!empty($adjusted)) $message .= " (algumas quantidades foram ajustadas ao limite do fornecedor)";
+			if ($real_adjusted) $message .= " (algumas quantidades foram ajustadas ao limite do fornecedor)";
 
 			ms(array(
 				"status"   => ($created > 0) ? "success" : "error",
