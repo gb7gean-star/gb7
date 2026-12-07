@@ -3,6 +3,14 @@
 <?php
   $api_id   = (!empty($api_id))? $api_id: '';
   $api_ids  = (!empty($api_ids))? $api_ids: '';
+  $provider_categories = array();
+  if (!empty($services)) {
+    foreach ($services as $srow) {
+      $pcat = isset($srow->category) ? trim($srow->category) : '';
+      if ($pcat !== '' && !in_array($pcat, $provider_categories)) $provider_categories[] = $pcat;
+    }
+    sort($provider_categories, SORT_STRING | SORT_FLAG_CASE);
+  }
 ?>
 <div class="col-12">
   <div class="card">
@@ -18,14 +26,27 @@
     </div>
     <div class="card-body py-2 border-bottom">
       <div class="row align-items-center">
-        <div class="col-md-6">
+        <div class="col-md-5">
           <div class="input-icon">
             <span class="input-icon-addon"><i class="fe fe-search"></i></span>
             <input type="text" id="provider-services-search" class="form-control" placeholder="<?php echo lang("search_service"); ?>">
           </div>
         </div>
-        <div class="col-md-6 text-right mt-2 mt-md-0">
+        <div class="col-md-4 mt-2 mt-md-0">
+          <select id="provider-services-category-filter" class="form-control">
+            <option value=""><?php echo lang("all_categories"); ?></option>
+            <?php foreach ($provider_categories as $pcat) { ?>
+            <option value="<?php echo htmlspecialchars($pcat, ENT_QUOTES); ?>"><?php echo strip_tags($pcat); ?></option>
+            <?php } ?>
+          </select>
+        </div>
+        <div class="col-md-3 text-right mt-2 mt-md-0">
           <button type="button" id="sort-services-cheapest" class="btn btn-outline-secondary btn-sm"><i class="fe fe-arrow-down"></i> <?php echo lang("sort_cheapest_first"); ?></button>
+        </div>
+      </div>
+      <div class="row mt-2">
+        <div class="col-12">
+          <small class="text-muted" id="provider-services-count"><?php echo count($services); ?> de <?php echo count($services); ?> serviços</small>
         </div>
       </div>
     </div>
@@ -54,7 +75,7 @@
             foreach ($services as $key => $row) {
               $i++;
           ?>
-          <tr class="tr_<?php echo strip_tags($row->service); ?>">
+          <tr class="tr_<?php echo strip_tags($row->service); ?>" data-category="<?php echo htmlspecialchars($row->category, ENT_QUOTES); ?>">
             <td class="text-center"><input type="checkbox" class="bulk-service-checkbox" data-serviceid="<?php echo htmlspecialchars($row->service, ENT_QUOTES); ?>" data-category="<?php echo htmlspecialchars($row->category, ENT_QUOTES); ?>" data-name="<?php echo htmlspecialchars($row->name, ENT_QUOTES); ?>" data-min="<?php echo htmlspecialchars($row->min, ENT_QUOTES); ?>" data-max="<?php echo htmlspecialchars($row->max, ENT_QUOTES); ?>" data-rate="<?php echo htmlspecialchars($row->rate, ENT_QUOTES); ?>" data-type="<?php if(isset($row->type)) echo strtolower(htmlspecialchars($row->type, ENT_QUOTES)); else echo 'default'; ?>" data-api_provider_id="<?php echo strip_tags($api_id)?>"></td>
             <td  class="text-center text-muted" ><?php echo strip_tags($i); ?></td>
             <td>

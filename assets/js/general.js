@@ -205,12 +205,28 @@ function General(){
         })
 
         /*----------  Buscar/filtrar serviços do fornecedor por nome, categoria ou ID  ----------*/
-        $(document).on("input", "#provider-services-search", function(){
-            var _q = $(this).val().toLowerCase();
+        function _ps_filter_provider_services(){
+            var _q = $("#provider-services-search").val().toLowerCase(),
+                _cat = $("#provider-services-category-filter").val() || "",
+                _total = 0, _visible = 0;
             $(".services-list-datatable tbody tr").each(function(){
-                var _text = $(this).text().toLowerCase();
-                $(this).toggle(_text.indexOf(_q) !== -1);
+                _total++;
+                var _row = $(this),
+                    _text = _row.text().toLowerCase(),
+                    _row_cat = _row.data("category") || "",
+                    _show = (_text.indexOf(_q) !== -1) && (_cat === "" || _row_cat === _cat);
+                _row.toggle(_show);
+                if (_show) _visible++;
             });
+            $("#provider-services-count").text(_visible + " de " + _total + " serviços");
+        }
+
+        $(document).on("input", "#provider-services-search", function(){
+            _ps_filter_provider_services();
+        })
+
+        $(document).on("change", "#provider-services-category-filter", function(){
+            _ps_filter_provider_services();
         })
 
         /*----------  Ordenar serviços do fornecedor do mais barato para o mais caro  ----------*/

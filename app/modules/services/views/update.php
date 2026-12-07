@@ -110,6 +110,36 @@
                     </div>
                   </div>
                 </div>
+
+                <?php if ($ids == "") { ?>
+                <div class="col-md-12">
+                  <div class="form-group mb-2" style="border: 1px solid #e33244; border-radius: 4px; padding: 12px 14px; background: rgba(227, 50, 68, 0.06);">
+                    <label class="custom-control custom-checkbox mb-1" style="cursor:pointer;">
+                      <input type="checkbox" class="custom-control-input" name="bulk_packages" value="1" id="bulk-packages-checkbox" checked>
+                      <span class="custom-control-label"><strong><?php echo lang("bulk_create_10_packages"); ?></strong></span>
+                    </label>
+                    <small class="form-text text-muted"><?php echo lang("bulk_create_10_packages_hint"); ?></small>
+                  </div>
+                  <div class="form-group" id="bulk-packages-preview-wrap">
+                    <fieldset class="form-fieldset">
+                      <label class="form-label"><?php echo lang("packages_preview"); ?></label>
+                      <div class="table-responsive">
+                        <table class="table table-bordered table-vcenter card-table mb-0">
+                          <thead>
+                            <tr>
+                              <th class="text-center w-1">#</th>
+                              <th><?php echo lang("Quantity"); ?></th>
+                              <th><?php echo lang("Price"); ?></th>
+                              <th></th>
+                            </tr>
+                          </thead>
+                          <tbody id="bulk-preview-body"></tbody>
+                        </table>
+                      </div>
+                    </fieldset>
+                  </div>
+                </div>
+                <?php } ?>
                 
                 <div class="col-md-12 col-sm-12 col-xs-12">
                   <div class="form-group">
@@ -276,6 +306,53 @@
     $(".api-service-details input[name=max]").val(_max);
 
   })
+
+  /*----------  Prévia dos 10 pacotes em massa  ----------*/
+  function updateBulkPreview(){
+    var _wrap = $("#bulk-packages-preview-wrap");
+    if (_wrap.length === 0) return;
+    if (!$("#bulk-packages-checkbox").is(":checked")) { _wrap.hide(); return; }
+    _wrap.show();
+    var _form = $("#add_edit_service"),
+        _base_qty = parseInt(_form.find("input[name=quantity]").val(), 10),
+        _base_price = parseFloat(_form.find("input[name=price]").val()),
+        _min = parseInt(_form.find("input[type=hidden][name=min]").val(), 10) || 0,
+        _max = parseInt(_form.find("input[type=hidden][name=max]").val(), 10) || 0,
+        _html = "";
+    if (!_base_qty || _base_qty <= 0 || isNaN(_base_price) || _base_price <= 0) {
+      $("#bulk-preview-body").html('<tr><td colspan="4" class="text-center text-muted">Informe a quantidade e o preço para ver a prévia.</td></tr>');
+      return;
+    }
+    var _seen = [];
+    for (var i = 0; i < 10; i++) {
+      var _qty = _base_qty + 200 * i, _note = "";
+      if (_min > 0 && _qty < _min) { _qty = _min; _note = "Ajustado p/ mínimo"; }
+      if (_max > 0 && _qty > _max) { _qty = _max; _note = "Ajustado p/ máximo"; }
+      if (_seen.indexOf(_qty) !== -1) { _note = "Repetido — será pulado"; }
+      _seen.push(_qty);
+      var _price = Math.round((_base_price * (_qty / _base_qty)) * 100) / 100;
+      _html += '<tr><td class="text-center text-muted">' + (i + 1) + '</td><td>' + _qty + '</td><td>R$ ' + _price.toFixed(2) + '</td><td class="text-muted">' + _note + '</td></tr>';
+    }
+    $("#bulk-preview-body").html(_html);
+  }
+
+  $(document).on("change", "#bulk-packages-checkbox", function(){
+    updateBulkPreview();
+  });
+
+  $(document).on("input", "#add_edit_service input[name=quantity], #add_edit_service input[name=price]", function(){
+    updateBulkPreview();
+  });
+
+  $(document).on("change", "#add_edit_service select[name=api_service_id]", function(){
+    setTimeout(updateBulkPreview, 150);
+  });
+
+  $(document).on("change", "#add_edit_service select[name=api_provider_id]", function(){
+    setTimeout(updateBulkPreview, 400);
+  });
+
+  updateBulkPreview();
 
   CKEDITOR.replace( 'editor', {
     height: 200

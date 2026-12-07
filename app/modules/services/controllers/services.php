@@ -124,6 +124,137 @@ class services extends MX_Controller {
 			));
 		}
 
+		/*----------  Criar 10 pacotes em massa (quantidade/preço base)  ----------*/
+		if ($ids == "" && post("bulk_packages") == "1") {
+			$base_quantity = (int)$quantity;
+			$base_price    = $price;
+			if ($base_quantity <= 0) {
+				ms(array(
+					"status"  => "error",
+					"message" => "Quantidade base inválida"
+				));
+			}
+
+			$api_provider_id = "";
+			$api_service_id  = "";
+			$min = 0;
+			$max = 0;
+			$original_price = "";
+			if ($add_type == 'api') {
+				$min             = (post("min") !== null && post("min") !== "") ? (int)post("min") : 0;
+				$max             = (post("max") !== null && post("max") !== "") ? (int)post("max") : 0;
+				$original_price  = post("original_price");
+				$api_provider_id = post("api_provider_id");
+				$api_service_id  = post("api_service_id");
+				$api = $this->model->get("ids", $this->tb_api_providers, ['id' => $api_provider_id, 'status' => 1]);
+				if (empty($api)) {
+					ms(array(
+						"status"  => "error",
+						"message" => lang("api_provider_does_not_exists")
+					));
+				}
+				if ($api_service_id == "") {
+					ms(array(
+						"status"  => "error",
+						"message" => 'API Service ID invalid format'
+					));
+				}
+			}
+
+			// Quantidade base fora do limite do fornecedor: ajusta ao limite
+			$adjusted = array();
+			$base_qty = $base_quantity;
+			if ($add_type == 'api') {
+				if ($min > 0 && $base_qty < $min) {
+					$base_qty = $min;
+					$adjusted[] = array("quantity" => $base_quantity, "adjusted_to" => $base_qty, "price" => 0, "reason" => "Quantidade base ajustada ao mínimo do fornecedor");
+				}
+				if ($max > 0 && $base_qty > $max) {
+					$base_qty = $max;
+					$adjusted[] = array("quantity" => $base_quantity, "adjusted_to" => $base_qty, "price" => 0, "reason" => "Quantidade base ajustada ao máximo do fornecedor");
+				}
+			}
+
+			$created  = 0;
+			$skipped  = 0;
+			$packages = array();
+			$seen_quantities = array();
+			for ($i = 0; $i < 10; $i++) {
+				$final_qty    = $base_qty + 200 * $i;
+				$was_adjusted = false;
+				if ($add_type == 'api') {
+					if ($min > 0 && $final_qty < $min) { $final_qty = $min; $was_adjusted = true; }
+					if ($max > 0 && $final_qty > $max) { $final_qty = $max; $was_adjusted = true; }
+				}
+				if (in_array($final_qty, $seen_quantities)) {
+					$skipped++;
+					$adjusted[] = array("quantity" => $base_qty + 200 * $i, "adjusted_to" => $final_qty, "price" => 0, "reason" => "Quantidade repetida após ajuste");
+					continue;
+				}
+				$seen_quantities[] = $final_qty;
+
+				$pkg_price = round($base_price * ($final_qty / $base_quantity), 2);
+				if ($pkg_price <= 0) $pkg_price = 0.01;
+				$pkg_name = $name . " - " . $final_qty;
+
+				if ($add_type == 'api') {
+					$exists = $this->db->select("id")->from($this->tb_services)->where("api_provider_id", $api_provider_id)->where("api_service_id", $api_service_id)->where("quantity", $final_qty)->get()->row();
+				} else {
+					$exists = $this->db->select("id")->from($this->tb_services)->where("name", $pkg_name)->where("cate_id", $category)->where("quantity", $final_qty)->get()->row();
+				}
+				if (!empty($exists)) {
+					$skipped++;
+					$adjusted[] = array("quantity" => $base_qty + 200 * $i, "adjusted_to" => $final_qty, "price" => $pkg_price, "reason" => "Já existe");
+					continue;
+				}
+
+				// id é PK sem auto_increment: usa MAX(id)+1
+				$max_id_row = $this->db->select("MAX(id) as max_id")->from($this->tb_services)->get()->row();
+				$next_id = (!empty($max_id_row) && $max_id_row->max_id !== null) ? ((int)$max_id_row->max_id + 1) : 1;
+
+				$bulk_data = array(
+					"id"               => $next_id,
+					"ids"              => ids(),
+					"uid"              => session('uid'),
+					"cate_id"          => $category,
+					"type"             => $type,
+					"price"            => $pkg_price,
+					"quantity"         => $final_qty,
+					"name"             => $pkg_name,
+					"discount"         => $discount,
+					"desc"             => $desc,
+					"status"           => $status,
+					"api_provider_id"  => $api_provider_id,
+					"api_service_id"   => $api_service_id,
+					"min"              => ($add_type == 'api') ? $min : "",
+					"max"              => ($add_type == 'api') ? $max : "",
+					"original_price"   => ($add_type == 'api') ? $original_price : "",
+					"add_type"         => $add_type,
+					"changed"          => NOW,
+					"created"          => NOW,
+				);
+				$this->db->insert($this->tb_services, $bulk_data);
+				$created++;
+				$packages[] = array("quantity" => $final_qty, "price" => $pkg_price, "name" => $pkg_name);
+				if ($was_adjusted) {
+					$adjusted[] = array("quantity" => $base_qty + 200 * $i, "adjusted_to" => $final_qty, "price" => $pkg_price, "reason" => "Ajustado ao limite do fornecedor");
+				}
+			}
+
+			$message = $created . " pacote(s) criado(s)";
+			if ($skipped > 0) $message .= ", " . $skipped . " já existia(m) ou repetido(s)";
+			if (!empty($adjusted)) $message .= " (algumas quantidades foram ajustadas ao limite do fornecedor)";
+
+			ms(array(
+				"status"   => ($created > 0) ? "success" : "error",
+				"message"  => $message,
+				"created"  => $created,
+				"skipped"  => $skipped,
+				"packages" => $packages,
+				"adjusted" => $adjusted,
+			));
+		}
+
 		$data = array(
 			"uid"             => session('uid'),
 			"cate_id"         => $category,
