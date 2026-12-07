@@ -13,6 +13,7 @@ RUN sed -i 's|http://deb.debian.org|http://archive.debian.org|g; s|http://securi
         libfreetype6-dev \
         libzip-dev \
         libicu-dev \
+        libonig-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install mysqli pdo_mysql gd mbstring curl zip intl opcache \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
