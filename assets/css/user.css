@@ -657,7 +657,7 @@ section.blog .blog-header{
 section.blog .blog-header .title{
   font-size: 40px;
   font-weight: 600;
-  color: #f16334;
+  color: #00AEFB;
 
 }
 
@@ -775,9 +775,9 @@ section.blog-single .btn-back-blog{
   height: 40px;
   color: #fff;
   text-transform: uppercase;
-  background-image: -webkit-linear-gradient(left, #ff700b 0%, #ffb62c 51%, #ff720c 100%);
-  background-image: -o-linear-gradient(left, #ff700b 0%, #ffb62c 51%, #ff720c 100%);
-  background-image: linear-gradient(to left, #ff700b 0%, #ffb62c 51%, #ff720c 100%);
+  background-image: -webkit-linear-gradient(left, #00d2ff 0%, #3a7bd5 51%, #00d2ff 100%);
+  background-image: -o-linear-gradient(left, #00d2ff 0%, #3a7bd5 51%, #00d2ff 100%);
+  background-image: linear-gradient(to left, #00d2ff 0%, #3a7bd5 51%, #00d2ff 100%);
 }
 
 @media (max-width: 576px){
