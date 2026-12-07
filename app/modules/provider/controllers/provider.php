@@ -191,6 +191,7 @@ class provider extends MX_Controller {
 		$data = array(
 			"module"       => get_class($this),
 			"api_lists"    => $api_lists,
+			"categories_by_social_network" => $this->model->get_categories_list_by_social_network(),
 			
 		);
 

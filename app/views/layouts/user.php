@@ -27,6 +27,14 @@
     <meta name="description" content="<?php echo strip_tags($meta_description)?>">
     <meta name="keywords" content="<?php echo strip_tags($meta_keywords)?>">
     <title><?php echo strip_tags($title); ?></title>
+    <?php $canonical_url = rtrim(BASE, '/') . strtok($_SERVER['REQUEST_URI'], '?'); ?>
+    <link rel="canonical" href="<?php echo $canonical_url; ?>">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="<?php echo $canonical_url; ?>">
+    <meta property="og:title" content="<?php echo strip_tags($title); ?>">
+    <meta property="og:description" content="<?php echo strip_tags($meta_description); ?>">
+    <meta property="og:image" content="<?php echo get_option('website_logo', BASE."assets/images/logo.png"); ?>">
+
 
     <link rel="shortcut icon" type="image/x-icon" href="<?php echo get_option('website_favicon', BASE."assets/images/favicon.png"); ?>">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">

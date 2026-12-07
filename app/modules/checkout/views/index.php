@@ -319,7 +319,7 @@ i.fa-brands.icon-social {
                         <div class="card-footer text-right">
                            <div class="d-flex">
                               <p class="" style="margin: 0px; "><?php echo lang('total_vat_included'); ?></p>
-                              <h3 class=" ml-auto" id="price" style="margin: 0;COLOR: #45c4a0; ">$ <?php echo (!empty($item)) ? number_format(service_final_price($item->price, $item->discount), 2, ',', '.') : ''; ?></h3>
+                              <h3 class=" ml-auto" id="price" style="margin: 0;COLOR: #45c4a0; "><?php echo get_option('currency_symbol', 'R$'); ?> <?php echo (!empty($item)) ? number_format(service_final_price($item->price, $item->discount), 2, ',', '.') : ''; ?></h3>
                            </div>
                         </div>
                      </div>

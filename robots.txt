@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://segueinstaa.onrender.com/sitemap.xml

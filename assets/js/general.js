@@ -781,7 +781,7 @@ $(document).ready(function() {
         const selectedPackage = jsonProducts[productIndex];
         if (selectedPackage) {
             $itemIds.val(selectedPackage.item_ids);
-            $priceDisplay.text(`$ ${parseFloat(selectedPackage.price).toFixed(2).replace('.', ',')}`);
+            $priceDisplay.text(`R$ ${parseFloat(selectedPackage.price).toFixed(2).replace('.', ',')}`);
 
             // Verificar se existe desconto
             if (selectedPackage.discount && selectedPackage.discount > 0) {
