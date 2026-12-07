@@ -277,6 +277,92 @@ function General(){
             });
         })
 
+        /*----------  Gerar 10 pacotes a partir de um serviço do fornecedor  ----------*/
+        var _gp_quantities = [100, 300, 500, 700, 900, 1100, 1300, 1500, 1700, 1900];
+        function _gp_calc_preview(){
+            var _base_qty   = parseInt($("#modal-generate-packages input[name=gp_base_quantity]").val(), 10),
+                _base_price = parseFloat($("#modal-generate-packages input[name=gp_base_price]").val()),
+                _min        = parseInt($("#modal-generate-packages input[name=gp_min]").val(), 10) || 0,
+                _max        = parseInt($("#modal-generate-packages input[name=gp_max]").val(), 10) || 0,
+                _html       = "";
+            if (!_base_qty || _base_qty <= 0 || isNaN(_base_price) || _base_price <= 0) {
+                $("#gp-preview-body").html('<tr><td colspan="4" class="text-center text-muted">Informe a quantidade base e o preço base para ver a prévia.</td></tr>');
+                return;
+            }
+            var _seen = [];
+            $.each(_gp_quantities, function(i, _qty){
+                var _final = _qty, _note = "";
+                if (_min > 0 && _final < _min) { _final = _min; _note = "Ajustado p/ mínimo"; }
+                if (_max > 0 && _final > _max) { _final = _max; _note = "Ajustado p/ máximo"; }
+                if (_seen.indexOf(_final) !== -1) { _note = "Repetido — será pulado"; }
+                _seen.push(_final);
+                var _price = Math.round((_base_price * (_final / _base_qty)) * 100) / 100;
+                _html += '<tr><td class="text-center text-muted">' + (i + 1) + '</td><td>' + _final + '</td><td>R$ ' + _price.toFixed(2) + '</td><td class="text-muted">' + _note + '</td></tr>';
+            });
+            $("#gp-preview-body").html(_html);
+        }
+
+        $(document).on("click", ".ajaxGeneratePackages", function(){
+            event.preventDefault();
+            var _that = $(this);
+            $("#modal-generate-packages input[name=gp_name]").val(_that.data("name"));
+            $("#modal-generate-packages input[name=gp_service_id]").val(_that.data("serviceid"));
+            $("#modal-generate-packages input[name=gp_api_provider_id]").val(_that.data("api_provider_id"));
+            $("#modal-generate-packages input[name=gp_type]").val(_that.data("type"));
+            $("#modal-generate-packages input[name=gp_min]").val(_that.data("min"));
+            $("#modal-generate-packages input[name=gp_max]").val(_that.data("max"));
+            $("#modal-generate-packages input[name=gp_rate]").val(_that.data("rate"));
+            _gp_calc_preview();
+            $('#modal-generate-packages').modal('show');
+        })
+
+        $(document).on("input", "#modal-generate-packages input[name=gp_base_quantity], #modal-generate-packages input[name=gp_base_price]", function(){
+            _gp_calc_preview();
+        })
+
+        $(document).on("click", "#generate-packages-confirm", function(){
+            event.preventDefault();
+            var _that = $(this),
+                _action = _that.data("url"),
+                _data = {
+                    token: token,
+                    api_provider_id: $("#modal-generate-packages input[name=gp_api_provider_id]").val(),
+                    service_id: $("#modal-generate-packages input[name=gp_service_id]").val(),
+                    name: $("#modal-generate-packages input[name=gp_name]").val(),
+                    category: $("#modal-generate-packages select[name=gp_category]").val(),
+                    type: $("#modal-generate-packages input[name=gp_type]").val(),
+                    min: $("#modal-generate-packages input[name=gp_min]").val(),
+                    max: $("#modal-generate-packages input[name=gp_max]").val(),
+                    original_price: $("#modal-generate-packages input[name=gp_rate]").val(),
+                    base_quantity: $("#modal-generate-packages input[name=gp_base_quantity]").val(),
+                    base_price: $("#modal-generate-packages input[name=gp_base_price]").val()
+                };
+            if (!_data.base_quantity || _data.base_quantity <= 0) { notify("Informe uma quantidade base válida", "error"); return; }
+            if (!_data.base_price || parseFloat(_data.base_price) <= 0) { notify("Informe um preço base válido", "error"); return; }
+            if (!_data.category) { notify("Escolha uma categoria", "error"); return; }
+            pageOverlay.show();
+            $.post(_action, $.param(_data), function(_result){
+                setTimeout(function(){
+                    pageOverlay.hide();
+                }, 1500);
+                if (is_json(_result)) {
+                    _result = JSON.parse(_result);
+                    setTimeout(function(){
+                        notify(_result.message, _result.status);
+                    }, 1500);
+                    if (_result.created > 0) {
+                        setTimeout(function(){
+                            reloadPage('');
+                        }, 2500);
+                    }
+                } else {
+                    setTimeout(function(){
+                        notify(_result, "error");
+                    }, 1500);
+                }
+            });
+        })
+
         $(document).on("click", ".ajaxUpdateApiProvider", function(){
             $("#result_notification").html("");
             pageOverlay.show();

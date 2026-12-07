@@ -471,6 +471,162 @@ class provider extends MX_Controller {
 
 	/**
 	 *
+	 * Generate 10 service packages from one API provider service.
+	 * Quantities: 100, 300, 500, 700, 900, 1100, 1300, 1500, 1700, 1900.
+	 * Price of each package = base_price x (quantity / base_quantity),
+	 * rounded to 2 decimals (ex.: base 100 = R$ 3,00 -> 300 = R$ 9,00).
+	 * Quantities outside the provider min/max are clamped to the limit
+	 * and reported. Packages already registered (same api_provider_id +
+	 * api_service_id + quantity) are skipped and counted as "already existed".
+	 * Reuses the same insert fields as ajax_add_api_provider_service.
+	 * NOTE: services.id is PK without auto_increment, so each insert uses
+	 * MAX(id)+1.
+	 *
+	 */
+	public function ajax_generate_service_packages(){
+		$api_provider_id = post("api_provider_id");
+		$api_service_id  = trim(post("service_id"));
+		$type            = post("type");
+		$type            = strtolower(str_replace(" ", "_", $type));
+		$name            = trim(post("name"));
+		$category        = post("category");
+		$min             = (post("min") !== null && post("min") !== "") ? (int)post("min") : 0;
+		$max             = (post("max") !== null && post("max") !== "") ? (int)post("max") : 0;
+		$original_price  = (double)post("original_price");
+		$base_quantity   = (int)post("base_quantity");
+		$base_price_raw  = post("base_price");
+		$base_price      = (double)$base_price_raw;
+
+		if($name == ""){
+			ms(array(
+				"status"  => "error",
+				"message" => lang("name_is_required")
+			));
+		}
+
+		if($category == ""){
+			ms(array(
+				"status"  => "error",
+				"message" => lang("category_is_required")
+			));
+		}
+
+		if($api_service_id == ""){
+			ms(array(
+				"status"  => "error",
+				"message" => "Selecione um serviço do fornecedor"
+			));
+		}
+
+		if($base_quantity <= 0){
+			ms(array(
+				"status"  => "error",
+				"message" => "Quantidade base inválida"
+			));
+		}
+
+		if($base_price_raw == "" || $base_price_raw === null || $base_price <= 0){
+			ms(array(
+				"status"  => "error",
+				"message" => lang("price_invalid")
+			));
+		}
+
+		if($min > 0 && $base_quantity < $min){
+			ms(array(
+				"status"  => "error",
+				"message" => "Quantidade base (" . $base_quantity . ") menor que o mínimo do fornecedor (" . $min . ")"
+			));
+		}
+
+		if($max > 0 && $base_quantity > $max){
+			ms(array(
+				"status"  => "error",
+				"message" => "Quantidade base (" . $base_quantity . ") maior que o máximo do fornecedor (" . $max . ")"
+			));
+		}
+
+		$quantities = array(100, 300, 500, 700, 900, 1100, 1300, 1500, 1700, 1900);
+		$created  = 0;
+		$skipped  = 0;
+		$adjusted = array();
+		$packages = array();
+		$seen_quantities = array();
+
+		foreach ($quantities as $qty) {
+			$final_qty    = $qty;
+			$was_adjusted = false;
+			if ($min > 0 && $final_qty < $min) { $final_qty = $min; $was_adjusted = true; }
+			if ($max > 0 && $final_qty > $max) { $final_qty = $max; $was_adjusted = true; }
+
+			if (in_array($final_qty, $seen_quantities)) {
+				$skipped++;
+				$adjusted[] = array("quantity" => $qty, "adjusted_to" => $final_qty, "price" => 0, "reason" => "Quantidade repetida após ajuste");
+				continue;
+			}
+			$seen_quantities[] = $final_qty;
+
+			$price = round($base_price * ($final_qty / $base_quantity), 2);
+			if ($price <= 0) $price = 0.01;
+			$package_name = $name . " - " . $final_qty;
+
+			// Ja cadastrado com a mesma quantidade? Pula e conta como "ja existia"
+			$exists = $this->db->select("id")->from($this->tb_services)->where("api_provider_id", $api_provider_id)->where("api_service_id", $api_service_id)->where("quantity", $final_qty)->get()->row();
+			if (!empty($exists)) {
+				$skipped++;
+				$adjusted[] = array("quantity" => $qty, "adjusted_to" => $final_qty, "price" => $price, "reason" => "Já existe");
+				continue;
+			}
+
+			// id e PK sem auto_increment: usa MAX(id)+1
+			$max_id_row = $this->db->select("MAX(id) as max_id")->from($this->tb_services)->get()->row();
+			$next_id = (!empty($max_id_row) && $max_id_row->max_id !== null) ? ((int)$max_id_row->max_id + 1) : 1;
+
+			$data = array(
+				"id"               => $next_id,
+				"ids"              => ids(),
+				"name"             => $package_name,
+				"uid"              => session('uid'),
+				"cate_id"          => $category,
+				"desc"             => "",
+				"min"              => $min,
+				"max"              => $max,
+				"quantity"         => $final_qty,
+				"price"            => $price,
+				"original_price"   => $original_price,
+				"add_type"         => 'api',
+				"type"             => $type,
+				"api_provider_id"  => $api_provider_id,
+				"api_service_id"   => $api_service_id,
+				"status"           => 1,
+				"changed"          => NOW,
+				"created"          => NOW,
+			);
+			$this->db->insert($this->tb_services, $data);
+			$created++;
+			$packages[] = array("quantity" => $final_qty, "price" => $price, "name" => $package_name);
+			if ($was_adjusted) {
+				$adjusted[] = array("quantity" => $qty, "adjusted_to" => $final_qty, "price" => $price, "reason" => "Ajustado ao limite do fornecedor");
+			}
+		}
+
+		$message = $created . " pacote(s) criado(s)";
+		if ($skipped > 0) $message .= ", " . $skipped . " já existia(m) ou repetido(s)";
+		if (!empty($adjusted)) $message .= " (algumas quantidades foram ajustadas ao limite do fornecedor)";
+
+		ms(array(
+			"status"   => ($created > 0) ? "success" : "error",
+			"message"  => $message,
+			"created"  => $created,
+			"skipped"  => $skipped,
+			"packages" => $packages,
+			"adjusted" => $adjusted,
+		));
+	}
+
+
+	/**
+	 *
 	 * Sync services
 	 *
 	 */

@@ -72,6 +72,7 @@
                 <a href="javascript:void(0)" data-toggle="dropdown" class="icon"><i class="fe fe-more-vertical"></i></a>
                 <div class="dropdown-menu dropdown-menu-right">
                   <a href="<?php echo cn("$module/add_service/"); ?>" data-serviceid="<?php echo strip_tags($row->service); ?>" data-category="<?php echo strip_tags($row->category); ?>" data-name="<?php echo strip_tags($row->name); ?>" data-min="<?php echo strip_tags($row->min); ?>" data-max="<?php echo strip_tags($row->max); ?>" data-rate="<?php echo strip_tags($row->rate); ?>" data-type="<?php if(isset($row->type)) echo strtolower(strip_tags($row->type)); else echo 'default'; ?>" data-api_provider_id="<?php echo strip_tags($api_id)?>" class="ajaxAddService dropdown-item"><i class="dropdown-icon fe fe-plus-square"></i> <?php echo lang("add_update_service"); ?></a>
+                  <a href="javascript:void(0)" data-serviceid="<?php echo strip_tags($row->service); ?>" data-category="<?php echo strip_tags($row->category); ?>" data-name="<?php echo strip_tags($row->name); ?>" data-min="<?php echo strip_tags($row->min); ?>" data-max="<?php echo strip_tags($row->max); ?>" data-rate="<?php echo strip_tags($row->rate); ?>" data-type="<?php if(isset($row->type)) echo strtolower(strip_tags($row->type)); else echo 'default'; ?>" data-api_provider_id="<?php echo strip_tags($api_id)?>" class="ajaxGeneratePackages dropdown-item"><i class="dropdown-icon fe fe-package"></i> <?php echo lang("generate_packages"); ?></a>
                 </div>
               </div>
             </td>
@@ -195,6 +196,92 @@
               <button type="button" class="btn round btn-default btn-min-width mr-1 mb-1" data-dismiss="modal"><?php echo lang("Cancel"); ?></button>
             </div>
           </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="modal-generate-packages" class="modal fade" tabindex="-1">
+  <div id="main-modal-content">
+    <div class="modal-right">
+      <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+          <div class="modal-header bg-pantone">
+            <h4 class="modal-title"><i class="fa fa-edit"></i> <?php echo lang("generate_packages"); ?></h4>
+            <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+            </button>
+          </div>
+          <div class="modal-body">
+            <div class="form-body">
+              <div class="row justify-content-md-center">
+                <div class="col-md-12 col-sm-12 col-xs-12">
+                  <div class="form-group">
+                    <label class="form-label"><?php echo lang("Name"); ?></label>
+                    <input type="text" class="form-control square" name="gp_name" disabled>
+                    <input type="hidden" name="gp_service_id">
+                    <input type="hidden" name="gp_api_provider_id">
+                    <input type="hidden" name="gp_type">
+                    <input type="hidden" name="gp_min">
+                    <input type="hidden" name="gp_max">
+                    <input type="hidden" name="gp_rate">
+                  </div>
+                </div>
+                <div class="col-md-12 col-sm-12 col-xs-12">
+                  <div class="form-group">
+                    <label class="form-label"><?php echo lang("choose_a_category"); ?></label>
+                    <select name="gp_category" class="form-control square">
+                      <?php if(!empty($categories_by_social_network)){
+                      foreach ($categories_by_social_network as $key => $social_network) {
+                      ?>
+                      <optgroup label="<?php echo strip_tags($social_network->name); ?>"><?php echo strip_tags($social_network->name); ?>
+                        <?php if(!empty($social_network->categories)){
+                          foreach ($social_network->categories as $key => $category) {
+                        ?>
+                        <option value="<?php echo strip_tags($category->id); ?>"><?php echo strip_tags($category->name); ?></option>
+                        <?php }}?>
+                      </optgroup>
+                      <?php }}?>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="form-group">
+                    <label class="form-label"><?php echo lang("base_quantity"); ?></label>
+                    <input type="number" class="form-control square" name="gp_base_quantity" value="100" min="1">
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="form-group">
+                    <label class="form-label"><?php echo lang("base_price"); ?></label>
+                    <input type="text" class="form-control square" name="gp_base_price" value="3.00">
+                  </div>
+                </div>
+                <div class="col-md-12">
+                  <fieldset class="form-fieldset">
+                    <label class="form-label"><?php echo lang("packages_preview"); ?></label>
+                    <div class="table-responsive">
+                      <table class="table table-bordered table-vcenter card-table mb-0">
+                        <thead>
+                          <tr>
+                            <th class="text-center w-1">#</th>
+                            <th><?php echo lang("Quantity"); ?></th>
+                            <th><?php echo lang("Price"); ?></th>
+                            <th></th>
+                          </tr>
+                        </thead>
+                        <tbody id="gp-preview-body"></tbody>
+                      </table>
+                    </div>
+                    <small class="form-text text-muted"><?php echo lang("generate_packages_hint"); ?></small>
+                  </fieldset>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" id="generate-packages-confirm" class="btn round btn-primary btn-min-width mr-1 mb-1" data-url="<?php echo cn($module."/ajax_generate_service_packages"); ?>"><?php echo lang("generate_packages"); ?></button>
+            <button type="button" class="btn round btn-default btn-min-width mr-1 mb-1" data-dismiss="modal"><?php echo lang("Cancel"); ?></button>
+          </div>
         </div>
       </div>
     </div>
