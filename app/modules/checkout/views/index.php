@@ -181,6 +181,30 @@ i.fa-brands.icon-social {
    </div>
 </div>
 
+<div class="modal-infor">
+   <div class="modal fade" id="public-profile-warning">
+      <div class="modal-dialog">
+         <div class="modal-content">
+            <div class="modal-header">
+               <h4 class="modal-title">⚠️ ATENÇÃO</h4>
+            </div>
+            <div class="modal-body">
+               <p><strong>O perfil que vai receber os serviços precisa estar em modo PÚBLICO.</strong></p>
+               <p>Se o perfil estiver privado, não conseguimos entregar o pedido.</p>
+            </div>
+            <div class="modal-footer">
+               <button type="button" class="btn round btn-primary" data-dismiss="modal">Entendi</button>
+            </div>
+         </div>
+      </div>
+   </div>
+</div>
+<script>
+   $(function() {
+      $('#public-profile-warning').modal('show');
+   });
+</script>
+
 <section class="checkout-form">
    <div class="container">
       <div class="row justify-content-md-center justify-content-xl-center content  ">
