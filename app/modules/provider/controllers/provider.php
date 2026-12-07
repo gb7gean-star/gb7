@@ -318,6 +318,102 @@ class provider extends MX_Controller {
 		}
 	}
 
+	// Lista do fornecedor em JSON (mesmo cache do endpoint HTML, 1h no
+	// banco). A versao HTML renderiza 2.359 linhas (~4,2 MB) e o navegador
+	// levava ~70s para inserir tudo no DOM, mesmo com o cache. O JSON tem
+	// ~450 KB e a pagina renderiza so as primeiras 100 linhas, com busca,
+	// filtro e paginacao no cliente — a lista aparece em ~1-2s.
+	public function ajax_get_services_list_json($ids = ""){
+		if (empty($ids)) {
+			ms(array("status" => "error", "message" => "invalid"));
+		}
+		$api = $this->model->get("id, name, ids, url, key", $this->tb_api_providers, "ids = '{$ids}'");
+		if (empty($api)) {
+			ms(array("status" => "error", "message" => "invalid"));
+		}
+		$force_refresh = (post("refresh") == "1");
+		$refresh_result = "";
+		$cache_key = "api_services_cache_" . (int)$api->id;
+		$cache_ttl = 3600;
+		$data_services = null;
+		$from_cache = false;
+		$cache_updated_at = 0;
+
+		if (!$force_refresh) {
+			$cached_raw = get_option($cache_key, "");
+			if (!empty($cached_raw)) {
+				$cached = json_decode($cached_raw);
+				if (!empty($cached) && !empty($cached->services) && is_array($cached->services)
+					&& !empty($cached->updated_at) && (time() - (int)$cached->updated_at) < $cache_ttl) {
+					$data_services = $cached->services;
+					$from_cache = true;
+					$cache_updated_at = (int)$cached->updated_at;
+				}
+			}
+		}
+
+		if ($data_services === null) {
+			$data_post = array(
+				'key' => $api->key,
+				'action' => 'services',
+			);
+			$data_services = $this->connect_api($api->url, $data_post);
+			$data_services = json_decode($data_services);
+
+			if (!empty($data_services) && is_array($data_services)) {
+				update_option($cache_key, json_encode(array(
+					"updated_at" => time(),
+					"services"   => $data_services,
+				)));
+				$cache_updated_at = time();
+				if ($force_refresh) $refresh_result = "updated";
+			} else {
+				// API falhou: usa o cache vencido se houver (melhor que erro)
+				$cached_raw = get_option($cache_key, "");
+				if (!empty($cached_raw)) {
+					$cached = json_decode($cached_raw);
+					if (!empty($cached) && !empty($cached->services) && is_array($cached->services)) {
+						$data_services = $cached->services;
+						$from_cache = true;
+						$cache_updated_at = (int)$cached->updated_at;
+						if ($force_refresh) $refresh_result = "stale";
+					}
+				}
+				if ($force_refresh && $refresh_result == "") $refresh_result = "error";
+			}
+		}
+
+		if (empty($data_services) || !is_array($data_services)) {
+			ms(array(
+				"status"  => "error",
+				"message" => lang("there_seems_to_be_an_issue_connecting_to_api_provider_please_check_api_key_and_token_again")
+			));
+		}
+
+		// Resposta enxuta: so os campos que a lista usa (sem HTML por linha).
+		$services = array();
+		foreach ($data_services as $row) {
+			$services[] = array(
+				"service"  => isset($row->service) ? (string)$row->service : "",
+				"name"     => isset($row->name) ? (string)$row->name : "",
+				"category" => isset($row->category) ? (string)$row->category : "",
+				"rate"     => isset($row->rate) ? (string)$row->rate : "",
+				"min"      => isset($row->min) ? (string)$row->min : "",
+				"max"      => isset($row->max) ? (string)$row->max : "",
+				"type"     => isset($row->type) ? strtolower((string)$row->type) : "default",
+			);
+		}
+		ms(array(
+			"status"           => "success",
+			"total"            => count($services),
+			"api_id"           => (int)$api->id,
+			"from_cache"       => $from_cache,
+			"cache_updated_at" => $cache_updated_at,
+			"refresh_result"   => $refresh_result,
+			"services"         => $services,
+		));
+	}
+
 	public function ajax_add_api_provider_service(){
 		$api_provider_id    = post("api_provider_id");
 		$api_service_id 	= post("service_id");

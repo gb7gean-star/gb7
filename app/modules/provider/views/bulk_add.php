@@ -16,7 +16,7 @@
     <div class="card-body">
       <div class="row">
         <div class="col-md-6">
-          <select id="bulk-add-provider" class="form-control" data-url="<?php echo cn($module."/ajax_get_services_list_by_api/"); ?>">
+          <select id="bulk-add-provider" class="form-control" data-url="<?php echo cn($module."/ajax_get_services_list_by_api/"); ?>" data-json-url="<?php echo cn($module."/ajax_get_services_list_json/"); ?>">
             <option value="">Escolha o fornecedor</option>
             <?php
               if (!empty($api_lists)) {
@@ -203,6 +203,153 @@ function bulkNewFillCategory(_select, _networkId){
   _select.html(_html);
 }
 
+// Lista do fornecedor em JSON + paginação no cliente: a versão HTML com
+// 2.359 linhas (~4,2 MB) levava ~70s para aparecer no navegador (o
+// servidor responde em ~0,3s; o tempo ia todo para o navegador inserir
+// ~80 mil nós no DOM + carregar/executar o CKEditor embutido). Agora o
+// JSON tem ~450 KB e só as primeiras 100 linhas são renderizadas; busca,
+// filtro e ordenação rodam sobre o array em memória e a seleção fica num
+// mapa persistente (sobrevive a re-renderizações e recargas da lista).
+var BULK_ALL_SERVICES = [];
+var BULK_FILTERED = [];
+var BULK_RENDERED = 0;
+var BULK_PAGE_SIZE = 100;
+var BULK_SELECTED = {}; // serviceId -> {serviceid, name, category, min, max, rate, type, api_provider_id}
+var BULK_API_PROVIDER_ID = "";
+var BULK_CACHE_UPDATED_AT = 0;
+var BULK_MAX_SELECT = 50; // o servidor corta o lote em 50 (ajax_bulk_add_services_new)
+var bulkNewSearchTimer = null;
+
+function bulkNewEsc(_s){
+  return $("<div>").text(_s == null ? "" : _s).html();
+}
+
+function bulkNewTruncate(_s, _max){
+  _s = _s || "";
+  if (_s.length > _max) return _s.substring(0, _max - 3) + "...";
+  return _s;
+}
+
+function bulkNewFormatCacheDate(_ts){
+  if (!_ts) return "";
+  var _d = new Date(_ts * 1000);
+  function _p(_n){ return (_n < 10 ? "0" : "") + _n; }
+  return _p(_d.getDate()) + "/" + _p(_d.getMonth() + 1) + "/" + _d.getFullYear() + " " + _p(_d.getHours()) + ":" + _p(_d.getMinutes());
+}
+
+function bulkNewServiceData(_cb){
+  return {
+    serviceid: String(_cb.data("serviceid")),
+    name: _cb.data("name"),
+    category: _cb.data("category"),
+    min: _cb.data("min"),
+    max: _cb.data("max"),
+    rate: _cb.data("rate"),
+    type: _cb.data("type"),
+    api_provider_id: _cb.data("api_provider_id")
+  };
+}
+
+function bulkNewSetChecked(_cb, _on){
+  var _d = bulkNewServiceData(_cb), _sid = _d.serviceid;
+  if (_on) {
+    if (!BULK_SELECTED[_sid]) {
+      if (Object.keys(BULK_SELECTED).length >= BULK_MAX_SELECT) {
+        _cb.prop("checked", false);
+        notify("Máximo de 50 serviços por lote", "error");
+        return;
+      }
+      BULK_SELECTED[_sid] = _d;
+    }
+  } else {
+    delete BULK_SELECTED[_sid];
+  }
+}
+
+function bulkNewRenderShell(){
+  var _html = '<div class="col-12">'
+    + '<div class="card">'
+    + '<div class="card-header"><h3 class="card-title"><?php echo lang("Lists"); ?></h3></div>'
+    + '<div class="card-body py-2 border-bottom">'
+    + '<div class="row align-items-center">'
+    + '<div class="col-md-5"><div class="input-icon"><span class="input-icon-addon"><i class="fe fe-search"></i></span>'
+    + '<input type="text" id="provider-services-search" class="form-control" placeholder="<?php echo lang("search_service"); ?>">'
+    + '</div></div>'
+    + '<div class="col-md-4 mt-2 mt-md-0"><select id="provider-services-category-filter" class="form-control"><option value=""><?php echo lang("all_categories"); ?></option></select></div>'
+    + '<div class="col-md-3 text-right mt-2 mt-md-0"><button type="button" id="sort-services-cheapest" class="btn btn-outline-secondary btn-sm"><i class="fe fe-arrow-down"></i> <?php echo lang("sort_cheapest_first"); ?></button></div>'
+    + '</div>'
+    + '<div class="row mt-2"><div class="col-12"><small class="text-muted" id="provider-services-count"></small> <span class="text-muted ml-2" id="provider-services-cache"></span></div></div>'
+    + '</div>'
+    + '<div class="table-responsive services-table-scroll">'
+    + '<table class="table table-hover table-bordered table-outline table-vcenter card-table"><thead><tr>'
+    + '<th class="text-center w-1"><input type="checkbox" id="bulk-select-all-services" title="<?php echo lang("select_all_services"); ?>"></th>'
+    + '<th class="text-center w-1"><?php echo lang("No_"); ?></th>'
+    + '<th>ID</th><th><?php echo lang("Name"); ?></th><th><?php echo lang("Category"); ?></th><th><?php echo lang("rate_per_1000"); ?></th><th><?php echo lang("min__max_order"); ?></th><th>Type</th>'
+    + '</tr></thead><tbody id="bulk-provider-rows"></tbody></table>'
+    + '</div>'
+    + '<div class="card-footer text-center"><button type="button" id="bulk-provider-more" class="btn btn-outline-primary btn-sm">Mostrar mais</button></div>'
+    + '</div></div>';
+  $("#result_ajaxSearch").html(_html);
+}
+
+function bulkNewBuildCategoryFilter(){
+  var _cats = [], _seen = {};
+  $.each(BULK_ALL_SERVICES, function(i, s){
+    var _c = s.category || "";
+    if (_c !== "" && !_seen[_c]) { _seen[_c] = true; _cats.push(_c); }
+  });
+  _cats.sort(function(a, b){ return a.toLowerCase().localeCompare(b.toLowerCase()); });
+  var _sel = $("#provider-services-category-filter");
+  if (!_sel.length) return;
+  var _cur = _sel.val() || "";
+  _sel.empty().append('<option value=""><?php echo lang("all_categories"); ?></option>');
+  $.each(_cats, function(i, c){ _sel.append('<option value="' + bulkNewEsc(c) + '">' + bulkNewEsc(c) + '</option>'); });
+  _sel.val(_cur);
+}
+
+function bulkNewRowHtml(_s, _i){
+  var _checked = BULK_SELECTED[_s.service] ? " checked" : "";
+  return '<tr class="tr_' + bulkNewEsc(_s.service) + '" data-category="' + bulkNewEsc(_s.category) + '">'
+    + '<td class="text-center"><input type="checkbox" class="bulk-service-checkbox" data-serviceid="' + bulkNewEsc(_s.service) + '" data-category="' + bulkNewEsc(_s.category) + '" data-name="' + bulkNewEsc(_s.name) + '" data-min="' + bulkNewEsc(_s.min) + '" data-max="' + bulkNewEsc(_s.max) + '" data-rate="' + bulkNewEsc(_s.rate) + '" data-type="' + bulkNewEsc(_s.type) + '" data-api_provider_id="' + BULK_API_PROVIDER_ID + '"' + _checked + '></td>'
+    + '<td class="text-center text-muted">' + (_i + 1) + '</td>'
+    + '<td><div class="title">' + bulkNewEsc(_s.service) + '</div></td>'
+    + '<td><span title="' + bulkNewEsc(_s.name) + '">' + bulkNewEsc(bulkNewTruncate(_s.name, 60)) + '</span></td>'
+    + '<td><span title="' + bulkNewEsc(_s.category) + '">' + bulkNewEsc(bulkNewTruncate(_s.category, 30)) + '</span></td>'
+    + '<td>' + bulkNewEsc(_s.rate) + '</td>'
+    + '<td>' + bulkNewEsc(_s.min) + ' / ' + bulkNewEsc(_s.max) + '</td>'
+    + '<td>' + bulkNewEsc(_s.type) + '</td></tr>';
+}
+
+function bulkNewApplyFilters(){
+  var _q = ($("#provider-services-search").val() || "").toLowerCase(),
+      _cat = $("#provider-services-category-filter").val() || "";
+  BULK_FILTERED = [];
+  $.each(BULK_ALL_SERVICES, function(i, s){
+    if (_cat !== "" && (s.category || "") !== _cat) return;
+    if (_q !== "" && (s.name || "").toLowerCase().indexOf(_q) === -1 && String(s.service).toLowerCase().indexOf(_q) === -1) return;
+    BULK_FILTERED.push(s);
+  });
+  BULK_RENDERED = 0;
+  bulkNewRenderRows(true);
+}
+
+function bulkNewRenderRows(_reset){
+  var _tbody = $("#bulk-provider-rows");
+  if (!_tbody.length) return;
+  if (_reset) _tbody.empty();
+  var _slice = BULK_FILTERED.slice(BULK_RENDERED, BULK_RENDERED + BULK_PAGE_SIZE),
+      _html = "";
+  $.each(_slice, function(i, s){ _html += bulkNewRowHtml(s, BULK_RENDERED + i); });
+  _tbody.append(_html);
+  BULK_RENDERED += _slice.length;
+  $("#provider-services-count").text(BULK_FILTERED.length + " de " + BULK_ALL_SERVICES.length + " serviços");
+  var _cache = "";
+  if (BULK_CACHE_UPDATED_AT) _cache = "<?php echo lang("provider_list_cached_at"); ?> " + bulkNewFormatCacheDate(BULK_CACHE_UPDATED_AT);
+  $("#provider-services-cache").text(_cache);
+  $("#bulk-provider-more").toggle(BULK_RENDERED < BULK_FILTERED.length);
+  $("#bulk-select-all-services").prop("checked", false);
+}
+
 function bulkNewRebuildSelected(){
   var _body = $("#bulk-new-selected-body"),
       _existing = {};
@@ -214,24 +361,23 @@ function bulkNewRebuildSelected(){
     };
   });
   _body.empty();
-  var _checked = $(".bulk-service-checkbox:checked");
-  $("#bulk-new-count").text(_checked.length);
-  $("#bulk-new-add-btn").prop("disabled", _checked.length === 0);
-  if (_checked.length === 0) {
+  var _ids = Object.keys(BULK_SELECTED);
+  $("#bulk-new-count").text(_ids.length);
+  $("#bulk-new-add-btn").prop("disabled", _ids.length === 0);
+  if (_ids.length === 0) {
     _body.html('<tr class="bulk-new-empty"><td colspan="8" class="text-center text-muted"><?php echo lang("no_services_selected"); ?></td></tr>');
     return;
   }
-  _checked.each(function(){
-    var _cb = $(this),
-        _sid = _cb.data("serviceid"),
-        _name = _cb.data("name"),
-        _cat = _cb.data("category") || "",
-        _rate = parseFloat(_cb.data("rate")) || 0,
+  $.each(_ids, function(i, _sid){
+    var _s = BULK_SELECTED[_sid],
+        _name = _s.name,
+        _cat = _s.category || "",
+        _rate = parseFloat(_s.rate) || 0,
         _prev = _existing[_sid] || {},
         _network = _prev.network ? parseInt(_prev.network, 10) : bulkNewGuessNetwork(_cat);
-    var _row = $('<tr data-serviceid="' + _sid + '" data-rate="' + _rate + '" data-name="' + $("<div>").text(_name).html() + '" data-category="' + $("<div>").text(_cat).html() + '" data-min="' + _cb.data("min") + '" data-max="' + _cb.data("max") + '" data-type="' + _cb.data("type") + '" data-api_provider_id="' + _cb.data("api_provider_id") + '">'
+    var _row = $('<tr data-serviceid="' + _sid + '" data-rate="' + _rate + '" data-name="' + bulkNewEsc(_name) + '" data-category="' + bulkNewEsc(_cat) + '" data-min="' + _s.min + '" data-max="' + _s.max + '" data-type="' + bulkNewEsc(_s.type) + '" data-api_provider_id="' + _s.api_provider_id + '">'
       + '<td>' + _sid + '</td>'
-      + '<td>' + $("<div>").text(_name).html() + '</td>'
+      + '<td>' + bulkNewEsc(_name) + '</td>'
       + '<td>' + _rate + '</td>'
       + '<td><select class="form-control form-control-sm bulk-new-network"></select></td>'
       + '<td><select class="form-control form-control-sm bulk-new-category"></select></td>'
@@ -241,7 +387,7 @@ function bulkNewRebuildSelected(){
       + '</tr>');
     var _netSelect = _row.find(".bulk-new-network");
     $.each(bulkNewNetworks(), function(i, _net){
-      _netSelect.append('<option value="' + _net.id + '"' + (_net.id === _network ? ' selected' : '') + '>' + $("<div>").text(_net.name).html() + '</option>');
+      _netSelect.append('<option value="' + _net.id + '"' + (_net.id === _network ? ' selected' : '') + '>' + bulkNewEsc(_net.name) + '</option>');
     });
     bulkNewFillCategory(_row.find(".bulk-new-category"), _network);
     if (_prev.cate_id) _row.find(".bulk-new-category").val(_prev.cate_id);
@@ -257,11 +403,29 @@ function bulkNewLoadList(_refresh){
   if (!_id) return;
   pageOverlay.show();
   $("#result_ajaxSearch").html('<div class="col-12 text-center py-5"><div class="spinner-border text-primary" role="status"></div><div class="text-muted mt-2"><?php echo lang("loading_provider_services"); ?></div></div>');
-  var _action = _select.data("url") + _id;
-  $.post(_action, $.param({token: token, bulk_page: 1, refresh: _refresh ? 1 : 0}), function(_result){
+  var _action = _select.data("json-url") + _id;
+  $.post(_action, $.param({token: token, refresh: _refresh ? 1 : 0}), function(_result){
     pageOverlay.hide();
-    $("#result_ajaxSearch").html(_result);
+    if (is_json(_result)) _result = JSON.parse(_result);
+    if (!_result || _result.status !== "success" || !$.isArray(_result.services)) {
+      $("#result_ajaxSearch").html('<div class="col-12"><div class="alert alert-danger">' + bulkNewEsc((_result && _result.message) || "Erro ao carregar a lista do fornecedor") + '</div></div>');
+      return;
+    }
+    BULK_ALL_SERVICES = _result.services;
+    BULK_API_PROVIDER_ID = _result.api_id || "";
+    BULK_CACHE_UPDATED_AT = _result.cache_updated_at || 0;
+    if (_refresh) {
+      if (_result.refresh_result === "updated") notify("<?php echo lang("provider_list_updated"); ?>", "success");
+      else if (_result.refresh_result === "stale") notify("<?php echo lang("provider_list_cache_stale"); ?>", "warning");
+      else if (_result.refresh_result === "error") notify("Erro ao atualizar a lista do fornecedor", "error");
+    }
+    bulkNewRenderShell();
+    bulkNewBuildCategoryFilter();
+    bulkNewApplyFilters();
     bulkNewRebuildSelected();
+  }).fail(function(){
+    pageOverlay.hide();
+    $("#result_ajaxSearch").html('<div class="col-12"><div class="alert alert-danger">Erro ao carregar a lista do fornecedor</div></div>');
   });
 }
 
@@ -273,8 +437,43 @@ $(document).on("change", "#bulk-add-provider", function(){
   bulkNewLoadList();
 });
 
-$(document).on("change", ".bulk-service-checkbox, #bulk-select-all-services", function(){
+$(document).on("input", "#provider-services-search", function(){
+  clearTimeout(bulkNewSearchTimer);
+  bulkNewSearchTimer = setTimeout(bulkNewApplyFilters, 250);
+});
+
+$(document).on("change", "#provider-services-category-filter", function(){
+  bulkNewApplyFilters();
+});
+
+$(document).on("click", "#sort-services-cheapest", function(){
+  BULK_FILTERED.sort(function(a, b){ return (parseFloat(a.rate) || 0) - (parseFloat(b.rate) || 0); });
+  BULK_RENDERED = 0;
+  bulkNewRenderRows(true);
+});
+
+$(document).on("click", "#bulk-provider-more", function(){
+  bulkNewRenderRows(false);
+});
+
+$(document).on("change", ".bulk-service-checkbox", function(){
+  bulkNewSetChecked($(this), $(this).is(":checked"));
   setTimeout(bulkNewRebuildSelected, 50);
+});
+
+$(document).on("change", "#bulk-select-all-services", function(){
+  var _checked = $(this).is(":checked");
+  $("#bulk-provider-rows .bulk-service-checkbox").each(function(){
+    var _cb = $(this);
+    if (_checked) {
+      bulkNewSetChecked(_cb, true);
+      _cb.prop("checked", !!BULK_SELECTED[String(_cb.data("serviceid"))]);
+    } else {
+      bulkNewSetChecked(_cb, false);
+      _cb.prop("checked", false);
+    }
+  });
+  bulkNewRebuildSelected();
 });
 
 $(document).on("change", ".bulk-new-network", function(){
@@ -285,7 +484,8 @@ $(document).on("change", ".bulk-new-network", function(){
 
 $(document).on("click", ".bulk-new-remove", function(){
   var _row = $(this).closest("tr"),
-      _sid = _row.data("serviceid");
+      _sid = String(_row.data("serviceid"));
+  delete BULK_SELECTED[_sid];
   $('.bulk-service-checkbox[data-serviceid="' + _sid + '"]').prop("checked", false);
   bulkNewRebuildSelected();
 });
@@ -365,6 +565,7 @@ function bulkNewAddServices(_services, _api_provider_id, _done){
       }
       $("#bulk-new-result").html(_html);
       if (_result.added > 0) {
+        BULK_SELECTED = {};
         $(".bulk-service-checkbox:checked").prop("checked", false);
         $("#bulk-select-all-services").prop("checked", false);
         setTimeout(bulkNewRebuildSelected, 100);
