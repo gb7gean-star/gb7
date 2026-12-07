@@ -3,8 +3,11 @@ FROM php:7.4-apache
 # Apache rewrite (o .htaccess do CodeIgniter depende dele)
 RUN a2enmod rewrite
 
-# Extensoes que o painel usa: MySQL, GD (imagens), zip, intl, curl, mbstring
-RUN apt-get update && apt-get install -y \
+# O Debian bullseye foi para o arquivo: os espelhos normais retornam 404.
+# Aponta o apt para archive.debian.org e ignora a validade do Release.
+RUN sed -i 's|http://deb.debian.org|http://archive.debian.org|g; s|http://security.debian.org|http://archive.debian.org/debian-security|g' /etc/apt/sources.list \
+    && sed -i '/bullseye-updates/d' /etc/apt/sources.list \
+    && apt-get update -o Acquire::Check-Valid-Until=false && apt-get install -y \
         libpng-dev \
         libjpeg-dev \
         libfreetype6-dev \
