@@ -145,12 +145,47 @@ function bulkNewRecalcRow(_row){
   if (_final <= 0) _final = 0.01;
   _row.find(".bulk-new-base-price").text(bulkNewMoney(_base));
   _row.find(".bulk-new-final-price").text(bulkNewMoney(_final));
+  var _sid = _row.data("serviceid");
+  $('tr[data-preview-for="' + _sid + '"]').find(".bulk-new-packages-preview").text(bulkNewPackagesPreview(_row));
 }
 
 function bulkNewRecalcAll(){
   $("#bulk-new-selected-body tr[data-serviceid]").each(function(){
     bulkNewRecalcRow($(this));
   });
+}
+
+// Prévia dos 10 pacotes do serviço (base, base+200, ..., base+1800),
+// com preço final (desconto aplicado), igual ao servidor. Quantidades
+// fora do min/max do fornecedor são ajustadas; repetidas são omitidas.
+function bulkNewPackagesPreview(_row){
+  var _rate = parseFloat(_row.data("rate")) || 0,
+      _margin = parseFloat($("#bulk-new-margin").val()),
+      _discount = parseFloat($("#bulk-new-discount").val()),
+      _min = parseInt(_row.data("min"), 10) || 0,
+      _max = parseInt(_row.data("max"), 10) || 0;
+  if (isNaN(_margin) || _margin < 0) _margin = 100;
+  if (isNaN(_discount) || _discount < 0) _discount = 0;
+  if (_discount > 100) _discount = 100;
+  var _base = Math.round(_rate * (1 + _margin / 100) * 100) / 100;
+  if (_base <= 0) _base = 0.01;
+  var _baseQty = 100;
+  if (_min > 0 && _baseQty < _min) _baseQty = _min;
+  if (_max > 0 && _baseQty > _max) _baseQty = _max;
+  var _seen = {}, _parts = [];
+  for (var i = 0; i < 10; i++) {
+    var _qty = _baseQty + 200 * i;
+    if (_min > 0 && _qty < _min) _qty = _min;
+    if (_max > 0 && _qty > _max) _qty = _max;
+    if (_seen[_qty]) continue;
+    _seen[_qty] = true;
+    var _price = Math.round(_base * (_qty / 100) * 100) / 100;
+    if (_price <= 0) _price = 0.01;
+    var _final = Math.round(_price * (1 - _discount / 100) * 100) / 100;
+    if (_final <= 0) _final = 0.01;
+    _parts.push(_qty + " → " + bulkNewMoney(_final));
+  }
+  return _parts.length + (_parts.length === 1 ? " pacote: " : " pacotes: ") + _parts.join(" · ");
 }
 
 function bulkNewFillCategory(_select, _networkId){
@@ -206,6 +241,7 @@ function bulkNewRebuildSelected(){
     bulkNewFillCategory(_row.find(".bulk-new-category"), _network);
     if (_prev.cate_id) _row.find(".bulk-new-category").val(_prev.cate_id);
     _body.append(_row);
+    _body.append('<tr data-preview-for="' + _sid + '"><td colspan="8" class="small text-muted bulk-new-packages-preview"></td></tr>');
     bulkNewRecalcRow(_row);
   });
 }

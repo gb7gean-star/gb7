@@ -9,7 +9,7 @@
       <!--text------->
       <div class="search-banner-text">
          <span>
-         Comprar Seguidores <br> &amp; Curtidaspara sua
+         Comprar Seguidores <br> &amp; Curtidas para sua
          <br><span class="rotate"> Rede sociais </span>
          <img src="https://images.emojiterra.com/google/noto-emoji/animated-emoji/1f929.gif"> 
          </span>

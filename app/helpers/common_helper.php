@@ -930,7 +930,13 @@ if(!function_exists("get_option")){
 		}
 		$option = $CI->help_model->get("value", OPTIONS, "name = '{$key}'");
 		if(empty($option)){
-			$CI->db->insert(OPTIONS, array("name" => $key, "value" => $value));
+			// general_options.id e PK sem auto_increment: o INSERT precisa
+			// de id explicito (MAX(id)+1), senao falha com erro 1364 e a
+			// opcao nunca e criada (foi o que quebrava o cache da lista
+			// do fornecedor: a linha api_services_cache_* nunca existia).
+			$next_id = $CI->db->query("SELECT COALESCE(MAX(id),0)+1 AS next_id FROM ".OPTIONS)->row();
+			$nid = (!empty($next_id) && isset($next_id->next_id)) ? (int)$next_id->next_id : 1;
+			$CI->db->insert(OPTIONS, array("id" => $nid, "name" => $key, "value" => $value));
 			return $value;
 		}else{
 			return $option->value;
@@ -948,7 +954,11 @@ if(!function_exists("update_option")){
 		
 		$option = $CI->help_model->get("value", OPTIONS, "name = '{$key}'");
 		if(empty($option)){
-			$CI->db->insert(OPTIONS, array("name" => $key, "value" => $value));
+			// id explicito: general_options.id e PK sem auto_increment
+			// (ver get_option acima).
+			$next_id = $CI->db->query("SELECT COALESCE(MAX(id),0)+1 AS next_id FROM ".OPTIONS)->row();
+			$nid = (!empty($next_id) && isset($next_id->next_id)) ? (int)$next_id->next_id : 1;
+			$CI->db->insert(OPTIONS, array("id" => $nid, "name" => $key, "value" => $value));
 		}else{
 			$CI->db->update(OPTIONS, array("value" => $value), array("name" => $key));
 		}

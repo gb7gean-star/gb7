@@ -648,60 +648,79 @@ class provider extends MX_Controller {
 				continue;
 			}
 
-			// Já cadastrado? Pula e conta como "já existia"
-			$exists = $this->db->select("id")->from($this->tb_services)->where("api_provider_id", $api_provider_id)->where("api_service_id", $api_service_id)->get()->row();
-			if (!empty($exists)) {
-				$skipped++;
-				$details[] = array("name" => $name, "reason" => "Já existe");
-				continue;
-			}
-
-			// Quantidade 100, ajustada ao intervalo min/max do serviço
-			$quantity = 100;
-			if ($quantity < $min) $quantity = $min;
-			if ($max > 0 && $quantity > $max) $quantity = $max;
-
 			// Preço base = rate x (1 + margem/100); desconto fica em services.discount
-			$price = round($original_price * (1 + $margin / 100), 2);
-			if ($price <= 0) {
+			$base_price = round($original_price * (1 + $margin / 100), 2);
+			if ($base_price <= 0) {
 				$failed++;
 				$details[] = array("name" => $name, "reason" => "Preço inválido");
 				continue;
 			}
 
-			// id é PK sem auto_increment: usa MAX(id)+1
-			$max_id_row = $this->db->select("MAX(id) as max_id")->from($this->tb_services)->get()->row();
-			$next_id = (!empty($max_id_row) && $max_id_row->max_id !== null) ? ((int)$max_id_row->max_id + 1) : 1;
+			// 10 pacotes por serviço, igual ao gerador do formulário /services:
+			// quantidades base, base+200, ..., base+1800 (base 100, ajustada
+			// ao min/max do fornecedor); preço proporcional ao preço base.
+			$base_quantity = 100;
+			$base_qty = $base_quantity;
+			if ($base_qty < $min) $base_qty = $min;
+			if ($max > 0 && $base_qty > $max) $base_qty = $max;
+			$seen_quantities = array();
+			for ($i = 0; $i < 10; $i++) {
+				$final_qty = $base_qty + 200 * $i;
+				if ($final_qty < $min) $final_qty = $min;
+				if ($max > 0 && $final_qty > $max) $final_qty = $max;
+				if (in_array($final_qty, $seen_quantities)) {
+					$skipped++;
+					$details[] = array("name" => $name . " - " . $final_qty, "reason" => "Quantidade repetida após ajuste");
+					continue;
+				}
+				$seen_quantities[] = $final_qty;
 
-			$data = array(
-				"id"               => $next_id,
-				"ids"              => ids(),
-				"name"             => $name,
-				"uid"              => session('uid'),
-				"cate_id"          => $cate_id,
-				"desc"             => "",
-				"min"              => $min,
-				"max"              => $max,
-				"quantity"         => $quantity,
-				"price"            => $price,
-				"original_price"   => $original_price,
-				"discount"         => $discount,
-				"add_type"         => 'api',
-				"type"             => $type,
-				"api_provider_id"  => $api_provider_id,
-				"api_service_id"   => $api_service_id,
-				"status"           => 1,
-				"changed"          => NOW,
-				"created"          => NOW,
-			);
-			$this->db->insert($this->tb_services, $data);
-			$added++;
+				$pkg_price = round($base_price * ($final_qty / $base_quantity), 2);
+				if ($pkg_price <= 0) $pkg_price = 0.01;
+				$pkg_name = $name . " - " . $final_qty;
+
+				// Pacote já cadastrado? (mesmo fornecedor + serviço + quantidade)
+				$exists = $this->db->select("id")->from($this->tb_services)->where("api_provider_id", $api_provider_id)->where("api_service_id", $api_service_id)->where("quantity", $final_qty)->get()->row();
+				if (!empty($exists)) {
+					$skipped++;
+					$details[] = array("name" => $pkg_name, "reason" => "Já existe");
+					continue;
+				}
+
+				// id é PK sem auto_increment: usa MAX(id)+1
+				$max_id_row = $this->db->select("MAX(id) as max_id")->from($this->tb_services)->get()->row();
+				$next_id = (!empty($max_id_row) && $max_id_row->max_id !== null) ? ((int)$max_id_row->max_id + 1) : 1;
+
+				$data = array(
+					"id"               => $next_id,
+					"ids"              => ids(),
+					"name"             => $pkg_name,
+					"uid"              => session('uid'),
+					"cate_id"          => $cate_id,
+					"desc"             => "",
+					"min"              => $min,
+					"max"              => $max,
+					"quantity"         => $final_qty,
+					"price"            => $pkg_price,
+					"original_price"   => $original_price,
+					"discount"         => $discount,
+					"add_type"         => 'api',
+					"type"             => $type,
+					"api_provider_id"  => $api_provider_id,
+					"api_service_id"   => $api_service_id,
+					"status"           => 1,
+					"changed"          => NOW,
+					"created"          => NOW,
+				);
+				$this->db->insert($this->tb_services, $data);
+				$added++;
+			}
 		}
 
-		$message = $added . " serviço(s) adicionado(s)";
+		$message = $added . " pacote(s) criado(s)";
 		if ($skipped > 0) $message .= ", " . $skipped . " já existia(m)";
 		if ($failed > 0)  $message .= ", " . $failed . " falhou(aram)";
-		$message .= " (lote de até 50).";
+		$message .= " (lote de até 50 serviços, 10 pacotes cada).";
 
 		ms(array(
 			"status"  => ($added > 0) ? "success" : "error",
