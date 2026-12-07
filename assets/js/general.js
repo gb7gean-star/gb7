@@ -207,7 +207,15 @@ function General(){
         })
 
         /*----------  Buscar/filtrar serviços do fornecedor por nome, categoria ou ID  ----------*/
+        /* Só vale para a lista antiga em HTML (/provider/services), que usa a
+           tabela .services-list-datatable. A página nova /provider/bulk_add
+           filtra o array em memória e atualiza o contador em
+           bulkNewRenderRows (bulk_add.php); sem a tabela antiga não há linhas
+           para contar — sem este retorno, este handler (ligado depois do da
+           página nova, no document ready) rodava por último a cada filtro e
+           sobrescrevia o contador com "0 de 0 serviços". */
         function _ps_filter_provider_services(){
+            if (!$(".services-list-datatable").length) return;
             var _q = $("#provider-services-search").val().toLowerCase(),
                 _cat = $("#provider-services-category-filter").val() || "",
                 _total = 0, _visible = 0;
