@@ -8,11 +8,17 @@
   <div class="card">
     <div class="card-header">
       <h3 class="card-title"><?php echo lang("Lists"); ?></h3>
+      <div class="ml-auto">
+        <button type="button" id="bulk-add-services-btn" class="btn btn-primary btn-sm" data-url="<?php echo cn($module."/ajax_add_api_provider_services_bulk"); ?>" data-api_provider_id="<?php echo strip_tags($api_id)?>" disabled>
+          <i class="fe fe-plus-square"></i> <?php echo lang("add_selected_services"); ?> (<span class="bulk-selected-count">0</span>/10)
+        </button>
+      </div>
     </div>
     <div class="table-responsive">
       <table class="table table-hover table-bordered table-outline table-vcenter card-table services-list-datatable">
         <thead>
           <tr>
+            <th class="text-center w-1"><input type="checkbox" id="bulk-select-all-services" title="<?php echo lang("select_all_services"); ?>"></th>
             <th class="text-center w-1"><?php echo lang("No_"); ?></th>
             <?php if (!empty($columns)) {
               foreach ($columns as $key => $row) {
@@ -34,12 +40,13 @@
               $i++;
           ?>
           <tr class="tr_<?php echo strip_tags($row->service); ?>">
+            <td class="text-center"><input type="checkbox" class="bulk-service-checkbox" data-serviceid="<?php echo htmlspecialchars($row->service, ENT_QUOTES); ?>" data-category="<?php echo htmlspecialchars($row->category, ENT_QUOTES); ?>" data-name="<?php echo htmlspecialchars($row->name, ENT_QUOTES); ?>" data-min="<?php echo htmlspecialchars($row->min, ENT_QUOTES); ?>" data-max="<?php echo htmlspecialchars($row->max, ENT_QUOTES); ?>" data-rate="<?php echo htmlspecialchars($row->rate, ENT_QUOTES); ?>" data-type="<?php if(isset($row->type)) echo strtolower(htmlspecialchars($row->type, ENT_QUOTES)); else echo 'default'; ?>" data-api_provider_id="<?php echo strip_tags($api_id)?>"></td>
             <td  class="text-center text-muted" ><?php echo strip_tags($i); ?></td>
             <td>
                 <div class="title"><?php echo strip_tags($row->service); ?></div>
             </td>
             <td><span title="<?php echo strip_tags($row->name); ?>"><?php echo truncate_string(strip_tags($row->name), 60); ?></span></td>
-            <td><span title="<?php echo strip_tags($row->name); ?>"><?php echo truncate_string($row->category, 30); ?></td>
+            <td><span title="<?php echo strip_tags($row->name); ?>"><?php echo truncate_string(strip_tags($row->category), 30); ?></span></td>
             <td><?php echo strip_tags($row->rate); ?></td>
             <td><?php echo strip_tags($row->min); ?> / <?php echo strip_tags($row->max); ?></td>
 

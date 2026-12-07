@@ -120,7 +120,14 @@ class Modules
 
 		self::get_modules($module_tmp);
 
-		(is_array($module)) ? list($module, $params) = each($module) : $params = NULL;	
+		/* each() foi removido no PHP 8; reset()/key() equivalem ao primeiro par chave=>valor */
+		if (is_array($module) && !empty($module)) {
+			$params = reset($module);
+			$module = key($module);
+		} else {
+			if (is_array($module)) $module = NULL;
+			$params = NULL;
+		}
 		
 		/* get the requested controller class name */
 		//$alias = strtolower(basename($module));

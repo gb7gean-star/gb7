@@ -181,6 +181,77 @@ function General(){
             $('#modal-add-service').modal('show');
         })
 
+        /*----------  Add multiple services from API provider (bulk, max 10)  ----------*/
+        $(document).on("change", ".bulk-service-checkbox", function(){
+            if ($(".bulk-service-checkbox:checked").length > 10) {
+                $(this).prop("checked", false);
+                notify("Selecione no máximo 10 serviços por vez", "error");
+            }
+            var _checked = $(".bulk-service-checkbox:checked").length;
+            $("#bulk-add-services-btn .bulk-selected-count").text(_checked);
+            $("#bulk-add-services-btn").prop("disabled", _checked == 0);
+        })
+
+        $(document).on("change", "#bulk-select-all-services", function(){
+            var _checked = $(this).is(":checked");
+            $(".bulk-service-checkbox").prop("checked", _checked);
+            if (_checked && $(".bulk-service-checkbox:checked").length > 10) {
+                $(".bulk-service-checkbox").slice(10).prop("checked", false);
+                notify("Selecione no máximo 10 serviços por vez", "error");
+            }
+            var _count = $(".bulk-service-checkbox:checked").length;
+            $("#bulk-add-services-btn .bulk-selected-count").text(_count);
+            $("#bulk-add-services-btn").prop("disabled", _count == 0);
+        })
+
+        $(document).on("click", "#bulk-add-services-btn", function(){
+            event.preventDefault();
+            var _that            = $(this),
+                _action          = _that.data("url"),
+                _api_provider_id = _that.data("api_provider_id"),
+                _services        = [];
+            $(".bulk-service-checkbox:checked").each(function(){
+                var _row = $(this);
+                _services.push({
+                    service_id: _row.data("serviceid"),
+                    name:       _row.data("name"),
+                    category:   _row.data("category"),
+                    min:        _row.data("min"),
+                    max:        _row.data("max"),
+                    rate:       _row.data("rate"),
+                    type:       _row.data("type")
+                });
+            });
+            if (_services.length == 0) {
+                notify("Selecione ao menos um serviço", "error");
+                return;
+            }
+            if (_services.length > 10) {
+                _services = _services.slice(0, 10);
+            }
+            pageOverlay.show();
+            $.post(_action, $.param({token: token, api_provider_id: _api_provider_id, services: _services}), function(_result){
+                setTimeout(function(){
+                    pageOverlay.hide();
+                }, 1500);
+                if (is_json(_result)) {
+                    _result = JSON.parse(_result);
+                    setTimeout(function(){
+                        notify(_result.message, _result.status);
+                    }, 1500);
+                    if (_result.added > 0) {
+                        setTimeout(function(){
+                            reloadPage('');
+                        }, 2500);
+                    }
+                } else {
+                    setTimeout(function(){
+                        notify(_result, "error");
+                    }, 1500);
+                }
+            });
+        })
+
         $(document).on("click", ".ajaxUpdateApiProvider", function(){
             $("#result_notification").html("");
             pageOverlay.show();

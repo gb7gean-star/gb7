@@ -252,7 +252,8 @@ class provider extends MX_Controller {
 		$min	    		= post("min");
 		$quantity	        = post("quantity");
 		$max	    		= post("max");
-		$price	    		= (double)post("price");
+		$price_raw          = post("price");
+		$price	    		= (double)$price_raw;
 		$original_price	    = (double)post("original_price");
 		$desc 				= post("desc");
 
@@ -291,7 +292,7 @@ class provider extends MX_Controller {
 			));
 		}
 
-		if($price == ""){
+		if($price_raw == "" || $price_raw === null || $price <= 0){
 			ms(array(
 				"status"  => "error",
 				"message" => lang("price_invalid")
@@ -324,6 +325,130 @@ class provider extends MX_Controller {
 			"message" => lang("Update_successfully")
 		));
 		
+	}
+
+	/**
+	 *
+	 * Add multiple API provider services at once (bulk, max 10 per batch).
+	 * Reaproveita a mesma logica do ajax_add_api_provider_service, com
+	 * valores padrao iguais aos do modal de adicionar 1 por vez:
+	 * preco = default_price_per_1k, quantidade = 100 (ajustada ao min/max
+	 * do servico) e categoria resolvida pelo nome (ou a primeira categoria).
+	 * Servicos ja cadastrados (mesmo api_provider_id + api_service_id)
+	 * sao pulados e contados como "ja existiam".
+	 *
+	 */
+	public function ajax_add_api_provider_services_bulk(){
+		$api_provider_id = post("api_provider_id");
+		$services        = post("services");
+		$max_per_batch   = 10;
+
+		if (empty($services) || !is_array($services)) {
+			ms(array(
+				"status"  => "error",
+				"message" => "Selecione ao menos um serviço"
+			));
+		}
+
+		// Limite de 10 servicos por lote
+		$services = array_slice($services, 0, $max_per_batch);
+
+		// Preco padrao igual ao do modal de adicionar 1 por vez
+		$default_price = (double)get_option('default_price_per_1k', "0.80");
+
+		// Mapa de categorias locais (nome em minusculo => id) + primeira categoria
+		$categories = $this->db->select("id, name")->from($this->tb_categories)->order_by("id", "ASC")->get()->result();
+		$category_by_name  = array();
+		$first_category_id = "";
+		if (!empty($categories)) {
+			foreach ($categories as $cat) {
+				$category_by_name[strtolower(trim($cat->name))] = $cat->id;
+				if ($first_category_id == "") $first_category_id = $cat->id;
+			}
+		}
+
+		$added   = 0;
+		$skipped = 0;
+		$failed  = 0;
+		$details = array();
+
+		foreach ($services as $item) {
+			$name           = isset($item['name']) ? trim($item['name']) : "";
+			$api_service_id = isset($item['service_id']) ? trim($item['service_id']) : "";
+			$category_name  = isset($item['category']) ? trim($item['category']) : "";
+			$type           = isset($item['type']) ? strtolower(str_replace(" ", "_", $item['type'])) : "default";
+			$min            = (isset($item['min']) && $item['min'] !== "") ? (int)$item['min'] : 0;
+			$max            = (isset($item['max']) && $item['max'] !== "") ? (int)$item['max'] : 0;
+			$original_price = isset($item['rate']) ? (double)$item['rate'] : 0;
+
+			if ($name == "" || $api_service_id == "") {
+				$failed++;
+				$details[] = array("name" => $name, "reason" => "Dados incompletos");
+				continue;
+			}
+
+			// Ja cadastrado? Pula e conta como "ja existia"
+			$exists = $this->db->select("id")->from($this->tb_services)->where("api_provider_id", $api_provider_id)->where("api_service_id", $api_service_id)->get()->row();
+			if (!empty($exists)) {
+				$skipped++;
+				$details[] = array("name" => $name, "reason" => "Já existe");
+				continue;
+			}
+
+			// Categoria: tenta pelo nome do fornecedor, senao usa a primeira
+			$cate_id = "";
+			if ($category_name != "" && isset($category_by_name[strtolower($category_name)])) {
+				$cate_id = $category_by_name[strtolower($category_name)];
+			} else {
+				$cate_id = $first_category_id;
+			}
+			if ($cate_id == "") {
+				$failed++;
+				$details[] = array("name" => $name, "reason" => "Nenhuma categoria cadastrada");
+				continue;
+			}
+
+			// Quantidade padrao 100, ajustada ao intervalo min/max do servico
+			$quantity = 100;
+			if ($quantity < $min) $quantity = $min;
+			if ($max > 0 && $quantity > $max) $quantity = $max;
+
+			$data = array(
+				"ids"              => ids(),
+				"name"             => $name,
+				"uid"              => session('uid'),
+				"cate_id"          => $cate_id,
+				"desc"             => "",
+				"min"              => $min,
+				"max"              => $max,
+				"quantity"         => $quantity,
+				"price"            => $default_price,
+				"original_price"   => $original_price,
+				"add_type"         => 'api',
+				"type"             => $type,
+				"api_provider_id"  => $api_provider_id,
+				"api_service_id"   => $api_service_id,
+				"status"           => 1,
+				"changed"          => NOW,
+				"created"          => NOW,
+			);
+			$this->db->insert($this->tb_services, $data);
+			$added++;
+		}
+
+		$message = $added . " serviço(s) adicionado(s)";
+		if ($skipped > 0) $message .= ", " . $skipped . " já existia(m)";
+		if ($failed > 0)  $message .= ", " . $failed . " falhou(aram)";
+		$message .= " (lote de até 10).";
+
+		ms(array(
+			"status"  => ($added > 0) ? "success" : "error",
+			"message" => $message,
+			"added"   => $added,
+			"skipped" => $skipped,
+			"failed"  => $failed,
+			"details" => $details,
+		));
 	}
 
 

@@ -39,6 +39,8 @@
     <link href="<?php echo BASE; ?>assets/css/util.css" rel="stylesheet">
     <link href="<?php echo BASE; ?>assets/admin/dist/css/admin-core.css" rel="stylesheet" />
     <link href="<?php echo BASE; ?>assets/css/layout.css" rel="stylesheet">
+    <!-- Tema admin preto e vermelho (override, nao editar o admin-core.css) -->
+    <link href="<?php echo BASE; ?>assets/admin/dist/css/admin-theme-black-red.css" rel="stylesheet">
     <script type="text/javascript">
       var token = '<?php echo strip_tags($this->security->get_csrf_hash()); ?>',
           PATH  = '<?php echo PATH; ?>',

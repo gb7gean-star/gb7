@@ -1,0 +1,346 @@
+/* ==========================================================================
+   Admin Theme — Black & Red (override)
+   Carregado DEPOIS do admin-core.css e do layout.css, só no painel admin.
+   Não editar o admin-core.css (arquivo compilado do Tabler).
+   Fundo preto, texto branco e bordas dos elementos em vermelho.
+   ========================================================================== */
+
+/* ---------- Base ---------- */
+body,
+body.antialiased {
+  background-color: #000000 !important;
+  color: #ffffff !important;
+}
+
+a { color: #ff4d4d !important; }
+a:hover { color: #ff1a1a !important; }
+
+h1, h2, h3, h4, h5, h6,
+.page-title,
+.card-title,
+.modal-title,
+label,
+.form-label,
+.col-form-label {
+  color: #ffffff !important;
+}
+
+.text-muted { color: #c9c9c9 !important; }
+.text-muted-light { color: #e0e0e0 !important; }
+.text-body { color: #ffffff !important; }
+.text-dark { color: #ffffff !important; }
+.text-black-50 { color: rgba(255, 255, 255, 0.6) !important; }
+small, .small { color: #d6d6d6 !important; }
+
+/* ---------- Loader / overlay ---------- */
+#page-overlay {
+  background-color: rgba(0, 0, 0, 0.85) !important;
+}
+
+/* ---------- Header (topo) ---------- */
+header.navbar,
+header.navbar.js-header {
+  background-color: #000000 !important;
+  border-bottom: 1px solid #e60000 !important;
+  box-shadow: 0 1px 10px rgba(230, 0, 0, 0.35) !important;
+}
+header.navbar .module-name,
+header.navbar .nav-link,
+header.navbar .nav-link i,
+header.navbar .navbar-toggler-icon {
+  color: #ffffff !important;
+}
+header.navbar .topbar-search input.form-control {
+  background-color: #1a1a1a !important;
+  border: 1px solid #e60000 !important;
+  color: #ffffff !important;
+}
+
+/* ---------- Sidebar ---------- */
+aside.navbar-side,
+.navbar-side {
+  background-color: #000000 !important;
+  border-right: 1px solid #e60000 !important;
+}
+.navbar-side .navbar-brand,
+.navbar-side .mobile-logo {
+  border-bottom: 1px solid #e60000 !important;
+}
+.navbar-side .navbar-heading .text,
+.navbar-side h6.navbar-heading {
+  color: #ff4d4d !important;
+}
+.navbar-side .nav-link {
+  color: #ffffff !important;
+}
+.navbar-side .nav-link i,
+.navbar-side .nav-link .nav-icon {
+  color: #ff4d4d !important;
+}
+.navbar-side .nav-link:hover {
+  background-color: #1a0000 !important;
+  color: #ffffff !important;
+}
+.navbar-side .nav-link.active {
+  background-color: #e60000 !important;
+  border-left: 3px solid #ff4d4d !important;
+  color: #ffffff !important;
+}
+.navbar-side .nav-link.active i,
+.navbar-side .nav-link.active .nav-icon {
+  color: #ffffff !important;
+}
+
+/* ---------- Cards ---------- */
+.card {
+  background-color: #111111 !important;
+  border: 1px solid #e60000 !important;
+  border-radius: 4px !important;
+  box-shadow: 0 0 12px rgba(230, 0, 0, 0.25) !important;
+  color: #ffffff !important;
+}
+.card-header {
+  background-color: #0a0a0a !important;
+  border-bottom: 1px solid #e60000 !important;
+  color: #ffffff !important;
+}
+.card-body, .card-footer {
+  background-color: #111111 !important;
+  border-color: #e60000 !important;
+  color: #ffffff !important;
+}
+.card-title { color: #ffffff !important; }
+
+/* ---------- Tabelas ---------- */
+.table,
+.table th,
+.table td {
+  color: #ffffff !important;
+  border-color: #e60000 !important;
+}
+.table thead th {
+  background-color: #1a0000 !important;
+  border-bottom: 2px solid #e60000 !important;
+  color: #ffffff !important;
+}
+.table tbody tr { background-color: #111111 !important; }
+.table-hover tbody tr:hover { background-color: #260000 !important; }
+.table-striped tbody tr:nth-of-type(odd) { background-color: #161616 !important; }
+.table-bordered { border: 1px solid #e60000 !important; }
+.table-bordered th, .table-bordered td { border: 1px solid #b30000 !important; }
+.table .text-muted { color: #d6d6d6 !important; }
+.table-responsive { background-color: #111111 !important; }
+
+/* ---------- Formulários ---------- */
+.form-control,
+select.form-control,
+textarea.form-control,
+.custom-select {
+  background-color: #1a1a1a !important;
+  border: 1px solid #e60000 !important;
+  color: #ffffff !important;
+}
+.form-control:focus,
+select.form-control:focus,
+textarea.form-control:focus {
+  background-color: #222222 !important;
+  border-color: #ff1a1a !important;
+  box-shadow: 0 0 0 2px rgba(230, 0, 0, 0.45) !important;
+  color: #ffffff !important;
+}
+.form-control::placeholder { color: #a8a8a8 !important; }
+.form-control:disabled,
+.form-control[readonly] {
+  background-color: #0d0d0d !important;
+  color: #c9c9c9 !important;
+}
+.input-group-addon,
+.input-group-text,
+.input-icon-addon {
+  background-color: #1a0000 !important;
+  border: 1px solid #e60000 !important;
+  color: #ff4d4d !important;
+}
+.form-fieldset {
+  border: 1px solid #e60000 !important;
+  background-color: #111111 !important;
+}
+select.form-control option {
+  background-color: #1a1a1a !important;
+  color: #ffffff !important;
+}
+.custom-control-label { color: #ffffff !important; }
+.selectgroup-button {
+  background-color: #1a1a1a !important;
+  border: 1px solid #e60000 !important;
+  color: #ffffff !important;
+}
+.selectgroup-input:checked + .selectgroup-button {
+  background-color: #e60000 !important;
+  border-color: #ff1a1a !important;
+  color: #ffffff !important;
+}
+
+/* ---------- Botões ---------- */
+.btn-primary,
+.dataTables_wrapper .dataTables_paginate .paginate_button.current {
+  background-color: #e60000 !important;
+  border: 1px solid #ff1a1a !important;
+  color: #ffffff !important;
+}
+.btn-primary:hover,
+.btn-primary:focus,
+.dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
+  background-color: #b30000 !important;
+  border-color: #ff1a1a !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 0 2px rgba(230, 0, 0, 0.4) !important;
+}
+.btn-default, .btn-secondary, .btn-light {
+  background-color: #1a1a1a !important;
+  border: 1px solid #e60000 !important;
+  color: #ffffff !important;
+}
+.btn-default:hover, .btn-secondary:hover, .btn-light:hover {
+  background-color: #260000 !important;
+  border-color: #ff1a1a !important;
+  color: #ffffff !important;
+}
+.btn-info {
+  background-color: #1a1a1a !important;
+  border: 1px solid #e60000 !important;
+  color: #ffffff !important;
+}
+.btn-danger {
+  background-color: #cc0000 !important;
+  border: 1px solid #ff1a1a !important;
+  color: #ffffff !important;
+}
+.btn-success {
+  background-color: #1a1a1a !important;
+  border: 1px solid #e60000 !important;
+  color: #ffffff !important;
+}
+.btn-outline-primary, .btn-outline-secondary {
+  border: 1px solid #e60000 !important;
+  color: #ff4d4d !important;
+  background-color: transparent !important;
+}
+.btn-outline-primary:hover, .btn-outline-secondary:hover {
+  background-color: #e60000 !important;
+  color: #ffffff !important;
+}
+.btn-link { color: #ff4d4d !important; }
+.close {
+  color: #ffffff !important;
+  text-shadow: none !important;
+  opacity: 0.9 !important;
+}
+.close:hover { color: #ff1a1a !important; }
+
+/* ---------- Modais ---------- */
+.modal-content {
+  background-color: #111111 !important;
+  border: 1px solid #e60000 !important;
+  box-shadow: 0 0 25px rgba(230, 0, 0, 0.45) !important;
+  color: #ffffff !important;
+}
+.modal-header {
+  background-color: #000000 !important;
+  border-bottom: 1px solid #e60000 !important;
+  color: #ffffff !important;
+}
+.modal-header.bg-pantone { background-color: #1a0000 !important; }
+.modal-body { background-color: #111111 !important; color: #ffffff !important; }
+.modal-footer {
+  background-color: #0a0a0a !important;
+  border-top: 1px solid #e60000 !important;
+}
+
+/* ---------- Dropdowns ---------- */
+.dropdown-menu {
+  background-color: #111111 !important;
+  border: 1px solid #e60000 !important;
+  box-shadow: 0 0 15px rgba(230, 0, 0, 0.35) !important;
+}
+.dropdown-item {
+  color: #ffffff !important;
+}
+.dropdown-item:hover, .dropdown-item:focus {
+  background-color: #e60000 !important;
+  color: #ffffff !important;
+}
+.dropdown-item i { color: #ff4d4d !important; }
+.dropdown-item:hover i { color: #ffffff !important; }
+.dropdown-divider { border-top: 1px solid #e60000 !important; }
+.dropdown-header { color: #ff4d4d !important; }
+
+/* ---------- Alertas (mantém o sentido, com fundo escuro) ---------- */
+.alert {
+  border: 1px solid #e60000 !important;
+  color: #ffffff !important;
+}
+.alert-success { background-color: #0d260d !important; border-color: #28a745 !important; }
+.alert-danger { background-color: #260000 !important; border-color: #ff1a1a !important; }
+.alert-warning { background-color: #262000 !important; border-color: #ffc107 !important; }
+.alert-info { background-color: #001a26 !important; border-color: #17a2b8 !important; }
+
+/* ---------- Badges, paginação, abas ---------- */
+.badge { border: 1px solid #e60000 !important; }
+.badge-primary { background-color: #e60000 !important; color: #fff !important; }
+.badge-default, .badge-secondary {
+  background-color: #1a1a1a !important;
+  color: #ffffff !important;
+}
+.page-item .page-link {
+  background-color: #1a1a1a !important;
+  border: 1px solid #e60000 !important;
+  color: #ffffff !important;
+}
+.page-item.active .page-link {
+  background-color: #e60000 !important;
+  border-color: #ff1a1a !important;
+  color: #ffffff !important;
+}
+.nav-tabs { border-bottom: 1px solid #e60000 !important; }
+.nav-tabs .nav-link {
+  color: #ffffff !important;
+  border: 1px solid transparent !important;
+}
+.nav-tabs .nav-link.active {
+  background-color: #111111 !important;
+  border-color: #e60000 #e60000 #111111 !important;
+  color: #ff4d4d !important;
+}
+
+/* ---------- Listas, misc ---------- */
+.list-group-item {
+  background-color: #111111 !important;
+  border: 1px solid #e60000 !important;
+  color: #ffffff !important;
+}
+.list-group-item.active {
+  background-color: #e60000 !important;
+  border-color: #ff1a1a !important;
+  color: #ffffff !important;
+}
+.footer, .app-footer {
+  background-color: #000000 !important;
+  border-top: 1px solid #e60000 !important;
+  color: #ffffff !important;
+}
+hr { border-top: 1px solid #e60000 !important; }
+pre, code {
+  background-color: #1a1a1a !important;
+  border: 1px solid #e60000 !important;
+  color: #ffffff !important;
+}
+.data-empty .title { color: #ffffff !important; }
+.avatar { border: 1px solid #e60000 !important; }
+.progress { background-color: #1a1a1a !important; border: 1px solid #e60000 !important; }
+.progress-bar { background-color: #e60000 !important; }
+.toast, .jq-toast-wrap { background-color: #111111 !important; border: 1px solid #e60000 !important; color: #ffffff !important; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #0a0a0a; }
+::-webkit-scrollbar-thumb { background: #e60000; border-radius: 5px; }
+::-webkit-scrollbar-thumb:hover { background: #ff1a1a; }
