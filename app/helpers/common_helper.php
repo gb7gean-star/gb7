@@ -955,6 +955,26 @@ if(!function_exists("update_option")){
 	}
 }
 
+/**
+ *
+ * Preço final de um serviço com desconto (%).
+ * ÚNICA fórmula usada em todo o site: vitrine, checkout (exibição e
+ * cobrança em todos os meios de pagamento) e prévias do admin.
+ * price = preço base (com margem); discount = % de 0 a 100.
+ * Ex.: preço 10,00 com desconto 20 = 8,00. Piso de 0,01 para não
+ * gerar cobrança de valor zero.
+ *
+ */
+if(!function_exists("service_final_price")){
+	function service_final_price($price, $discount = 0){
+		$price = (float)$price;
+		$discount = (float)$discount;
+		if ($discount <= 0) return round($price, 2);
+		if ($discount >= 100) return 0.01;
+		$final = round($price * (1 - $discount / 100), 2);
+		return ($final > 0) ? $final : 0.01;
+	}
+}
 
 
 /**

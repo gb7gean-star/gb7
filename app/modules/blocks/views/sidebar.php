@@ -79,6 +79,17 @@
       </li>
 
       <li class="nav-item">
+        <a class="nav-link <?php if(segment(1) == 'provider' && segment(2) == 'bulk_add') echo "active"; else echo ""; ?>" href="<?php echo cn('provider/bulk_add'); ?>" data-toggle="tooltip" data-placement="right" title="<?php echo lang('bulk_add_mass_services'); ?>">
+          <span class="nav-icon">
+            <i class="icon-fa fa fa-plus-square"></i>
+          </span>
+          <span class="nav-text">
+            <?php echo lang('bulk_add_menu'); ?>
+          </span>
+        </a>
+      </li>
+
+      <li class="nav-item">
         <a class="nav-link <?php if(segment(1) == 'users') echo "active"; else echo ""; ?>" href="<?php echo cn('users'); ?>" data-toggle="tooltip" data-placement="right" title="<?php echo lang('Customers'); ?>">
           <span class="nav-icon">
             <i class="icon fe fe-users"></i>
@@ -126,7 +137,7 @@
       </li>
 
       <li class="nav-item">
-        <a class="nav-link <?php if(segment(1) == 'provider') echo "active"; else echo ""; ?>" href="<?php echo cn('provider'); ?>" data-toggle="tooltip" data-placement="right" title="<?php echo lang('Provider'); ?>">
+        <a class="nav-link <?php if(segment(1) == 'provider' && segment(2) != 'bulk_add') echo "active"; else echo ""; ?>" href="<?php echo cn('provider'); ?>" data-toggle="tooltip" data-placement="right" title="<?php echo lang('Provider'); ?>">
           <span class="nav-icon">
             <i class="icon fe fe-share-2"></i>
           </span>

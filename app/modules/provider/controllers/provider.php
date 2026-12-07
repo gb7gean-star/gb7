@@ -197,6 +197,30 @@ class provider extends MX_Controller {
 		$this->template->build('get_services', $data);
 	}
 
+	/**
+	 *
+	 * Página única para adicionar serviços em massa com rede, categoria
+	 * e desconto por serviço. Item de menu abaixo de "Serviços".
+	 *
+	 */
+	public function bulk_add(){
+		if (!get_role('admin') || !session('uid')) {
+			redirect(cn('statistics'));
+		}
+		$api_lists = $this->model->get_api_lists(true);
+		$categories_by_social_network = $this->model->get_categories_list_by_social_network();
+		// Fornecedor padrão: Machine SMM (id 3)
+		$default_api = $this->model->get("ids", $this->tb_api_providers, ["id" => 3, "status" => 1]);
+		$data = array(
+			"module"                       => get_class($this),
+			"api_lists"                    => $api_lists,
+			"categories_by_social_network" => $categories_by_social_network,
+			"default_api_ids"              => !empty($default_api) ? $default_api->ids : "",
+			"checkout_description"         => get_option('checkout_description', ''),
+		);
+		$this->template->build('bulk_add', $data);
+	}
+
 	public function ajax_get_services_list_by_api($ids = ""){
 		if (!empty($ids)) {
 			$api = $this->model->get("id, name, ids, url, key",  $this->tb_api_providers, "ids = '{$ids}'");
@@ -230,6 +254,7 @@ class provider extends MX_Controller {
 					"columns"                           => $data_columns,
 					"services"                          => $data_services,
 					"categories_by_social_network"      => $categories_by_social_network,
+					"bulk_page"                         => (post("bulk_page") == "1"),
 				);
 				$this->load->view("ajax/get_services_list", $data);
 			}else{
@@ -475,6 +500,182 @@ class provider extends MX_Controller {
 			"skipped" => $skipped,
 			"failed"  => $failed,
 			"details" => $details,
+		));
+	}
+
+	/**
+	 *
+	 * Adicionar serviços em massa pela página nova (provider/bulk_add).
+	 * Diferente do bulk antigo: cada serviço traz a categoria do site
+	 * (cate_id) e a rede escolhida (Instagram/TikTok), validadas no
+	 * servidor; preço base = rate x (1 + margem/100) e o desconto %
+	 * do lote é salvo em services.discount (o preço final com desconto
+	 * é calculado na vitrine/checkout pelo helper service_final_price).
+	 * 1 pacote por serviço (quantidade 100, ajustada ao min/max).
+	 * Limite de 50 serviços por envio.
+	 *
+	 */
+	public function ajax_bulk_add_services_new(){
+		if (!get_role('admin') || !session('uid')) {
+			ms(array(
+				"status"  => "error",
+				"message" => "Acesso negado"
+			));
+		}
+
+		$api_provider_id = (int)post("api_provider_id");
+		$services        = post("services");
+		$max_per_batch   = 50;
+
+		if (empty($services) || !is_array($services)) {
+			ms(array(
+				"status"  => "error",
+				"message" => "Selecione ao menos um serviço"
+			));
+		}
+
+		$services = array_slice($services, 0, $max_per_batch);
+
+		$api = $this->model->get("id, name", $this->tb_api_providers, ["id" => $api_provider_id, "status" => 1]);
+		if (empty($api)) {
+			ms(array(
+				"status"  => "error",
+				"message" => "Fornecedor não encontrado"
+			));
+		}
+
+		// Margem % (padrão 100) e desconto % do lote (padrão 0)
+		$margin_param = post("margin");
+		$margin = ($margin_param !== null && $margin_param !== "" && is_numeric($margin_param) && (double)$margin_param >= 0) ? min((double)$margin_param, 10000) : 100;
+		$discount_param = post("discount");
+		$discount = ($discount_param !== null && $discount_param !== "" && is_numeric($discount_param)) ? max(0, min(100, (int)$discount_param)) : 0;
+
+		// Mapa categoria do site => rede (sncate_id: 1 = Instagram, 2 = TikTok)
+		$categories = $this->db->select("id, sncate_id")->from($this->tb_categories)->get()->result();
+		$cate_network = array();
+		if (!empty($categories)) {
+			foreach ($categories as $cat) {
+				$cate_network[(int)$cat->id] = (int)$cat->sncate_id;
+			}
+		}
+
+		$added   = 0;
+		$skipped = 0;
+		$failed  = 0;
+		$details = array();
+
+		foreach ($services as $item) {
+			$name           = isset($item['name']) ? trim($item['name']) : "";
+			$api_service_id = isset($item['service_id']) ? trim($item['service_id']) : "";
+			$category_name  = isset($item['category']) ? trim($item['category']) : "";
+			$type           = isset($item['type']) ? strtolower(str_replace(" ", "_", $item['type'])) : "default";
+			$min            = (isset($item['min']) && $item['min'] !== "") ? (int)$item['min'] : 0;
+			$max            = (isset($item['max']) && $item['max'] !== "") ? (int)$item['max'] : 0;
+			$original_price = isset($item['rate']) ? (double)$item['rate'] : 0;
+			$cate_id        = isset($item['cate_id']) ? (int)$item['cate_id'] : 0;
+			$network        = isset($item['network']) ? (int)$item['network'] : 0;
+
+			if ($name == "" || $api_service_id == "" || $cate_id <= 0 || !in_array($network, array(1, 2))) {
+				$failed++;
+				$details[] = array("name" => $name, "reason" => "Dados incompletos");
+				continue;
+			}
+
+			// Categoria precisa existir e pertencer à rede escolhida
+			if (!isset($cate_network[$cate_id])) {
+				$failed++;
+				$details[] = array("name" => $name, "reason" => "Categoria não encontrada");
+				continue;
+			}
+			if ($cate_network[$cate_id] !== $network) {
+				$failed++;
+				$details[] = array("name" => $name, "reason" => "Categoria não é dessa rede");
+				continue;
+			}
+
+			// Já cadastrado? Pula e conta como "já existia"
+			$exists = $this->db->select("id")->from($this->tb_services)->where("api_provider_id", $api_provider_id)->where("api_service_id", $api_service_id)->get()->row();
+			if (!empty($exists)) {
+				$skipped++;
+				$details[] = array("name" => $name, "reason" => "Já existe");
+				continue;
+			}
+
+			// Quantidade 100, ajustada ao intervalo min/max do serviço
+			$quantity = 100;
+			if ($quantity < $min) $quantity = $min;
+			if ($max > 0 && $quantity > $max) $quantity = $max;
+
+			// Preço base = rate x (1 + margem/100); desconto fica em services.discount
+			$price = round($original_price * (1 + $margin / 100), 2);
+			if ($price <= 0) {
+				$failed++;
+				$details[] = array("name" => $name, "reason" => "Preço inválido");
+				continue;
+			}
+
+			// id é PK sem auto_increment: usa MAX(id)+1
+			$max_id_row = $this->db->select("MAX(id) as max_id")->from($this->tb_services)->get()->row();
+			$next_id = (!empty($max_id_row) && $max_id_row->max_id !== null) ? ((int)$max_id_row->max_id + 1) : 1;
+
+			$data = array(
+				"id"               => $next_id,
+				"ids"              => ids(),
+				"name"             => $name,
+				"uid"              => session('uid'),
+				"cate_id"          => $cate_id,
+				"desc"             => "",
+				"min"              => $min,
+				"max"              => $max,
+				"quantity"         => $quantity,
+				"price"            => $price,
+				"original_price"   => $original_price,
+				"discount"         => $discount,
+				"add_type"         => 'api',
+				"type"             => $type,
+				"api_provider_id"  => $api_provider_id,
+				"api_service_id"   => $api_service_id,
+				"status"           => 1,
+				"changed"          => NOW,
+				"created"          => NOW,
+			);
+			$this->db->insert($this->tb_services, $data);
+			$added++;
+		}
+
+		$message = $added . " serviço(s) adicionado(s)";
+		if ($skipped > 0) $message .= ", " . $skipped . " já existia(m)";
+		if ($failed > 0)  $message .= ", " . $failed . " falhou(aram)";
+		$message .= " (lote de até 50).";
+
+		ms(array(
+			"status"  => ($added > 0) ? "success" : "error",
+			"message" => $message,
+			"added"   => $added,
+			"skipped" => $skipped,
+			"failed"  => $failed,
+			"details" => $details,
+		));
+	}
+
+	/**
+	 *
+	 * Salva a descrição global do checkout (opção checkout_description),
+	 * exibida na página de checkout para todos os serviços.
+	 *
+	 */
+	public function ajax_save_checkout_description(){
+		if (!get_role('admin') || !session('uid')) {
+			ms(array(
+				"status"  => "error",
+				"message" => "Acesso negado"
+			));
+		}
+		$description = trim((string)post("description"));
+		update_option('checkout_description', $description);
+		ms(array(
+			"status"  => "success",
+			"message" => "Descrição do checkout salva"
 		));
 	}
 

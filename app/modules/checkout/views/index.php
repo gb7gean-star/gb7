@@ -258,7 +258,7 @@ i.fa-brands.icon-social {
                   <div class="card">
                      <div class="checkout-right-title"><?php echo lang("order_summary"); ?></div>
                      <div class="checkout-right-content">
-                        <div class="card-body product-info card-toast" data-card-toast-text="10% de desconto">
+                        <div class="card-body product-info card-toast" data-card-toast-text="<?php echo (!empty($item->discount)) ? strip_tags($item->discount).'% de Desconto' : 'Aumente a quantidade para desconto'; ?>">
                            <div class="">
                               <div class="quantity">
                                  <span class="rotate"  id="quantity"><?php if ($item->type == 'default') { echo number_format(strip_tags($item->quantity), 0, ',', '.'); } elseif ($item->type == 'package1') { echo 'Pacote'; } elseif ($item->type == 'package2') { echo 'Combo+'; } ?></span>
@@ -289,10 +289,13 @@ i.fa-brands.icon-social {
                               <?php endif; ?>
                            </div>
                         </div>
+                        <?php $checkout_description = trim(get_option('checkout_description', '')); if ($checkout_description !== '') { ?>
+                        <div class="checkout-description alert alert-info" style="margin: 1rem 1rem 0;"><?php echo nl2br(htmlspecialchars($checkout_description, ENT_QUOTES, 'UTF-8')); ?></div>
+                        <?php } ?>
                         <div class="card-footer text-right">
                            <div class="d-flex">
                               <p class="" style="margin: 0px; "><?php echo lang('total_vat_included'); ?></p>
-                              <h3 class=" ml-auto" id="price" style="margin: 0;COLOR: #45c4a0; ">$ <?php echo (!empty($item)) ? number_format($item->price, 2, ',', '.') : ''; ?></h3>
+                              <h3 class=" ml-auto" id="price" style="margin: 0;COLOR: #45c4a0; ">$ <?php echo (!empty($item)) ? number_format(service_final_price($item->price, $item->discount), 2, ',', '.') : ''; ?></h3>
                            </div>
                         </div>
                      </div>

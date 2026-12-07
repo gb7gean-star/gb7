@@ -65,7 +65,7 @@ public function index() {
             "item_ids" => $service->ids, // ID do serviço
             "discount" => $service->discount ?? null, // Desconto
             "quantity" => $service->quantity, // A quantidade que você deseja usar, ou outra lógica
-            "price" => $service->price // Preço
+            "price" => service_final_price($service->price, $service->discount) // Preço final com desconto
             
         ];
     }
@@ -148,7 +148,7 @@ public function myorders() {
 			));
 		}
 
-		$item = $this->model->get('id, ids, price', $this->tb_services, ['ids' => $ids, 'status' => 1]);
+		$item = $this->model->get('id, ids, price, discount', $this->tb_services, ['ids' => $ids, 'status' => 1]);
 		if (empty($item)) {
 			ms(array(
 				"status"  => "error",
@@ -186,7 +186,7 @@ public function myorders() {
 			'email'              => $email,
 			'whatsapp'           => $whatsapp,
 			'item_ids'           => $item->ids,
-			'price'              => $item->price,
+			'price'              => service_final_price($item->price, $item->discount),
 			'payment_method'     => $payment_method,
 		);
 		require $payment_method.'.php';

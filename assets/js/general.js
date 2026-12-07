@@ -183,9 +183,10 @@ function General(){
 
         /*----------  Add multiple services from API provider (bulk, max 10)  ----------*/
         $(document).on("change", ".bulk-service-checkbox", function(){
-            if ($(".bulk-service-checkbox:checked").length > 10) {
+            var _maxBulk = $("#bulk-add-page").length ? 50 : 10;
+            if ($(".bulk-service-checkbox:checked").length > _maxBulk) {
                 $(this).prop("checked", false);
-                notify("Selecione no máximo 10 serviços por vez", "error");
+                notify("Selecione no máximo " + _maxBulk + " serviços por vez", "error");
             }
             var _checked = $(".bulk-service-checkbox:checked").length;
             $("#bulk-add-services-btn .bulk-selected-count").text(_checked);
@@ -195,9 +196,10 @@ function General(){
         $(document).on("change", "#bulk-select-all-services", function(){
             var _checked = $(this).is(":checked");
             $(".bulk-service-checkbox:visible").prop("checked", _checked);
-            if (_checked && $(".bulk-service-checkbox:checked").length > 10) {
-                $(".bulk-service-checkbox:visible").slice(10).prop("checked", false);
-                notify("Selecione no máximo 10 serviços por vez", "error");
+            var _maxBulk = $("#bulk-add-page").length ? 50 : 10;
+            if (_checked && $(".bulk-service-checkbox:checked").length > _maxBulk) {
+                $(".bulk-service-checkbox:visible").slice(_maxBulk).prop("checked", false);
+                notify("Selecione no máximo " + _maxBulk + " serviços por vez", "error");
             }
             var _count = $(".bulk-service-checkbox:checked").length;
             $("#bulk-add-services-btn .bulk-selected-count").text(_count);

@@ -53,12 +53,12 @@ class stripe extends MX_Controller {
 
 		$item_ids      = $order_details['item_ids'];
 		$email         = $order_details['email'];
-		$item 		   = $this->model->get('id, price, name, quantity', $this->tb_services, ['ids' => $item_ids, 'status' => 1]);
+		$item 		   = $this->model->get('id, price, discount, name, quantity', $this->tb_services, ['ids' => $item_ids, 'status' => 1]);
 		if (empty($item)) {
 			redirect(cn());
 		}
 		$itemName = 'Order '.$item->name.' ('.$item->quantity.') - ServiceID #'.$item->id.' - '.$email;
-		$amount = $item->price;
+		$amount = service_final_price($item->price, $item->discount);
 		$token  = post("stripeToken");
 		if(!empty($token)){
 			// Card info

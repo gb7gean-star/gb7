@@ -16,6 +16,7 @@
   <div class="card">
     <div class="card-header">
       <h3 class="card-title"><?php echo lang("Lists"); ?></h3>
+      <?php if (empty($bulk_page)) { ?>
       <div class="ml-auto d-flex align-items-center">
         <label class="mb-0 mr-2" for="bulk-margin-percent" title="<?php echo lang("margin_percent_hint"); ?>"><?php echo lang("margin_percent"); ?></label>
         <input type="number" id="bulk-margin-percent" class="form-control form-control-sm mr-2" style="width: 80px;" value="100" min="0" max="1000" step="1" title="<?php echo lang("margin_percent_hint"); ?>">
@@ -23,6 +24,7 @@
           <i class="fe fe-plus-square"></i> <?php echo lang("add_selected_services"); ?> (<span class="bulk-selected-count">0</span>/10)
         </button>
       </div>
+      <?php } ?>
     </div>
     <div class="card-body py-2 border-bottom">
       <div class="row align-items-center">

@@ -104,7 +104,7 @@
             <button type="submit">
                <h1><?php echo number_format(strip_tags($service->quantity), 0, ',', '.'); ?></h1>
                <p><?php echo strip_tags($service->name); ?></p>
-               <span>R$<?php echo number_format(strip_tags($service->price), 2, ',', '.'); ?></span>
+               <span><?php if (!empty($service->discount)) { ?><s style="opacity:.55;font-size:.8em;">R$<?php echo number_format(strip_tags($service->price), 2, ',', '.'); ?></s> <?php } ?>R$<?php echo number_format(service_final_price($service->price, $service->discount), 2, ',', '.'); ?></span>
             </button>
          </form>
          <?php 

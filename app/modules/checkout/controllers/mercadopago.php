@@ -53,7 +53,7 @@ class mercadopago extends MX_Controller
         $whatsapp = $order_details["whatsapp"];
         $link = $order_details["link"];
         $item = $this->model->get(
-            "id, price, name, quantity",
+            "id, price, discount, name, quantity",
             $this->tb_services,
             ["ids" => $item_ids, "status" => 1]
         );
@@ -70,7 +70,7 @@ class mercadopago extends MX_Controller
             $item->id .
             " - " .
             $email;
-        $amount = $item->price;
+        $amount = service_final_price($item->price, $item->discount);
         $produto = $item->name;
         if (!empty($amount) && $amount > 0) {
             // $data = (object) [
