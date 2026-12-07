@@ -598,6 +598,9 @@ $lang["margin_percent_hint"] = "Preço = custo do fornecedor x (1 + margem/100).
 $lang["generate_packages"] = "Gerar 10 pacotes";
 $lang["base_quantity"] = "Quantidade base";
 $lang["base_price"] = "Preço base";
+$lang["search_api_service"] = "Buscar por nome ou ID do serviço...";
+$lang["all_categories"] = "Todas as categorias";
+$lang["no_api_services_found"] = "Nenhum serviço encontrado.";
 $lang["packages_preview"] = "Prévia dos 10 pacotes";
 $lang["generate_packages_hint"] = "Cria 10 pacotes com quantidade e preço proporcionais ao valor base. Quantidades: 100, 300, 500, 700, 900, 1100, 1300, 1500, 1700 e 1900. Ex.: base 100 por R$ 3,00 → 300 sai por R$ 9,00.";
 $lang["bulk_create_10_packages"] = "Criar 10 pacotes em massa";

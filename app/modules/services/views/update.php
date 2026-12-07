@@ -287,25 +287,54 @@
     });
   })  
 
-  /*----------  Choose a service  ----------*/
-  $(document).on("change", ".ajaxGetServiceDetail", function(){
-    
-    $(".api-service-details input[name=original_price]").val('');
-    $(".api-service-details input[name=min]").val('');
-    $(".api-service-details input[name=max]").val('');
+  /*----------  Choose a service (seletor com busca)  ----------*/
+  function filterApiServiceList(_picker){
+    var _q = (_picker.find(".api-service-search").val() || "").toLowerCase(),
+        _cat = _picker.find(".api-service-category-filter").val() || "",
+        _visible = 0;
+    _picker.find(".api-service-row").each(function(){
+      var _row = $(this),
+          _name = String(_row.attr("data-name") || "").toLowerCase(),
+          _id = String(_row.attr("data-service") || ""),
+          _match_q = (_q === "" || _name.indexOf(_q) !== -1 || _id.indexOf(_q) !== -1),
+          _match_c = (_cat === "" || _row.attr("data-category") === _cat);
+      if (_match_q && _match_c) { _row.removeClass("d-none"); _visible++; }
+      else { _row.addClass("d-none"); }
+    });
+    _picker.find(".api-service-no-results").toggleClass("d-none", _visible > 0);
+  }
 
-    var _that = $('option:selected', this),
-        _name = _that.attr('data-name'),
-        _min  = _that.attr('data-min'),
-        _max  = _that.attr("data-max"),
-        _rate = _that.attr("data-rate"),
-        _type = _that.attr("data-type");
+  // Busca por nome ou ID enquanto digita
+  $(document).on("input", ".api-service-search", function(){
+    filterApiServiceList($(this).closest(".api-service-picker"));
+  });
 
-    $(".api-service-details input[name=original_price]").val(_rate);
-    $(".api-service-details input[name=min]").val(_min);
-    $(".api-service-details input[name=max]").val(_max);
+  // Filtro por categoria do fornecedor
+  $(document).on("change", ".api-service-category-filter", function(){
+    filterApiServiceList($(this).closest(".api-service-picker"));
+  });
 
-  })
+  // Ao focar, seleciona o texto para digitar uma busca nova
+  $(document).on("focus", ".api-service-search", function(){
+    $(this).select();
+  });
+
+  // Clicar numa linha seleciona o servico e preenche o formulario
+  $(document).on("click", ".api-service-row", function(){
+    var _row = $(this),
+        _picker = _row.closest(".api-service-picker"),
+        _id = _row.attr("data-service");
+
+    _picker.find(".api-service-row.selected").removeClass("selected");
+    _row.addClass("selected");
+
+    _picker.find("input[name=api_service_id]").val(_id).trigger("change");
+    _picker.find(".api-service-search").val(_id + " - " + _row.attr("data-name"));
+
+    $(".api-service-details input[name=original_price]").val(_row.attr("data-rate"));
+    $(".api-service-details input[name=min]").val(_row.attr("data-min"));
+    $(".api-service-details input[name=max]").val(_row.attr("data-max"));
+  });
 
   /*----------  Prévia dos 10 pacotes em massa  ----------*/
   function updateBulkPreview(){
@@ -344,7 +373,7 @@
     updateBulkPreview();
   });
 
-  $(document).on("change", "#add_edit_service select[name=api_service_id]", function(){
+  $(document).on("change", "#add_edit_service [name=api_service_id]", function(){
     setTimeout(updateBulkPreview, 150);
   });
 
