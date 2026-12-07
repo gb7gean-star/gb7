@@ -61,7 +61,7 @@ ini_set('max_execution_time', 300);
  *
  * NOTE: If you change these, also change the error_reporting() code below
  */
-	define('ENVIRONMENT', 'production');
+	define('ENVIRONMENT', 'development'); // TEMPORARIO: diagnostico do erro 500 — voltar para 'production' depois
 
 /*
  *---------------------------------------------------------------
