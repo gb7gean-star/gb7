@@ -89,7 +89,7 @@ $autoload['drivers'] = array();
 |
 |	$autoload['helper'] = array('url', 'file');
 */
-$autoload['helper'] = array('url', 'common', 'language', 'cookie', 'email', 'file_manager');
+$autoload['helper'] = array('url', 'common', 'language', 'cookie', 'email', 'file_manager', 'telegram');
 
 /*
 | -------------------------------------------------------------------

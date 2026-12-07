@@ -39,6 +39,7 @@
             ?>
             <li><a href="<?php echo cn($module."/".$payment); ?>" class="list-group-item list-group-item-action text-capitalize  <?php echo (segment(2) == $payment) ? 'active' : ''?>"><?php echo strip_tags($payment)?></a></li>
             <?php }}} ?>
+            <li><a href="<?php echo cn($module."/telegram"); ?>" class="list-group-item list-group-item-action <?php echo (segment(2) == 'telegram') ? 'active' : ''?>">Telegram</a></li>
 
           </ul>
         </div>

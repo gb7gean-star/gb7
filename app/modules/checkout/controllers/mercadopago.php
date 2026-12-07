@@ -387,6 +387,16 @@ class mercadopago extends MX_Controller
         $order = new orders();
         if ($order->save_order($data_order)) {
             $this->log_pix("Pedido criado para o pagamento {$payment_id} (ref {$payment->external_reference}).");
+            // Notificação de pagamento aprovado no Telegram do admin.
+            // (O "Novo pedido" já foi enviado dentro de save_order().)
+            // A transação agora tem order_id e status 1 — buscar sem o
+            // filtro de status 0 usado antes do save_order.
+            $transaction_done = $this->model->get("*", $this->tb_transaction_logs, [
+                "transaction_id" => $payment->external_reference,
+            ]);
+            $approved_order_id = !empty($transaction_done->order_id) ? (int)$transaction_done->order_id : 0;
+            $approved_amount = !empty($transaction_done->amount) ? $transaction_done->amount : (isset($payment->transaction_amount) ? $payment->transaction_amount : 0);
+            telegram_notify("✅ Pagamento aprovado — pedido #" . $approved_order_id . " — R$ " . number_format((float)$approved_amount, 2, ',', '.'));
             echo "OK";
         } else {
             $this->log_pix("Falha ao criar o pedido para o pagamento {$payment_id} (ref {$payment->external_reference}).");

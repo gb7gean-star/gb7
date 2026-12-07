@@ -158,6 +158,12 @@ class orders extends MX_Controller {
 			}
 		}
 
+		// Notificação no Telegram do admin (não trava o pedido se falhar:
+		// telegram_notify() retorna false em silêncio sem token/chat ID
+		// configurados ou se o envio falhar).
+		$package_name = $service->quantity . ' ' . $service->name;
+		telegram_notify("🛒 Novo pedido #" . $order_id . " — R$ " . number_format((float)$amount, 2, ',', '.') . " — " . $package_name . " — cliente " . $email);
+
 		return true;
 	}
 }
