@@ -456,7 +456,7 @@ class mercadopago extends MX_Controller
                 get_option("mercadopago_access_token", "")
             );
             $payment = MercadoPago\Payment::find_by_id($payment_id);
-            if (!empty($payment) && !empty($payment->status)) {
+            if (!empty($payment) && !empty($payment->id) && (string) $payment->id === (string) $payment_id && !empty($payment->status)) {
                 return $payment;
             }
         } catch (Throwable $e) {
@@ -477,7 +477,13 @@ class mercadopago extends MX_Controller
         $response = curl_exec($curl);
         curl_close($curl);
         $payment = json_decode($response);
-        if (!empty($payment) && is_object($payment) && !empty($payment->status)) {
+        // Validar o id: a resposta de erro do MP (404) também traz "status",
+        // então só aceitar se for o pagamento pedido, com status de pagamento.
+        if (
+            !empty($payment) && is_object($payment)
+            && isset($payment->id) && (string) $payment->id === (string) $payment_id
+            && !empty($payment->status) && is_string($payment->status)
+        ) {
             return $payment;
         }
         return null;
