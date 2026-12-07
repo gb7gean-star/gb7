@@ -15,6 +15,7 @@
       <meta property="og:title" content="<?php echo strip_tags(get_option('website_title', "SEGUE INSTAA - Seguidores e curtidas no Instagram & TikTok")); ?>">
       <meta property="og:description" content="<?php echo strip_tags(!empty($page_meta_description) ? $page_meta_description : get_option('website_desc', "Compre seguidores, curtidas e visualizações no Instagram e TikTok de forma rápida e segura. Aumente seu engajamento facilmente no SEGUE INSTAA e veja resultados imediatos. Teste agora!")); ?>">
       <meta property="og:image" content="<?php echo get_option('website_logo', BASE."assets/images/logo.png"); ?>">
+      <meta name="google-site-verification" content="JWaAcirqXXRU-Vcl2WHj7nna9XIcl3k8oQ7y0YPx7d4">
       <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
       <meta name="apple-mobile-web-app-capable" content="yes">
       <meta name="mobile-web-app-capable" content="yes">
