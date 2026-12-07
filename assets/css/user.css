@@ -645,8 +645,63 @@ section.client .client_form .email-input{
 
 /*Blog*/
 section.blog{
-  padding: 100px 0 100px; 
+  padding: 100px 0 100px;
   position: relative;
+  background: #ffffff;
+}
+
+/* Hero azul do blog */
+section.blog .blog-hero{
+  background: linear-gradient(135deg, #00AEFB 0%, #3a7bd5 100%);
+  border-radius: 18px;
+  padding: 48px 30px;
+  text-align: center;
+  color: #fff;
+  box-shadow: 0 16px 38px -12px rgba(0, 174, 251, 0.55);
+  margin-bottom: 40px;
+}
+
+section.blog .blog-hero-badge{
+  display: inline-block;
+  background: rgba(255,255,255,0.22);
+  border: 1px solid rgba(255,255,255,0.5);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  border-radius: 999px;
+  padding: 5px 14px;
+  margin-bottom: 14px;
+}
+
+section.blog .blog-hero .title-name{
+  color: #fff;
+  font-size: 44px;
+  font-weight: 800;
+  margin-bottom: 10px;
+}
+
+section.blog .blog-hero-sub{
+  color: rgba(255,255,255,0.92);
+  font-size: 16px;
+  max-width: 640px;
+  margin: 0 auto 22px;
+}
+
+section.blog .btn-hero-cta{
+  background: #fff;
+  color: #0077C8;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 12px 28px;
+  text-transform: uppercase;
+  font-size: 14px;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+}
+
+section.blog .btn-hero-cta:hover{
+  color: #005A99;
+  text-decoration: none;
 }
 
 section.blog .blog-header{
@@ -658,9 +713,146 @@ section.blog .blog-header .title{
   font-size: 40px;
   font-weight: 600;
   color: #00AEFB;
-
 }
 
+/* Post em destaque */
+section.blog .blog-featured{
+  background: #fff;
+  border: 2px solid #00AEFB;
+  border-radius: 18px;
+  overflow: hidden;
+  margin-bottom: 30px;
+  box-shadow: 0 16px 38px -12px rgba(0, 174, 251, 0.45);
+  position: relative;
+}
+
+section.blog .blog-featured-badge{
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 2;
+  background: #00AEFB;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  border-radius: 999px;
+  padding: 5px 14px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+}
+
+section.blog .blog-featured .box-image img{
+  width: 100%;
+  height: 100%;
+  min-height: 320px;
+  object-fit: cover;
+  display: block;
+}
+
+section.blog .blog-featured .content{
+  padding: 28px 24px;
+}
+
+section.blog .blog-featured .title{
+  font-size: 1.9rem;
+  line-height: 1.25;
+  margin: 10px 0;
+}
+
+section.blog .blog-featured .title a{
+  color: #1A2B4A;
+}
+
+section.blog .blog-featured .title a:hover{
+  color: #00AEFB;
+  text-decoration: none;
+}
+
+section.blog .blog-featured .short-desc{
+  color: #5A6B84;
+  font-size: 15px;
+  margin-bottom: 14px;
+}
+
+/* Cards da grade */
+section.blog .blog-card{
+  background: #fff;
+  border: 1px solid #DCEEFF;
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 30px;
+  box-shadow: 0 10px 26px -12px rgba(0, 174, 251, 0.35);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+
+section.blog .blog-card:hover{
+  transform: translateY(-4px);
+  box-shadow: 0 18px 34px -12px rgba(0, 174, 251, 0.55);
+}
+
+section.blog .blog-card .box-image{
+  position: relative;
+  padding: 0;
+}
+
+section.blog .blog-card .box-image img{
+  width: 100%;
+  height: 200px;
+  object-fit: cover;
+  display: block;
+}
+
+section.blog .blog-category-badge{
+  display: inline-block;
+  background: #00AEFB;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 4px 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+section.blog .blog-card .blog-category-badge{
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+}
+
+section.blog .blog-card .content{
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+section.blog .blog-card .title{
+  font-size: 1.25rem;
+  line-height: 1.35;
+  margin-bottom: 8px;
+}
+
+section.blog .blog-card .title a{
+  color: #1A2B4A;
+}
+
+section.blog .blog-card .title a:hover{
+  color: #00AEFB;
+  text-decoration: none;
+}
+
+section.blog .blog-card .short-desc{
+  color: #5A6B84;
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+
+/* Legado: item antigo (mantido p/ compatibilidade) */
 section.blog .blog-item{
   margin-top: 20px;
   margin-bottom: 20px;
@@ -687,6 +879,115 @@ section.blog .blog-item .content .short-desc{
   min-height: 75px;
 }
 
+/* Tags (chips) */
+section.blog .blog-tags,
+section.blog-single .blog-tags{
+  margin: 10px 0;
+}
+
+section.blog .blog-tag,
+section.blog-single .blog-tag{
+  display: inline-block;
+  background: #E8F5FF;
+  color: #0077C8;
+  border: 1px solid #BDE3FF;
+  border-radius: 999px;
+  padding: 3px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  margin: 2px 4px 2px 0;
+}
+
+section.blog .blog-meta-line,
+section.blog .blog-card .blog-meta-line{
+  margin-top: auto;
+  padding-top: 10px;
+  font-size: 13px;
+}
+
+/* Botoes Ler / Comprar */
+section.blog .blog-actions{
+  margin-top: 14px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+section.blog .btn-blog-read{
+  background: #fff;
+  color: #0077C8;
+  border: 2px solid #00AEFB;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 8px 20px;
+  font-size: 13px;
+  text-transform: uppercase;
+}
+
+section.blog .btn-blog-read:hover{
+  background: #E8F5FF;
+  color: #005A99;
+  text-decoration: none;
+}
+
+section.blog .btn-blog-buy{
+  background: linear-gradient(to right, #00d2ff 0%, #3a7bd5 100%);
+  color: #fff;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 10px 20px;
+  font-size: 13px;
+  text-transform: uppercase;
+  box-shadow: 0 6px 16px rgba(0, 174, 251, 0.4);
+}
+
+section.blog .btn-blog-buy:hover{
+  color: #fff;
+  text-decoration: none;
+  opacity: 0.92;
+}
+
+/* Banner CTA no fim da lista */
+section.blog .blog-cta-banner{
+  background: linear-gradient(135deg, #00AEFB 0%, #3a7bd5 100%);
+  border-radius: 18px;
+  padding: 36px 28px;
+  text-align: center;
+  color: #fff;
+  box-shadow: 0 16px 38px -12px rgba(0, 174, 251, 0.55);
+  margin-top: 10px;
+}
+
+section.blog .blog-cta-banner h3{
+  color: #fff;
+  font-weight: 800;
+  font-size: 26px;
+  margin-bottom: 8px;
+}
+
+section.blog .blog-cta-banner p{
+  color: rgba(255,255,255,0.92);
+  margin-bottom: 18px;
+}
+
+section.blog .btn-cta-white,
+section.blog-single .btn-cta-white{
+  background: #fff;
+  color: #0077C8;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 12px 28px;
+  text-transform: uppercase;
+  font-size: 14px;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+}
+
+section.blog .btn-cta-white:hover,
+section.blog-single .btn-cta-white:hover{
+  color: #005A99;
+  text-decoration: none;
+}
+
 /*Blog Details*/
 section.blog-single{
   padding-top: 1.5rem;
@@ -703,7 +1004,7 @@ section.blog-single .blog-content{
 }
 
 section.blog-single .blog-content .title{
-  color: #3C4858;
+  color: #1A2B4A;
   font-family: 'Arvo', serif;
   padding-top: 20px;
   line-height: 1.0;
@@ -727,8 +1028,46 @@ section.blog-single .blog-content .details >p{
   line-height: 1.75em;
 }
 
+section.blog-single .blog-content .details a{
+  color: #0077C8;
+  font-weight: 600;
+}
+
+section.blog-single .blog-tags-detail{
+  border-top: 1px solid #e5e5e5;
+  padding-top: 16px;
+  margin-top: 10px;
+}
+
+section.blog-single .blog-cta-box{
+  background: linear-gradient(135deg, #00AEFB 0%, #3a7bd5 100%);
+  border-radius: 16px;
+  padding: 28px 24px;
+  text-align: center;
+  color: #fff;
+  margin-top: 24px;
+  box-shadow: 0 12px 28px -12px rgba(0, 174, 251, 0.55);
+}
+
+section.blog-single .blog-cta-box h3{
+  color: #fff;
+  font-weight: 800;
+  font-size: 22px;
+  margin-bottom: 6px;
+}
+
+section.blog-single .blog-cta-box p{
+  color: rgba(255,255,255,0.92);
+  margin-bottom: 16px;
+}
+
 section.blog-single .side-bar .widget{
   margin-bottom: 40px;
+}
+
+section.blog-single .side-bar .widget .title{
+  color: #0077C8;
+  font-weight: 700;
 }
 
 section.blog-single .side-bar .widget-category a {

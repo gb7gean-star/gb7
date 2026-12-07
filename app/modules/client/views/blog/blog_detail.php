@@ -28,6 +28,23 @@
               <div class="details">
                 <?php echo html_entity_decode($blog->content, ENT_QUOTES); ?>
               </div>
+              <?php
+                $detail_tags = array_filter(array_map('trim', explode(',', (string)$blog->meta_keywords)));
+                $cta_link = cn('');
+                if (stripos((string)$blog->category, 'tiktok') !== false) { $cta_link = cn('social-tiktok'); }
+                elseif (stripos((string)$blog->category, 'instagram') !== false) { $cta_link = cn('social-instagram'); }
+              ?>
+              <?php if (!empty($detail_tags)) { ?>
+              <div class="blog-tags blog-tags-detail">
+                <i class="fa fa-tag"></i>
+                <?php foreach ($detail_tags as $tag) { ?><span class="blog-tag"><?php echo strip_tags($tag); ?></span><?php } ?>
+              </div>
+              <?php } ?>
+              <div class="blog-cta-box">
+                <h3>Gostou? Comece agora mesmo!</h3>
+                <p>Pacotes a partir de R$0,07, pagamento via Pix, sem senha e com entrega r\xc3\xa1pida no SEGUE INSTAA.</p>
+                <a href="<?php echo $cta_link; ?>" class="btn btn-cta-white">Comprar agora</a>
+              </div>
             </div>
             <div class="blog-back">
               <a href="<?php echo cn('blog'); ?>" class="btn btn-pill btn-gradient btn-back-blog btn-min-width mr-1 mb-1"><span><i class="fe fe-arrow-left"></i></span> <?php echo lang('Back_to_Blog'); ?></a>
