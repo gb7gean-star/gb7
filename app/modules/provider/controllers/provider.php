@@ -225,13 +225,61 @@ class provider extends MX_Controller {
 		if (!empty($ids)) {
 			$api = $this->model->get("id, name, ids, url, key",  $this->tb_api_providers, "ids = '{$ids}'");
 			if (!empty($api)) {
-				$data_post = array(
-					'key' => $api->key,
-		            'action' => 'services',
-				);
-				$data_services = $this->connect_api($api->url, $data_post);
-				$data_services = json_decode($data_services);
-				
+				$force_refresh = (post("refresh") == "1");
+				$refresh_result = "";
+				// Cache da lista do fornecedor no banco (general_options, LONGTEXT):
+				// sobrevive a deploys e reinicios (o disco da Render e efemero).
+				// Validade: 1 hora. Sem cache valido, busca na API e grava o cache.
+				$cache_key = "api_services_cache_" . (int)$api->id;
+				$cache_ttl = 3600;
+				$data_services = null;
+				$from_cache = false;
+				$cache_updated_at = 0;
+
+				if (!$force_refresh) {
+					$cached_raw = get_option($cache_key, "");
+					if (!empty($cached_raw)) {
+						$cached = json_decode($cached_raw);
+						if (!empty($cached) && !empty($cached->services) && is_array($cached->services)
+							&& !empty($cached->updated_at) && (time() - (int)$cached->updated_at) < $cache_ttl) {
+							$data_services = $cached->services;
+							$from_cache = true;
+							$cache_updated_at = (int)$cached->updated_at;
+						}
+					}
+				}
+
+				if ($data_services === null) {
+					$data_post = array(
+						'key' => $api->key,
+						'action' => 'services',
+					);
+					$data_services = $this->connect_api($api->url, $data_post);
+					$data_services = json_decode($data_services);
+
+					if (!empty($data_services) && is_array($data_services)) {
+						update_option($cache_key, json_encode(array(
+							"updated_at" => time(),
+							"services"   => $data_services,
+						)));
+						$cache_updated_at = time();
+						if ($force_refresh) $refresh_result = "updated";
+					} else {
+						// API falhou: usa o cache vencido se houver (melhor que erro)
+						$cached_raw = get_option($cache_key, "");
+						if (!empty($cached_raw)) {
+							$cached = json_decode($cached_raw);
+							if (!empty($cached) && !empty($cached->services) && is_array($cached->services)) {
+								$data_services = $cached->services;
+								$from_cache = true;
+								$cache_updated_at = (int)$cached->updated_at;
+								if ($force_refresh) $refresh_result = "stale";
+							}
+						}
+						if ($force_refresh && $refresh_result == "") $refresh_result = "error";
+					}
+				}
+
 				if (empty($data_services) || !is_array($data_services)) {
 					$message = '<div class="alert alert-icon alert-danger" role="alert"> <i class="fe fe-alert-triangle mr-2" aria-hidden="true"></i> '.lang("there_seems_to_be_an_issue_connecting_to_api_provider_please_check_api_key_and_token_again").'</div>';
 					echo $message;
@@ -255,6 +303,9 @@ class provider extends MX_Controller {
 					"services"                          => $data_services,
 					"categories_by_social_network"      => $categories_by_social_network,
 					"bulk_page"                         => (post("bulk_page") == "1"),
+					"from_cache"                        => $from_cache,
+					"cache_updated_at"                  => $cache_updated_at,
+					"refresh_result"                    => $refresh_result,
 				);
 				$this->load->view("ajax/get_services_list", $data);
 			}else{
@@ -572,10 +623,14 @@ class provider extends MX_Controller {
 			$min            = (isset($item['min']) && $item['min'] !== "") ? (int)$item['min'] : 0;
 			$max            = (isset($item['max']) && $item['max'] !== "") ? (int)$item['max'] : 0;
 			$original_price = isset($item['rate']) ? (double)$item['rate'] : 0;
-			$cate_id        = isset($item['cate_id']) ? (int)$item['cate_id'] : 0;
+			// cate_id 0 e uma categoria valida ("Curtidas"): "" (vazio) e que
+			// significa "sem categoria". Nao usar $cate_id <= 0 aqui, senao a
+			// categoria id 0 e rejeitada como "Dados incompletos".
+			$cate_id_raw = isset($item['cate_id']) ? trim((string)$item['cate_id']) : "";
+			$cate_id = ($cate_id_raw !== "" && is_numeric($cate_id_raw)) ? (int)$cate_id_raw : -1;
 			$network        = isset($item['network']) ? (int)$item['network'] : 0;
 
-			if ($name == "" || $api_service_id == "" || $cate_id <= 0 || !in_array($network, array(1, 2))) {
+			if ($name == "" || $api_service_id == "" || $cate_id < 0 || !in_array($network, array(1, 2))) {
 				$failed++;
 				$details[] = array("name" => $name, "reason" => "Dados incompletos");
 				continue;

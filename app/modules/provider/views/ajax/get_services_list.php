@@ -13,6 +13,11 @@
   }
 ?>
 <div class="col-12">
+  <?php if (!empty($refresh_result) && $refresh_result === "updated") { ?>
+  <div class="alert alert-success"><?php echo lang("provider_list_updated"); ?></div>
+  <?php } elseif (!empty($refresh_result) && $refresh_result === "stale") { ?>
+  <div class="alert alert-warning"><?php echo lang("provider_list_cache_stale"); ?></div>
+  <?php } ?>
   <div class="card">
     <div class="card-header">
       <h3 class="card-title"><?php echo lang("Lists"); ?></h3>
@@ -48,7 +53,7 @@
       </div>
       <div class="row mt-2">
         <div class="col-12">
-          <small class="text-muted" id="provider-services-count"><?php echo count($services); ?> de <?php echo count($services); ?> serviços</small>
+          <small class="text-muted" id="provider-services-count"><?php echo count($services); ?> de <?php echo count($services); ?> serviços</small><?php if (!empty($from_cache) && !empty($cache_updated_at)) { ?> <span class="text-muted ml-2"><?php echo lang("provider_list_cached_at"); ?> <?php echo date("d/m/Y H:i", $cache_updated_at); ?></span><?php } ?>
         </div>
       </div>
     </div>

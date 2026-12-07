@@ -26,12 +26,19 @@
             <?php }}?>
           </select>
         </div>
+        <div class="col-md-6 d-flex align-items-end mt-2 mt-md-0">
+          <button type="button" id="bulk-refresh-provider-list" class="btn btn-outline-secondary">
+            <i class="fe fe-refresh-cw"></i> <?php echo lang("refresh_provider_list"); ?>
+          </button>
+        </div>
       </div>
     </div>
   </div>
 
   <div class="row mt-3" id="result_ajaxSearch">
-    <?php echo Modules::run("blocks/empty_data"); ?>
+    <?php if (!empty($default_api_ids)) { ?>
+    <div class="col-12 text-center py-5"><div class="spinner-border text-primary" role="status"></div><div class="text-muted mt-2"><?php echo lang("loading_provider_services"); ?></div></div>
+    <?php } else { echo Modules::run("blocks/empty_data"); } ?>
   </div>
 
   <div class="card mt-3">
@@ -83,6 +90,13 @@
         <i class="fe fe-save"></i> <?php echo lang("save_checkout_description"); ?>
       </button>
     </div>
+  </div>
+
+  <div class="mt-3">
+    <button type="button" id="bulk-new-submit-all" class="btn btn-primary btn-lg btn-block">
+      <i class="fe fe-send"></i> <?php echo lang("send_all"); ?>
+    </button>
+    <small class="form-text text-muted text-center"><?php echo lang("send_all_hint"); ?></small>
   </div>
 </div>
 
@@ -196,18 +210,23 @@ function bulkNewRebuildSelected(){
   });
 }
 
-function bulkNewLoadList(){
+function bulkNewLoadList(_refresh){
   var _select = $("#bulk-add-provider"),
       _id = _select.val();
   if (!_id) return;
   pageOverlay.show();
+  $("#result_ajaxSearch").html('<div class="col-12 text-center py-5"><div class="spinner-border text-primary" role="status"></div><div class="text-muted mt-2"><?php echo lang("loading_provider_services"); ?></div></div>');
   var _action = _select.data("url") + _id;
-  $.post(_action, $.param({token: token, bulk_page: 1}), function(_result){
+  $.post(_action, $.param({token: token, bulk_page: 1, refresh: _refresh ? 1 : 0}), function(_result){
     pageOverlay.hide();
     $("#result_ajaxSearch").html(_result);
     bulkNewRebuildSelected();
   });
 }
+
+$(document).on("click", "#bulk-refresh-provider-list", function(){
+  bulkNewLoadList(true);
+});
 
 $(document).on("change", "#bulk-add-provider", function(){
   bulkNewLoadList();
@@ -234,12 +253,8 @@ $(document).on("input", "#bulk-new-margin, #bulk-new-discount", function(){
   bulkNewRecalcAll();
 });
 
-$(document).on("click", "#bulk-new-add-btn", function(){
+function bulkNewCollectServices(){
   var _rows = $("#bulk-new-selected-body tr[data-serviceid]");
-  if (_rows.length === 0) {
-    notify("<?php echo lang("no_services_selected"); ?>", "error");
-    return;
-  }
   var _services = [], _api_provider_id = "";
   _rows.each(function(){
     var _r = $(this);
@@ -256,13 +271,41 @@ $(document).on("click", "#bulk-new-add-btn", function(){
       network:    _r.find(".bulk-new-network").val()
     });
   });
-  var _bad = _services.filter(function(s){ return !s.cate_id || !s.network; });
-  if (_bad.length > 0) {
-    notify("Escolha a rede e a categoria de cada serviço selecionado", "error");
-    return;
-  }
-  var _that = $(this),
-      _action = _that.data("url"),
+  return {services: _services, api_provider_id: _api_provider_id};
+}
+
+// Valida rede/categoria de cada servico selecionado. "0" e cate_id valido
+// (categoria "Curtidas" tem id 0); so ""/vazio e invalido. Marca as linhas
+// com problema e rola ate a primeira delas. Retorna a lista de invalidos.
+function bulkNewValidateServices(_services){
+  var _bad = [];
+  $.each(_services, function(i, s){
+    var _row = $('#bulk-new-selected-body tr[data-serviceid="' + s.service_id + '"]');
+    _row.removeClass("table-danger");
+    if (s.cate_id === "" || s.cate_id === null || s.cate_id === undefined
+        || s.network === "" || s.network === null || s.network === undefined) {
+      _row.addClass("table-danger");
+      _bad.push(s);
+    }
+  });
+  return _bad;
+}
+
+function bulkNewSaveDescription(_done){
+  var _action = $("#save-checkout-description-btn").data("url"),
+      _desc = $("#checkout-description-text").val();
+  $.post(_action, $.param({token: token, description: _desc}), function(_result){
+    var _ok = false;
+    if (is_json(_result)) {
+      _result = JSON.parse(_result);
+      _ok = (_result.status === "success");
+    }
+    _done(_ok);
+  }).fail(function(){ _done(false); });
+}
+
+function bulkNewAddServices(_services, _api_provider_id, _done){
+  var _action = $("#bulk-new-add-btn").data("url"),
       _margin = $("#bulk-new-margin").val(),
       _discount = $("#bulk-new-discount").val();
   pageOverlay.show();
@@ -288,7 +331,50 @@ $(document).on("click", "#bulk-new-add-btn", function(){
     } else {
       notify(_result, "error");
     }
+    _done(_result);
+  }).fail(function(){
+    setTimeout(function(){ pageOverlay.hide(); }, 500);
+    notify("Erro ao adicionar os serviços", "error");
+    _done(null);
   });
+}
+
+// ENVIAR unico: valida primeiro (nada e salvo se houver erro), depois salva
+// a descricao do checkout E adiciona os servicos selecionados.
+function bulkNewSubmitAll(){
+  var _collected = bulkNewCollectServices(),
+      _services = _collected.services;
+  if (_services.length === 0) {
+    bulkNewSaveDescription(function(_ok){
+      if (_ok) notify("<?php echo lang("description_saved_no_services"); ?>", "success");
+      else notify("Erro ao salvar a descrição do checkout", "error");
+    });
+    return;
+  }
+  var _bad = bulkNewValidateServices(_services);
+  if (_bad.length > 0) {
+    var _firstBad = $('#bulk-new-selected-body tr[data-serviceid="' + _bad[0].service_id + '"]');
+    if (_firstBad.length) {
+      $("html, body").animate({scrollTop: _firstBad.offset().top - 120}, 300);
+    }
+    notify("<?php echo lang("choose_network_category_error"); ?>", "error");
+    return;
+  }
+  bulkNewSaveDescription(function(_okDesc){
+    if (!_okDesc) {
+      notify("Erro ao salvar a descrição do checkout", "error");
+      return;
+    }
+    bulkNewAddServices(_services, _collected.api_provider_id, function(_result){
+      if (_result && _result.added > 0) {
+        $("#bulk-new-result").prepend('<div class="alert alert-success">Descrição do checkout salva.</div>');
+      }
+    });
+  });
+}
+
+$(document).on("click", "#bulk-new-add-btn, #bulk-new-submit-all", function(){
+  bulkNewSubmitAll();
 });
 
 $(document).on("click", "#save-checkout-description-btn", function(){
