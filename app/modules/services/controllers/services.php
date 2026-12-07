@@ -328,6 +328,10 @@ class services extends MX_Controller {
 		$data['add_type']        = $add_type;
 		$check_item = $this->model->get("ids", $this->tb_services, "ids = '{$ids}'");
 		if(empty($check_item)){
+			// id é PK sem auto_increment: usa MAX(id)+1
+			$max_id_row = $this->db->select("MAX(id) as max_id")->from($this->tb_services)->get()->row();
+			$next_id = (!empty($max_id_row) && $max_id_row->max_id !== null) ? ((int)$max_id_row->max_id + 1) : 1;
+			$data["id"]      = $next_id;
 			$data["ids"]     = ids();
 			$data["changed"] = NOW;
 			$data["created"] = NOW;
