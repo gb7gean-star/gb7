@@ -200,11 +200,19 @@ class CI_DB_mysqli_driver extends CI_DB {
 
 		if ($this->_mysqli->real_connect($hostname, $this->username, $this->password, $this->database, $port, $socket, $client_flags))
 		{
-			// Prior to version 5.7.3, MySQL silently downgrades to an unencrypted connection if SSL setup fails
+			// Prior to version 5.7.3, MySQL silently downgrades to an unencrypted connection if SSL setup fails.
+			// Ajuste para TiDB Cloud: o TiDB nao expoe a variavel Ssl_cipher no SHOW STATUS,
+			// entao a ausencia da linha nao significa conexao sem criptografia — o TiDB
+			// exige TLS no servidor e a conexao ja falharia no handshake sem ele.
+			// So considera sem criptografia quando a linha existe e vem vazia.
+			$ssl_row = ($client_flags & MYSQLI_CLIENT_SSL)
+				? $this->_mysqli->query("SHOW STATUS LIKE 'ssl_cipher'")->fetch_object()
+				: NULL;
 			if (
 				($client_flags & MYSQLI_CLIENT_SSL)
 				&& version_compare($this->_mysqli->client_info, '5.7.3', '<=')
-				&& empty($this->_mysqli->query("SHOW STATUS LIKE 'ssl_cipher'")->fetch_object()->Value)
+				&& $ssl_row !== NULL
+				&& empty($ssl_row->Value)
 			)
 			{
 				$this->_mysqli->close();
