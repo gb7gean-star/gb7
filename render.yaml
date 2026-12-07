@@ -3,7 +3,7 @@
 # nao neste arquivo, para nao expor senhas no repositorio.
 services:
   - type: web
-    name: gb7-lucasshop
+    name: segueinstaa
     env: docker
     plan: free
     region: oregon
