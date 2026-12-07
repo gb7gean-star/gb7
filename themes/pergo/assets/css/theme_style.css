@@ -116,7 +116,7 @@ section.banner{
   position: relative;
   overflow: hidden;
   padding: 180px 0 200px 0;
-  background: #b85ade;
+  background: linear-gradient(135deg, #00AEFB 0%, #3a7bd5 100%);
 }
 
 section.banner .contents{
@@ -147,7 +147,7 @@ section.banner .contents .head-button{
 
 
 section.banner .contents .head-button .btn-outline-primary.sign-up{
-  color: #b85ade;
+  color: #00AEFB;
   font-weight: 600;
   background: #fff;
   border-color: #fff;
@@ -155,9 +155,9 @@ section.banner .contents .head-button .btn-outline-primary.sign-up{
 }
 
 section.banner .contents .head-button .btn-outline-primary.sign-up:hover{
-  color: #b85ade;
+  color: #00AEFB;
   font-weight: 600;
-  background: linear-gradient(45deg,#db17cb 0,#febe06 100%);
+  background: linear-gradient(45deg,#00AEFB 0,#3a7bd5 100%);
   border-color: #fff;
 }
 
@@ -172,7 +172,7 @@ section.core-services:before{
   left: 0;
   width: 100%;
   height: 390px;
-  background: #b85ade url(../images/wave_background.svg);
+  background: #00AEFB url(../images/wave_background.svg);
   background-repeat: no-repeat;
   background-size: cover;
   background-position: center bottom;
@@ -202,7 +202,7 @@ section.our-services .contents .head-title{
 section.our-services .contents .border-line {
   height: 5px;
   width: 250px;
-  background: #ff7802;
+  background: #00AEFB;
   margin: 20px auto;
   position: relative;
   border-radius: 30px;
@@ -216,7 +216,7 @@ section.our-services .contents .border-line::before {
   height: 15px;
   width: 15px;
   border-radius: 50%;
-  background: #ff7802;
+  background: #00AEFB;
   -webkit-animation-duration: 3s;
   animation-duration: 5s;
   -webkit-animation-timing-function: linear;
@@ -349,11 +349,11 @@ section.about-area .contents .head-button{
 section.how-it-works{
   padding: 100px 0;
   position: relative;
-  background: #df2bb4;
-  background: -webkit-linear-gradient(45deg, #df2bb4, #f8a029) !important;
-  background: -moz- oldlinear-gradient(45deg, #df2bb4, #f8a029) !important;
-  background: -o-linear-gradient(45deg, #df2bb4, #f8a029) !important;
-  background: linear-gradient(45deg, #df2bb4, #f8a029) !important;
+  background: #00AEFB;
+  background: -webkit-linear-gradient(45deg, #00AEFB, #3a7bd5) !important;
+  background: -moz- oldlinear-gradient(45deg, #00AEFB, #3a7bd5) !important;
+  background: -o-linear-gradient(45deg, #00AEFB, #3a7bd5) !important;
+  background: linear-gradient(45deg, #00AEFB, #3a7bd5) !important;
   color: #fff;
   z-index: 100;
 }
@@ -396,7 +396,7 @@ section.how-it-works .step-lists .step .bg-number{
   left: 0px;
   z-index: -1;
   font-weight: bold;
-  color: rgb(244, 124, 1);
+  color: rgb(0, 174, 251);
   font-family: 'Source Sans Pro', sans-serif;
 }
 
@@ -406,7 +406,7 @@ section.reviews{
   color: #212529;
   position: relative;
   padding: 100px 0;
-  background: #fdf4fd;
+  background: #E8F5FF;
 }
 
 section.reviews .contents .head-title{
@@ -444,7 +444,7 @@ section.section-3{
   color: #fa7778;
   position: relative;
   padding: 60px 0 40px;
-  background: linear-gradient(45deg,#9a56ff 0,#e36cd9 100%);
+  background: linear-gradient(45deg,#00d2ff 0,#3a7bd5 100%);
   box-shadow: 0 10px 22px 10px rgba(27, 38, 49, 0.1);
   color: #fff;
 }
@@ -570,11 +570,11 @@ section.section-3{
 }
 
 .header.shrink .navbar .navbar-nav .active > .nav-link{
-  color: #ff7a03 !important;
+  color: #00AEFB !important;
 }
 
 .header.shrink .navbar .navbar-nav .nav-link:hover{
-  color: #ff7a03 !important;
+  color: #00AEFB !important;
 }
 
 .header.shrink .navbar ul.navbar-nav li.nav-item.active:before, .header.shrink .navbar ul.navbar-nav li.nav-item:hover:before{
@@ -583,11 +583,11 @@ section.section-3{
   margin: 0 auto;
   width: 90%;
   position: absolute;
-  background-color: #fea921;
-  background-image: -webkit-linear-gradient(left,#ff7802 0%,#fea921 100%),-webkit-linear-gradient(left,#ff7802 0%,#fea921 100%);
-  background-image: -moz-linear-gradient(left,#ff7802 0%,#fea921 100%),-moz-linear-gradient(left,#ff7802 0%,#fea921 100%);
-  background-image: -o-linear-gradient(left,#ff7802 0%,#fea921 100%),-o-linear-gradient(left,#ff7802 0%,#fea921 100%);
-  background-image: linear-gradient(to right,#ff7802 0%,#fea921 100%),linear-gradient(to right,#ff7802 0%,#fea921 100%);
+  background-color: #3a7bd5;
+  background-image: -webkit-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%),-webkit-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%);
+  background-image: -moz-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%),-moz-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%);
+  background-image: -o-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%),-o-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%);
+  background-image: linear-gradient(to right,#00AEFB 0%,#3a7bd5 100%),linear-gradient(to right,#00AEFB 0%,#3a7bd5 100%);
 }
 
 .header.shrink .btn-login{
@@ -596,7 +596,7 @@ section.section-3{
 }
 
 .header.shrink .btn-login:hover{
-  color: #fea921!important;
+  color: #3a7bd5!important;
   font-weight: 600;
 }
 
@@ -605,7 +605,7 @@ section.section-3{
 }
 
 .header.shrink .btn-outline-primary.sign-up{
-  border-color: #b85ade!important;
+  border-color: #00AEFB!important;
   color: #22012f !important;
   z-index: 9999;
 }
@@ -614,12 +614,12 @@ section.section-3{
   font-weight: 600;
   color: #fff!important;
   z-index: 9999;
-  border-color: #fea921!important;
-  background-color: #fea921!important;
-  background-image: -webkit-linear-gradient(left,#ff7802 0%,#fea921 100%),-webkit-linear-gradient(left,#ff7802 0%,#fea921 100%)!important;
-  background-image: -moz-linear-gradient(left,#ff7802 0%,#fea921 100%),-moz-linear-gradient(left,#ff7802 0%,#fea921 100%)!important;
-  background-image: -o-linear-gradient(left,#ff7802 0%,#fea921 100%),-o-linear-gradient(left,#ff7802 0%,#fea921 100%)!important;
-  background-image: linear-gradient(to right,#ff7802 0%,#fea921 100%),linear-gradient(to right,#ff7802 0%,#fea921 100%)!important;
+  border-color: #3a7bd5!important;
+  background-color: #3a7bd5!important;
+  background-image: -webkit-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%),-webkit-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%)!important;
+  background-image: -moz-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%),-moz-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%)!important;
+  background-image: -o-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%),-o-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%)!important;
+  background-image: linear-gradient(to right,#00AEFB 0%,#3a7bd5 100%),linear-gradient(to right,#00AEFB 0%,#3a7bd5 100%)!important;
 }
 
 @media (max-width: 768px){
@@ -666,11 +666,11 @@ section.section-3{
   }
 
   .header .navbar .navbar-nav .active > .nav-link{
-    color: #ff7a03 !important;
+    color: #00AEFB !important;
   }
 
   .header .navbar .navbar-nav .nav-link:hover{
-    color: #ff7a03 !important;
+    color: #00AEFB !important;
   }
 
   .header .navbar ul.navbar-nav li.nav-item.active:before, .header.shrink .navbar ul.navbar-nav li.nav-item:hover:before{
@@ -679,11 +679,11 @@ section.section-3{
     margin: 0 auto;
     width: 90%;
     position: absolute;
-    background-color: #fea921;
-    background-image: -webkit-linear-gradient(left,#ff7802 0%,#fea921 100%),-webkit-linear-gradient(left,#ff7802 0%,#fea921 100%);
-    background-image: -moz-linear-gradient(left,#ff7802 0%,#fea921 100%),-moz-linear-gradient(left,#ff7802 0%,#fea921 100%);
-    background-image: -o-linear-gradient(left,#ff7802 0%,#fea921 100%),-o-linear-gradient(left,#ff7802 0%,#fea921 100%);
-    background-image: linear-gradient(to right,#ff7802 0%,#fea921 100%),linear-gradient(to right,#ff7802 0%,#fea921 100%);
+    background-color: #3a7bd5;
+    background-image: -webkit-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%),-webkit-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%);
+    background-image: -moz-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%),-moz-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%);
+    background-image: -o-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%),-o-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%);
+    background-image: linear-gradient(to right,#00AEFB 0%,#3a7bd5 100%),linear-gradient(to right,#00AEFB 0%,#3a7bd5 100%);
   }
 
   .header .btn-login{
@@ -692,7 +692,7 @@ section.section-3{
   }
 
   .header .btn-login:hover{
-    color: #fea921!important;
+    color: #3a7bd5!important;
     font-weight: 600;
   }
 
@@ -701,7 +701,7 @@ section.section-3{
   }
 
   .header .btn-outline-primary.sign-up{
-    border-color: #b85ade!important;
+    border-color: #00AEFB!important;
     color: #22012f !important;
     z-index: 9999;
   }
@@ -710,12 +710,12 @@ section.section-3{
     font-weight: 600;
     color: #fff!important;
     z-index: 9999;
-    border-color: #fea921!important;
-    background-color: #fea921!important;
-    background-image: -webkit-linear-gradient(left,#ff7802 0%,#fea921 100%),-webkit-linear-gradient(left,#ff7802 0%,#fea921 100%)!important;
-    background-image: -moz-linear-gradient(left,#ff7802 0%,#fea921 100%),-moz-linear-gradient(left,#ff7802 0%,#fea921 100%)!important;
-    background-image: -o-linear-gradient(left,#ff7802 0%,#fea921 100%),-o-linear-gradient(left,#ff7802 0%,#fea921 100%)!important;
-    background-image: linear-gradient(to right,#ff7802 0%,#fea921 100%),linear-gradient(to right,#ff7802 0%,#fea921 100%)!important;
+    border-color: #3a7bd5!important;
+    background-color: #3a7bd5!important;
+    background-image: -webkit-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%),-webkit-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%)!important;
+    background-image: -moz-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%),-moz-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%)!important;
+    background-image: -o-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%),-o-linear-gradient(left,#00AEFB 0%,#3a7bd5 100%)!important;
+    background-image: linear-gradient(to right,#00AEFB 0%,#3a7bd5 100%),linear-gradient(to right,#00AEFB 0%,#3a7bd5 100%)!important;
   }
   
   section.about-area .contents, section.banner .contents {
@@ -819,7 +819,7 @@ section.section-3{
 }
 
 .header .dropdown-menu li.dropdown-submenu:hover>a{
-  color: #ff7a03;
+  color: #00AEFB;
 }
 
 .header .dropdown-menu li.dropdown-submenu:hover>a:after{
@@ -832,7 +832,7 @@ section.section-3{
 
 .header .dropdown-item:hover, .dropdown-item:focus {
  background-color: hsl(0, 8%, 97%);
- color: #ff7a03; 
+ color: #00AEFB; 
 }
 
 .header .navbar .dropdown-menu li {

@@ -216,7 +216,7 @@ i.fa-brands.icon-social {
                         <fieldset class="form-fieldset" style=" padding-top: 4px;">
                            <!-- get alert html -->
                            <div id="alert-message"></div>
-                           <label class="form-label m-b-0" style="display: flex;justify-content: flex-end;width: 100%;"><a href="#" onclick="$('#notification').modal('show');" style="font-size: 15px;color: #E91E63;">Como faz um pedido? <i class="fa-regular fa-circle-question"></i></a></label>
+                           <label class="form-label m-b-0" style="display: flex;justify-content: flex-end;width: 100%;"><a href="#" onclick="$('#notification').modal('show');" style="font-size: 15px;color: #0077C8;">Como faz um pedido? <i class="fa-regular fa-circle-question"></i></a></label>
                            <div class="form-group">
                               <label class="form-label"><?php echo strip_tags($item->required_field)?></label>
                               <input type="text" name="link" class="form-control" placeholder="<?php echo strip_tags($item->required_field); ?>" required>
@@ -267,7 +267,7 @@ i.fa-brands.icon-social {
                               <label class="custom-control custom-checkbox">
                               <input type="checkbox" class="custom-control-input" name="agree" checked>
                               <input type="hidden" id="item_ids"  name="item_ids" value="<?php echo strip_tags($item->ids)?>">
-                              <span class="custom-control-label">Concordo com os <a href="#" onclick="$('#Terms').modal('show');" style="font-size: 15px;color: #E91E63;">termos de uso</a></span>
+                              <span class="custom-control-label">Concordo com os <a href="#" onclick="$('#Terms').modal('show');" style="font-size: 15px;color: #0077C8;">termos de uso</a></span>
                               </label>
                            </div>
                         </fieldset>
