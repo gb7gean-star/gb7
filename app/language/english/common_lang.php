@@ -595,6 +595,7 @@ $lang["search_service"] = "Buscar por nome, categoria ou ID...";
 $lang["sort_cheapest_first"] = "Mais barato primeiro";
 $lang["margin_percent"] = "Margem %";
 $lang["margin_percent_hint"] = "Preço = custo do fornecedor x (1 + margem/100). Ex.: margem 100 = preço em dobro.";
+$lang["margin_percent_hint_cost"] = "Preço = custo (taxa por 1000 x quantidade/1000) x (1 + margem/100). Margem 100 = lucro de 100% sobre o custo.";
 $lang["bulk_add_mass_services"] = "Adicionar Serviços em Massa";
 $lang["bulk_add_menu"] = "Adicionar em Massa";
 $lang["network"] = "Rede";

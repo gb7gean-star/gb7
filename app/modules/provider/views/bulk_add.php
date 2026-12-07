@@ -45,8 +45,8 @@
     <div class="card-header">
       <h3 class="card-title"><?php echo lang("selected_services"); ?> (<span id="bulk-new-count">0</span>/50)</h3>
       <div class="ml-auto d-flex align-items-center">
-        <label class="mb-0 mr-2" for="bulk-new-margin" title="<?php echo lang("margin_percent_hint"); ?>"><?php echo lang("margin_percent"); ?></label>
-        <input type="number" id="bulk-new-margin" class="form-control form-control-sm mr-3" style="width: 80px;" value="100" min="0" max="10000" step="1" title="<?php echo lang("margin_percent_hint"); ?>">
+        <label class="mb-0 mr-2" for="bulk-new-margin" title="<?php echo lang("margin_percent_hint_cost"); ?>"><?php echo lang("margin_percent"); ?></label>
+        <input type="number" id="bulk-new-margin" class="form-control form-control-sm mr-3" style="width: 80px;" value="100" min="0" max="10000" step="1" title="<?php echo lang("margin_percent_hint_cost"); ?>">
         <label class="mb-0 mr-2" for="bulk-new-discount" title="<?php echo lang("discount_percent_hint"); ?>"><?php echo lang("discount_percent"); ?></label>
         <input type="number" id="bulk-new-discount" class="form-control form-control-sm mr-3" style="width: 80px;" value="0" min="0" max="100" step="1" title="<?php echo lang("discount_percent_hint"); ?>">
         <button type="button" id="bulk-new-add-btn" class="btn btn-primary btn-sm" data-url="<?php echo cn($module."/ajax_bulk_add_services_new"); ?>" disabled>
@@ -135,11 +135,17 @@ function bulkNewMoney(_v){
 function bulkNewRecalcRow(_row){
   var _rate = parseFloat(_row.data("rate")) || 0,
       _margin = parseFloat($("#bulk-new-margin").val()),
-      _discount = parseFloat($("#bulk-new-discount").val());
+      _discount = parseFloat($("#bulk-new-discount").val()),
+      _min = parseInt(_row.data("min"), 10) || 0,
+      _max = parseInt(_row.data("max"), 10) || 0;
   if (isNaN(_margin) || _margin < 0) _margin = 100;
   if (isNaN(_discount) || _discount < 0) _discount = 0;
   if (_discount > 100) _discount = 100;
-  var _base = Math.round(_rate * (1 + _margin / 100) * 100) / 100;
+  // Preço base com lucro de verdade: custo = taxa (por 1000) x qtd/1000
+  var _baseQty = 100;
+  if (_min > 0 && _baseQty < _min) _baseQty = _min;
+  if (_max > 0 && _baseQty > _max) _baseQty = _max;
+  var _base = Math.round(_rate * (_baseQty / 1000) * (1 + _margin / 100) * 100) / 100;
   if (_base <= 0) _base = 0.01;
   var _final = Math.round(_base * (1 - _discount / 100) * 100) / 100;
   if (_final <= 0) _final = 0.01;
@@ -167,8 +173,6 @@ function bulkNewPackagesPreview(_row){
   if (isNaN(_margin) || _margin < 0) _margin = 100;
   if (isNaN(_discount) || _discount < 0) _discount = 0;
   if (_discount > 100) _discount = 100;
-  var _base = Math.round(_rate * (1 + _margin / 100) * 100) / 100;
-  if (_base <= 0) _base = 0.01;
   var _baseQty = 100;
   if (_min > 0 && _baseQty < _min) _baseQty = _min;
   if (_max > 0 && _baseQty > _max) _baseQty = _max;
@@ -179,7 +183,8 @@ function bulkNewPackagesPreview(_row){
     if (_max > 0 && _qty > _max) _qty = _max;
     if (_seen[_qty]) continue;
     _seen[_qty] = true;
-    var _price = Math.round(_base * (_qty / 100) * 100) / 100;
+    // Preço com lucro de verdade: taxa (por 1000) x qtd/1000 x (1 + margem/100)
+    var _price = Math.round(_rate * (_qty / 1000) * (1 + _margin / 100) * 100) / 100;
     if (_price <= 0) _price = 0.01;
     var _final = Math.round(_price * (1 - _discount / 100) * 100) / 100;
     if (_final <= 0) _final = 0.01;

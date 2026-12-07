@@ -648,17 +648,19 @@ class provider extends MX_Controller {
 				continue;
 			}
 
-			// Preço base = rate x (1 + margem/100); desconto fica em services.discount
-			$base_price = round($original_price * (1 + $margin / 100), 2);
-			if ($base_price <= 0) {
+			// 10 pacotes por serviço, igual ao gerador do formulário /services:
+			// quantidades base, base+200, ..., base+1800 (base 100, ajustada
+			// ao min/max do fornecedor).
+			// Preço com lucro de verdade: custo do pacote = taxa (por 1000)
+			// x quantidade/1000; preço = custo x (1 + margem/100). Margem
+			// 100 = lucro de 100% sobre o custo (ex.: taxa 10,00 e
+			// quantidade 100 -> custo R$ 1,00 -> preço R$ 2,00). O desconto
+			// fica em services.discount e é aplicado na vitrine/checkout.
+			if ($original_price <= 0) {
 				$failed++;
 				$details[] = array("name" => $name, "reason" => "Preço inválido");
 				continue;
 			}
-
-			// 10 pacotes por serviço, igual ao gerador do formulário /services:
-			// quantidades base, base+200, ..., base+1800 (base 100, ajustada
-			// ao min/max do fornecedor); preço proporcional ao preço base.
 			$base_quantity = 100;
 			$base_qty = $base_quantity;
 			if ($base_qty < $min) $base_qty = $min;
@@ -675,7 +677,7 @@ class provider extends MX_Controller {
 				}
 				$seen_quantities[] = $final_qty;
 
-				$pkg_price = round($base_price * ($final_qty / $base_quantity), 2);
+				$pkg_price = round($original_price * ($final_qty / 1000) * (1 + $margin / 100), 2);
 				if ($pkg_price <= 0) $pkg_price = 0.01;
 				$pkg_name = $name . " - " . $final_qty;
 
@@ -751,6 +753,33 @@ class provider extends MX_Controller {
 			"status"  => "success",
 			"message" => "Descrição do checkout salva"
 		));
+	}
+
+	/**
+	 * Endpoint TEMPORÁRIO (one-time) para aquecer o cache da lista do
+	 * fornecedor no servidor (a VM não alcança a API do fornecedor).
+	 * REMOVER após o uso. Protegido por token na URL.
+	 */
+	public function warm_cache($token = ""){
+		if ($token !== "866b9ad04966d91fff6fa4eeb3566470") {
+			show_404();
+		}
+		$api = $this->model->get("id, name, ids, url, key", $this->tb_api_providers, ["id" => 3, "status" => 1]);
+		if (empty($api)) {
+			echo "NO_PROVIDER";
+			return;
+		}
+		$data_services = $this->connect_api($api->url, array('key' => $api->key, 'action' => 'services'));
+		$data_services = json_decode($data_services);
+		if (empty($data_services) || !is_array($data_services)) {
+			echo "API_FAIL";
+			return;
+		}
+		update_option("api_services_cache_" . (int)$api->id, json_encode(array(
+			"updated_at" => time(),
+			"services"   => $data_services,
+		)));
+		echo "OK " . count($data_services) . " services cached";
 	}
 
 

@@ -104,7 +104,17 @@ public function ajax_update($ids = "") {
     if (empty($check_item)) {
         $data["ids"]     = ids();
         $data["created"] = NOW;
-        $this->db->insert($this->tb_categories, $data);
+        // categories.id é PK sem auto_increment: usa MAX(id)+1, senão o
+        // INSERT falha (erro 1364) e a categoria nunca é criada, mesmo
+        // o admin mostrando "sucesso".
+        $max_id_row = $this->db->select("MAX(id) as max_id")->from($this->tb_categories)->get()->row();
+        $data["id"] = (!empty($max_id_row) && $max_id_row->max_id !== null) ? ((int)$max_id_row->max_id + 1) : 1;
+        if (!$this->db->insert($this->tb_categories, $data)) {
+            ms(array(
+                "status"  => "error",
+                "message" => lang("There_was_an_error_processing_your_request_Please_try_again_later")
+            ));
+        }
     } else {
         $this->db->update($this->tb_categories, $data, ["id" => $check_item->id]);
         if ($status != 1) {
