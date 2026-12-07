@@ -299,7 +299,12 @@ class provider extends MX_Controller {
 			));
 		}
 
+		// id e PK sem auto_increment: usa MAX(id)+1
+		$max_id_row = $this->db->select("MAX(id) as max_id")->from($this->tb_services)->get()->row();
+		$next_id = (!empty($max_id_row) && $max_id_row->max_id !== null) ? ((int)$max_id_row->max_id + 1) : 1;
+
 		$data = array(
+			"id"               => $next_id,
 			"ids"              => ids(),
 			"name"             => $name,
 			"uid"              => session('uid'),
@@ -430,7 +435,12 @@ class provider extends MX_Controller {
 				if ($price_with_margin > 0) $price = $price_with_margin;
 			}
 
+			// id e PK sem auto_increment: usa MAX(id)+1 (um id novo por item)
+			$max_id_row = $this->db->select("MAX(id) as max_id")->from($this->tb_services)->get()->row();
+			$next_id = (!empty($max_id_row) && $max_id_row->max_id !== null) ? ((int)$max_id_row->max_id + 1) : 1;
+
 			$data = array(
+				"id"               => $next_id,
 				"ids"              => ids(),
 				"name"             => $name,
 				"uid"              => session('uid'),
