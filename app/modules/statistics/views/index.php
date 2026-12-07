@@ -130,6 +130,39 @@
       </div>
 
     </div>
+
+    <?php if (get_role("admin")) { ?>
+    <!-- Atalhos de ação rápida -->
+    <div class="row">
+      <div class="col-sm-12">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title"><?php echo lang("quick_actions"); ?></h3>
+          </div>
+          <div class="card-body">
+            <div class="row">
+              <div class="col-sm-6 col-md-4 col-lg-2 mb-2">
+                <a href="<?php echo cn('provider/services'); ?>" class="btn btn-primary btn-block"><i class="fe fe-layers"></i> <?php echo lang("provider_services"); ?></a>
+              </div>
+              <div class="col-sm-6 col-md-4 col-lg-2 mb-2">
+                <a href="<?php echo cn('order'); ?>" class="btn btn-primary btn-block"><i class="fe fe-shopping-cart"></i> <?php echo lang("orders"); ?></a>
+              </div>
+              <div class="col-sm-6 col-md-4 col-lg-2 mb-2">
+                <a href="<?php echo cn('users'); ?>" class="btn btn-primary btn-block"><i class="fe fe-users"></i> <?php echo lang("Customers"); ?></a>
+              </div>
+              <div class="col-sm-6 col-md-4 col-lg-2 mb-2">
+                <a href="<?php echo cn('setting/website_setting'); ?>" class="btn btn-primary btn-block"><i class="fe fe-settings"></i> <?php echo lang("Settings"); ?></a>
+              </div>
+              <div class="col-sm-6 col-md-4 col-lg-2 mb-2">
+                <a href="<?php echo cn('email/template'); ?>" class="btn btn-primary btn-block"><i class="fe fe-mail"></i> <?php echo lang("email_templates"); ?></a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <?php } ?>
+
     <div class="row">
       
       <!-- Order -->

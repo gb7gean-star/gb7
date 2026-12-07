@@ -194,9 +194,9 @@ function General(){
 
         $(document).on("change", "#bulk-select-all-services", function(){
             var _checked = $(this).is(":checked");
-            $(".bulk-service-checkbox").prop("checked", _checked);
+            $(".bulk-service-checkbox:visible").prop("checked", _checked);
             if (_checked && $(".bulk-service-checkbox:checked").length > 10) {
-                $(".bulk-service-checkbox").slice(10).prop("checked", false);
+                $(".bulk-service-checkbox:visible").slice(10).prop("checked", false);
                 notify("Selecione no máximo 10 serviços por vez", "error");
             }
             var _count = $(".bulk-service-checkbox:checked").length;
@@ -204,11 +204,36 @@ function General(){
             $("#bulk-add-services-btn").prop("disabled", _count == 0);
         })
 
+        /*----------  Buscar/filtrar serviços do fornecedor por nome, categoria ou ID  ----------*/
+        $(document).on("input", "#provider-services-search", function(){
+            var _q = $(this).val().toLowerCase();
+            $(".services-list-datatable tbody tr").each(function(){
+                var _text = $(this).text().toLowerCase();
+                $(this).toggle(_text.indexOf(_q) !== -1);
+            });
+        })
+
+        /*----------  Ordenar serviços do fornecedor do mais barato para o mais caro  ----------*/
+        $(document).on("click", "#sort-services-cheapest", function(){
+            var _tbody = $(".services-list-datatable tbody");
+            var _rows = _tbody.find("tr").get();
+            _rows.sort(function(a, b){
+                var _ra = parseFloat($(a).find(".bulk-service-checkbox").data("rate")) || 0;
+                var _rb = parseFloat($(b).find(".bulk-service-checkbox").data("rate")) || 0;
+                return _ra - _rb;
+            });
+            $.each(_rows, function(i, row){
+                _tbody.append(row);
+                $(row).find("td.text-muted").first().text(i + 1);
+            });
+        })
+
         $(document).on("click", "#bulk-add-services-btn", function(){
             event.preventDefault();
             var _that            = $(this),
                 _action          = _that.data("url"),
                 _api_provider_id = _that.data("api_provider_id"),
+                _margin          = $("#bulk-margin-percent").val(),
                 _services        = [];
             $(".bulk-service-checkbox:checked").each(function(){
                 var _row = $(this);
@@ -230,7 +255,7 @@ function General(){
                 _services = _services.slice(0, 10);
             }
             pageOverlay.show();
-            $.post(_action, $.param({token: token, api_provider_id: _api_provider_id, services: _services}), function(_result){
+            $.post(_action, $.param({token: token, api_provider_id: _api_provider_id, margin: _margin, services: _services}), function(_result){
                 setTimeout(function(){
                     pageOverlay.hide();
                 }, 1500);

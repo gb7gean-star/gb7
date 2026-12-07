@@ -8,13 +8,28 @@
   <div class="card">
     <div class="card-header">
       <h3 class="card-title"><?php echo lang("Lists"); ?></h3>
-      <div class="ml-auto">
+      <div class="ml-auto d-flex align-items-center">
+        <label class="mb-0 mr-2" for="bulk-margin-percent" title="<?php echo lang("margin_percent_hint"); ?>"><?php echo lang("margin_percent"); ?></label>
+        <input type="number" id="bulk-margin-percent" class="form-control form-control-sm mr-2" style="width: 80px;" value="100" min="0" max="1000" step="1" title="<?php echo lang("margin_percent_hint"); ?>">
         <button type="button" id="bulk-add-services-btn" class="btn btn-primary btn-sm" data-url="<?php echo cn($module."/ajax_add_api_provider_services_bulk"); ?>" data-api_provider_id="<?php echo strip_tags($api_id)?>" disabled>
           <i class="fe fe-plus-square"></i> <?php echo lang("add_selected_services"); ?> (<span class="bulk-selected-count">0</span>/10)
         </button>
       </div>
     </div>
-    <div class="table-responsive">
+    <div class="card-body py-2 border-bottom">
+      <div class="row align-items-center">
+        <div class="col-md-6">
+          <div class="input-icon">
+            <span class="input-icon-addon"><i class="fe fe-search"></i></span>
+            <input type="text" id="provider-services-search" class="form-control" placeholder="<?php echo lang("search_service"); ?>">
+          </div>
+        </div>
+        <div class="col-md-6 text-right mt-2 mt-md-0">
+          <button type="button" id="sort-services-cheapest" class="btn btn-outline-secondary btn-sm"><i class="fe fe-arrow-down"></i> <?php echo lang("sort_cheapest_first"); ?></button>
+        </div>
+      </div>
+    </div>
+    <div class="table-responsive services-table-scroll">
       <table class="table table-hover table-bordered table-outline table-vcenter card-table services-list-datatable">
         <thead>
           <tr>

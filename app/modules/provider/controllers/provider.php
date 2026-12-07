@@ -332,8 +332,13 @@ class provider extends MX_Controller {
 	 * Add multiple API provider services at once (bulk, max 10 per batch).
 	 * Reaproveita a mesma logica do ajax_add_api_provider_service, com
 	 * valores padrao iguais aos do modal de adicionar 1 por vez:
-	 * preco = default_price_per_1k, quantidade = 100 (ajustada ao min/max
-	 * do servico) e categoria resolvida pelo nome (ou a primeira categoria).
+	 * quantidade = 100 (ajustada ao min/max do servico) e categoria
+	 * resolvida pelo nome (ou a primeira categoria).
+	 * Preco: por padrao = default_price_per_1k (0.80). Se o parametro
+	 * opcional "margin" (em %) for enviado, preco = rate do fornecedor
+	 * x (1 + margin/100), arredondado para 2 casas (ex.: margin 100 =
+	 * preco em dobro, lucro de 100%). Se a rate for 0 ou invalida, usa
+	 * o preco padrao.
 	 * Servicos ja cadastrados (mesmo api_provider_id + api_service_id)
 	 * sao pulados e contados como "ja existiam".
 	 *
@@ -355,6 +360,11 @@ class provider extends MX_Controller {
 
 		// Preco padrao igual ao do modal de adicionar 1 por vez
 		$default_price = (double)get_option('default_price_per_1k', "0.80");
+
+		// Margem opcional (em %): quando enviada, preco = rate x (1 + margin/100)
+		$margin_param = post("margin");
+		$use_margin = ($margin_param !== null && $margin_param !== "" && is_numeric($margin_param) && (double)$margin_param >= 0);
+		$margin = $use_margin ? min((double)$margin_param, 10000) : 0;
 
 		// Mapa de categorias locais (nome em minusculo => id) + primeira categoria
 		$categories = $this->db->select("id, name")->from($this->tb_categories)->order_by("id", "ASC")->get()->result();
@@ -413,6 +423,13 @@ class provider extends MX_Controller {
 			if ($quantity < $min) $quantity = $min;
 			if ($max > 0 && $quantity > $max) $quantity = $max;
 
+			// Preco: com margem, preco = rate x (1 + margin/100); sem margem, preco padrao
+			$price = $default_price;
+			if ($use_margin) {
+				$price_with_margin = round($original_price * (1 + $margin / 100), 2);
+				if ($price_with_margin > 0) $price = $price_with_margin;
+			}
+
 			$data = array(
 				"ids"              => ids(),
 				"name"             => $name,
@@ -422,7 +439,7 @@ class provider extends MX_Controller {
 				"min"              => $min,
 				"max"              => $max,
 				"quantity"         => $quantity,
-				"price"            => $default_price,
+				"price"            => $price,
 				"original_price"   => $original_price,
 				"add_type"         => 'api',
 				"type"             => $type,

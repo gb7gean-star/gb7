@@ -587,6 +587,14 @@ $lang["all_auto_add_new_service_if_the_service_doesnt_exists"] = "Todos: Adicion
 $lang["add_update_service"] = "Adicionar/Atualizar serviço";
 $lang["add_selected_services"] = "Adicionar selecionados";
 $lang["select_all_services"] = "Selecionar todos os serviços";
+$lang["quick_actions"] = "Ações rápidas";
+$lang["provider_services"] = "Serviços do fornecedor";
+$lang["email_templates"] = "Modelos de e-mail";
+$lang["orders"] = "Pedidos";
+$lang["search_service"] = "Buscar por nome, categoria ou ID...";
+$lang["sort_cheapest_first"] = "Mais barato primeiro";
+$lang["margin_percent"] = "Margem %";
+$lang["margin_percent_hint"] = "Preço = custo do fornecedor x (1 + margem/100). Ex.: margem 100 = preço em dobro.";
 $lang["service_lists_are_empty_unable_to_sync_services"] = "Listas de serviços estão vazias. Não é possível sincronizar serviços!";
 $lang["there_seems_to_be_an_issue_connecting_to_api_provider_please_check_api_key_and_token_again"] = "Parece haver um problema ao conectar-se ao provedor de API. Verifique a chave da API e o Token novamente!";
 $lang["price_invalid_format"] = "Formato de preço inválido";

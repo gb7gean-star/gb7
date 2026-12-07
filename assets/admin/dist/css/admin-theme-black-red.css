@@ -344,3 +344,15 @@ pre, code {
 ::-webkit-scrollbar-track { background: #0a0a0a; }
 ::-webkit-scrollbar-thumb { background: #e60000; border-radius: 5px; }
 ::-webkit-scrollbar-thumb:hover { background: #ff1a1a; }
+
+/* --- Usabilidade: lista de servicos do fornecedor com rolagem e cabecalho fixo --- */
+.services-table-scroll {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.services-list-datatable thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background-color: #0a0a0a !important;
+}
