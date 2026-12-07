@@ -173,7 +173,11 @@ class mercadopago extends MX_Controller
             );
 
             if (empty($user)) {
+                // general_users.id não tem auto_increment: usar MAX(id)+1
+                $max_user_row = $this->db->select("MAX(id) as max_id")->from($this->tb_users)->get()->row();
+                $next_user_id = (!empty($max_user_row) && $max_user_row->max_id !== null) ? ((int)$max_user_row->max_id + 1) : 1;
                 $data_user = [
+                    "id" => $next_user_id,
                     "ids" => ids(),
                     "whatsapp" => $whatsapp,
                     "email" => $email,
@@ -184,7 +188,7 @@ class mercadopago extends MX_Controller
                     "created" => NOW,
                 ];
                 $this->db->insert($this->tb_users, $data_user);
-                $user_id = $this->db->insert_id();
+                $user_id = $next_user_id;
             } else {
                 $user_id = $user->id;
             }
@@ -194,7 +198,13 @@ class mercadopago extends MX_Controller
 
             $idsgenerated = ids();
 
+            // general_transaction_logs.id não tem auto_increment: sem id
+            // explícito o insert vira id 0 e o segundo pagamento falha com
+            // chave duplicada (o QR aparecia, mas nada era salvo no banco).
+            $max_tx_row = $this->db->select("MAX(id) as max_id")->from($this->tb_transaction_logs)->get()->row();
+            $next_tx_id = (!empty($max_tx_row) && $max_tx_row->max_id !== null) ? ((int)$max_tx_row->max_id + 1) : 1;
             $data_transaction = [
+                "id" => $next_tx_id,
                 "ids" => $idsgenerated,
                 "uid" => $user_id,
                 "order_id" => null,
@@ -319,73 +329,166 @@ class mercadopago extends MX_Controller
 
     public function cron()
     {
-        require_once __DIR__ . "/vendor/autoload.php";
-        MercadoPago\SDK::setAccessToken(
-            get_option("mercadopago_access_token", "")
-        );
+        // Log da notificação bruta para depuração (GET + POST + corpo JSON)
+        $raw_body = file_get_contents("php://input");
+        $conteudo = http_build_query($_POST) . "\n\n" . http_build_query($_GET) . "\n\n" . $raw_body;
+        $this->log_pix($conteudo);
 
-        $conteudo = http_build_query($_POST) . "\n\n" . http_build_query($_GET);
-        $log_message = date("Y-m-d H:i:s") . " " . $conteudo; // add current date to log message
-        $fp = @fopen("log_pix.txt", "a");
-        if ($fp) {
-            fwrite($fp, $log_message . "\n");
-            fclose($fp);
+        $topic = isset($_GET["topic"]) ? $_GET["topic"] : "";
+        $payment_id = isset($_GET["id"]) ? $_GET["id"] : "";
+
+        // Webhooks novos do Mercado Pago chegam como JSON:
+        // {"type":"payment","data":{"id":123}}
+        if (($topic === "" || $payment_id === "") && $raw_body !== "") {
+            $json_body = json_decode($raw_body);
+            if (!empty($json_body->type) && !empty($json_body->data->id)) {
+                $topic = $json_body->type;
+                $payment_id = $json_body->data->id;
+            }
         }
 
-        if (empty($_GET["topic"]) || empty($_GET["id"])) {
+        if ($topic === "" || $payment_id === "") {
             echo "Notificação inválida.";
             return;
         }
 
-        $merchant_order = null;
-        $payment = null;
-        switch ($_GET["topic"]) {
-            case "payment":
-                $payment = MercadoPago\Payment::find_by_id($_GET["id"]);
-                break;
-            case "merchant_order":
-                $merchant_order = MercadoPago\MerchantOrder::find_by_id(
-                    $_GET["id"]
-                );
-                break;
+        if ($topic !== "payment") {
+            echo "Tópico ignorado: " . $topic;
+            return;
         }
 
-        // If the payment's transaction amount is equal (or bigger) than the merchant_order's amount you can release your items
-        if (!empty($payment) && $payment->status == "approved") {
-            $transaction = $this->model->get("*", $this->tb_transaction_logs, [
-                "transaction_id" => $payment->external_reference,
-                "status" => 0,
-            ]);
-            if (empty($transaction)) {
-                echo "Transação não encontrada ou já processada.";
-                return;
-            }
-            $user = $this->model->get("email,", $this->tb_users, [
-                "id" => $transaction->uid,
-            ]);
-            $order_details = json_decode($transaction->order_details);
+        $payment = $this->fetch_mp_payment($payment_id);
+        if (empty($payment) || empty($payment->status)) {
+            $this->log_pix("Pagamento não encontrado na API do MP: " . $payment_id);
+            echo "Pagamento não encontrado.";
+            return;
+        }
 
-            require_once "orders.php";
-            $data_order = (object) [
-                //   'payment_type'          => $transaction->type,
-                //  'amount'                => $transaction->amount,
-                "transaction_id" => $payment->external_reference,
-                //    'email'                 => $user->email,
-                //   'link'                  => $order_details->link,
-                //   'item_ids'              => $order_details->item_ids,
-                //    'transaction_fee'       => 0,
-                //    'order_details'         => $order_details,  // Certifique-se de que este campo está correto
-                // 'order_info'            => $order_info,  // Pode estar faltando um valor adequado aqui
-            ];
-            //	unset_session('order_details');
-            //	unset_session('mercadopago_external_reference');
-            //	unset_session('mercadopago_preference_id');
-            $order = new orders();
-            $order->save_order($data_order);
+        if ($payment->status !== "approved") {
+            $this->log_pix("Pagamento {$payment_id} com status {$payment->status} — aguardando aprovação.");
+            echo "Not paid yet. Do not release your item.";
+            return;
+        }
 
-            ///$this->db->update($this->tb_transaction_logs, $data_transaction,  ['transaction_id' => $payment->external_reference]);
+        $transaction = $this->model->get("*", $this->tb_transaction_logs, [
+            "transaction_id" => $payment->external_reference,
+            "status" => 0,
+        ]);
+        if (empty($transaction)) {
+            $this->log_pix("Transação não encontrada ou já processada: " . $payment->external_reference);
+            echo "Transação não encontrada ou já processada.";
+            return;
+        }
+
+        require_once "orders.php";
+        $data_order = (object) [
+            "transaction_id" => $payment->external_reference,
+        ];
+        $order = new orders();
+        if ($order->save_order($data_order)) {
+            $this->log_pix("Pedido criado para o pagamento {$payment_id} (ref {$payment->external_reference}).");
+            echo "OK";
         } else {
-            $return = "Not paid yet. Do not release your item.";
+            $this->log_pix("Falha ao criar o pedido para o pagamento {$payment_id} (ref {$payment->external_reference}).");
+            echo "Erro ao criar pedido.";
+        }
+    }
+
+    /**
+     * Reprocessar manualmente um pagamento aprovado (recuperação).
+     * Uso, logado como admin: /checkout/mercadopago/reprocess?payment_id=192763622501
+     */
+    public function reprocess()
+    {
+        if (!get_role("admin")) {
+            echo "Acesso negado.";
+            return;
+        }
+
+        $payment_id = isset($_GET["payment_id"]) ? trim($_GET["payment_id"]) : "";
+        if ($payment_id === "") {
+            echo "Informe o payment_id: ?payment_id=...";
+            return;
+        }
+
+        $payment = $this->fetch_mp_payment($payment_id);
+        if (empty($payment) || empty($payment->status)) {
+            echo "Pagamento não encontrado na API do Mercado Pago.";
+            return;
+        }
+
+        if ($payment->status !== "approved") {
+            echo "Pagamento com status '" . $payment->status . "' — ainda não aprovado.";
+            return;
+        }
+
+        $transaction = $this->model->get("*", $this->tb_transaction_logs, [
+            "transaction_id" => $payment->external_reference,
+        ]);
+        if (empty($transaction)) {
+            echo "Transação não encontrada no banco para a referência " . $payment->external_reference . ".";
+            return;
+        }
+
+        if ((int) $transaction->status === 1) {
+            echo "Já processado. Pedido #" . $transaction->order_id . ".";
+            return;
+        }
+
+        require_once "orders.php";
+        $order = new orders();
+        if ($order->save_order((object) ["transaction_id" => $payment->external_reference])) {
+            echo "OK — pedido criado para o pagamento " . $payment_id . ".";
+        } else {
+            echo "Falha ao criar o pedido (verifique se o serviço ainda existe e está ativo).";
+        }
+    }
+
+    /**
+     * Busca um pagamento na API do Mercado Pago: tenta o SDK e, se falhar,
+     * usa cURL direto (mesmo padrão do create_payment).
+     */
+    private function fetch_mp_payment($payment_id)
+    {
+        try {
+            require_once __DIR__ . "/vendor/autoload.php";
+            MercadoPago\SDK::setAccessToken(
+                get_option("mercadopago_access_token", "")
+            );
+            $payment = MercadoPago\Payment::find_by_id($payment_id);
+            if (!empty($payment) && !empty($payment->status)) {
+                return $payment;
+            }
+        } catch (Throwable $e) {
+            $this->log_pix("SDK find_by_id falhou para {$payment_id}: " . $e->getMessage());
+        }
+
+        $curl = curl_init();
+        curl_setopt_array($curl, [
+            CURLOPT_URL => "https://api.mercadopago.com/v1/payments/" . urlencode($payment_id),
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CUSTOMREQUEST => "GET",
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT => 30,
+            CURLOPT_HTTPHEADER => [
+                "Authorization: Bearer " . get_option("mercadopago_access_token", ""),
+            ],
+        ]);
+        $response = curl_exec($curl);
+        curl_close($curl);
+        $payment = json_decode($response);
+        if (!empty($payment) && is_object($payment) && !empty($payment->status)) {
+            return $payment;
+        }
+        return null;
+    }
+
+    private function log_pix($message)
+    {
+        $fp = @fopen("log_pix.txt", "a");
+        if ($fp) {
+            fwrite($fp, date("Y-m-d H:i:s") . " " . $message . "\n");
+            fclose($fp);
         }
     }
 }

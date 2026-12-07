@@ -11,7 +11,10 @@ class orders extends MX_Controller {
 
 	public function __construct(){
 		parent::__construct();
-		$this->load->model(get_class($this).'_model', 'model');
+		// O model "orders_model" não existe no projeto; carregar o model do
+		// módulo checkout (MY_Model), que tem get() e send_mail_template().
+		// Sem isso, "new orders()" morria e o webhook nunca criava o pedido.
+		$this->load->model('checkout_model', 'model');
 		//Config Module
 		$this->tb_categories       = CATEGORIES;
 		$this->tb_users            = USERS;
@@ -30,7 +33,15 @@ class orders extends MX_Controller {
 	   //	$order_detail       = $data_order->order_details;
 	   	$transaction_id     = $data_order->transaction_id;
 	   	$transaction        = $this->model->get('*', $this->tb_transaction_logs, ['transaction_id' => $transaction_id, 'status' => 0]);
-        $user10               = $this->model->get('email,', $this->tb_users, ['id' => $transaction->uid]);
+		if (empty($transaction)) {
+			log_message('error', 'save_order: transação não encontrada ou já processada: ' . $transaction_id);
+			return false;
+		}
+        $user10               = $this->model->get('email', $this->tb_users, ['id' => $transaction->uid]);
+		if (empty($user10)) {
+			log_message('error', 'save_order: usuário não encontrado (uid ' . $transaction->uid . ')');
+			return false;
+		}
         $order_details = json_decode($transaction->order_details);
         
         $item_ids           = $order_details->item_ids;
@@ -52,7 +63,11 @@ class orders extends MX_Controller {
 		//update customer informations
 		$user = $this->model->get('id, total_orders, total_spent', $this->tb_users, ['email' => $email]);
 		if (empty($user)) {
+			// general_users.id não tem auto_increment: usar MAX(id)+1
+			$max_user_row = $this->db->select("MAX(id) as max_id")->from($this->tb_users)->get()->row();
+			$next_user_id = (!empty($max_user_row) && $max_user_row->max_id !== null) ? ((int)$max_user_row->max_id + 1) : 1;
 			$data_user = array(
+				"id"                  => $next_user_id,
 				"ids" 	        	  => ids(),
 				'email'               => $email,
 				'total_orders'        => 1,
@@ -62,7 +77,7 @@ class orders extends MX_Controller {
 				'created'             => NOW,
 			);
 			$this->db->insert($this->tb_users, $data_user);
-			$user_id = $this->db->insert_id();
+			$user_id = $next_user_id;
 		}else{
 			$data_user = array(
 				'total_orders'   => $user->total_orders + 1,
@@ -76,7 +91,15 @@ class orders extends MX_Controller {
 
 		// insert new order
 		$service = $this->model->get('*', $this->tb_services, ['ids' => $item_ids, 'status' => 1]);
+		if (empty($service)) {
+			log_message('error', 'save_order: serviço não encontrado ou inativo: ' . $item_ids);
+			return false;
+		}
+		// orders.id não tem auto_increment: usar MAX(id)+1
+		$max_order_row = $this->db->select("MAX(id) as max_id")->from($this->tb_order)->get()->row();
+		$next_order_id = (!empty($max_order_row) && $max_order_row->max_id !== null) ? ((int)$max_order_row->max_id + 1) : 1;
 		$data_order = array(
+			"id"                => $next_order_id,
 			"ids" 	        	=> ids(),
 			"uid" 	        	=> $user_id,
 			"cate_id" 	    	=> $service->cate_id,
@@ -94,7 +117,7 @@ class orders extends MX_Controller {
 			"created" 	    	=> NOW,
 		);
 		$this->db->insert($this->tb_order, $data_order);
-		$order_id = $this->db->insert_id();
+		$order_id = $next_order_id;
 
 		/*----------  Insert to Transaction table  ----------*/
 	
