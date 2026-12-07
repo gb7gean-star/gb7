@@ -34,7 +34,7 @@
     <meta property="og:title" content="<?php echo strip_tags($title); ?>">
     <meta property="og:description" content="<?php echo strip_tags($meta_description); ?>">
     <meta property="og:image" content="<?php echo get_option('website_logo', BASE."assets/images/logo.png"); ?>">
-    <meta name="google-site-verification" content="JWaAcirqXXRU-Vcl2WHj7nna9XIcl3k8oQ7y0YPx7d4">
+    <meta name="google-site-verification" content="9f755dbb5f572b5b">
 
 
     <link rel="shortcut icon" type="image/x-icon" href="<?php echo get_option('website_favicon', BASE."assets/images/favicon.png"); ?>">
