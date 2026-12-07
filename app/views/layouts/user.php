@@ -99,7 +99,7 @@
                      <img src="<?php echo get_option('website_favicon', BASE."assets/images/favicon.png"); ?>" alt="logo">
                   </div>
                   <div class="logo-info">
-                     <div class="text">Engajar.me</div>
+                     <div class="text">SEGUE INSTAA</div>
                      <span class="copyright">© 2021-2025. All rights reserved. Feat Serviços Online</span>
                   </div>
                </a>

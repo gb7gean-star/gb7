@@ -39,7 +39,7 @@
          </div>--->
          <div class="nav">
             <!--logo-------->
-            <a class="navbar-brand" href="<?php echo cn(); ?>"><img width="130" class="site-logo-white" src="<?php echo get_option('website_logo', BASE."assets/images/logo.png"); ?>" alt="Webstie logo"></a>
+            <a class="navbar-brand" href="<?php echo cn(); ?>"><img width="180" class="site-logo-white" src="<?php echo get_option('website_logo', BASE."assets/images/logo.png"); ?>" alt="Webstie logo"></a>
             <!--menu-btn---->
             <input type="checkbox" class="menu-btn" id="menu-btn">
             <label for="menu-btn" class="menu-icon">

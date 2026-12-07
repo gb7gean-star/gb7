@@ -39,7 +39,8 @@ background-color:#343f52;}
     z-index: 1;
     width: 100%;
     flex-direction: column;
-    /* background: #14141450 !important; */
+    background-color: #ffffff;
+    border-bottom: 1px solid #ececf1;
     backdrop-filter: blur(10px);
 }
 .menu{
@@ -578,10 +579,19 @@ label.tab-label {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 1rem 3rem;
+    padding: 0.75rem 3rem;
     margin: auto;
     width: 100%;
     max-width: 1250px;
+}
+
+@media (max-width: 768px){
+    .navigation .nav{
+        padding: 0.75rem 1.25rem;
+    }
+    .navigation .site-logo-white{
+        width: 150px;
+    }
 }
 
 

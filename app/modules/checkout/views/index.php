@@ -72,7 +72,7 @@ i.fa-brands.icon-social {
 
     <h2>4. Sobre os Serviços</h2>
     <ul>
-        <li>O engajar.me oferece serviços de marketing digital em redes sociais.</li>
+        <li>O SEGUE INSTAA oferece serviços de marketing digital em redes sociais.</li>
         <li>Os preços e disponibilidade dos serviços podem mudar sem aviso.</li>
         <li>É necessário ser maior de 18 anos e ter autorização para o perfil em questão.</li>
     </ul>
@@ -151,7 +151,7 @@ i.fa-brands.icon-social {
 
     <h2>Serviços</h2>
     <ol>
-        <li>O engajar.me aumenta números em redes sociais.</li>
+        <li>O SEGUE INSTAA aumenta números em redes sociais.</li>
         <li>Não garante interação dos novos seguidores.</li>
         <li>Não se responsabiliza por danos às suas redes sociais.</li>
         <li>Não garante que todos os perfis tenham foto, biografia ou sejam ativos.</li>

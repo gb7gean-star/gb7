@@ -13,7 +13,7 @@
          <br><span class="rotate"> Rede sociais </span>
          <img src="https://images.emojiterra.com/google/noto-emoji/animated-emoji/1f929.gif"> 
          </span>
-         <p>Quer crescer rápido no Instagram? Com o Engajar.me, você compra seguidores reais, curtidas e visualizações de forma segura. Acelere o sucesso da sua conta com seguidores 100% brasileiros!</p>
+         <p>Quer crescer rápido no Instagram? Com o SEGUE INSTAA, você compra seguidores reais, curtidas e visualizações de forma segura. Acelere o sucesso da sua conta com seguidores 100% brasileiros!</p>
          <!--search-box------>
          <div class="btns-options">
             <?php
