@@ -48,6 +48,8 @@ try {
     if (!function_exists('lang')) { function lang($k) { return $k; } }
     if (!function_exists('cn')) { function cn($p) { return '/' . $p; } }
     if (!function_exists('get_role')) { function get_role($r) { return true; } }
+    if (!function_exists('get_option')) { function get_option($k, $v = "") { return $v; } }
+    if (!function_exists('currency_format')) { function currency_format($v, $d = 2) { return number_format((float)$v, $d, '.', ''); } }
     if (!function_exists('truncate_string')) {
         function truncate_string($string = "", $max_length = 50, $ellipsis = "...", $trim = true) {
             $max_length = (int)$max_length;
