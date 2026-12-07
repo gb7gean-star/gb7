@@ -76,6 +76,7 @@ $query_builder = TRUE;
 $db['default'] = array(
 	'dsn'	=> '',
 	'hostname' => DB_HOST,
+	'port' => DB_PORT,
 	'username' => DB_USER,
 	'password' => DB_PASS,
 	'database' => DB_NAME,
@@ -88,7 +89,7 @@ $db['default'] = array(
 	'char_set' => 'utf8mb4',
 	'dbcollat' => 'utf8mb4_general_ci',
 	'swap_pre' => '',
-	'encrypt' => FALSE,
+	'encrypt' => (DB_SSL === '1') ? array('ssl_verify' => FALSE) : FALSE,
 	'compress' => FALSE,
 	'stricton' => FALSE,
 	'failover' => array(),
