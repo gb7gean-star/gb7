@@ -57,7 +57,6 @@ class mercadopago extends MX_Controller
             $this->tb_services,
             ["ids" => $item_ids, "status" => 1]
         );
-        echo $item;
         if (empty($item)) {
             redirect(cn("checkout"));
         }
@@ -98,6 +97,8 @@ class mercadopago extends MX_Controller
                 CURLOPT_URL => "https://api.mercadopago.com/v1/payments",
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_CUSTOMREQUEST => "POST",
+                CURLOPT_CONNECTTIMEOUT => 10,
+                CURLOPT_TIMEOUT => 30,
                 CURLOPT_POSTFIELDS => json_encode([
                     "transaction_amount" => $amount,
                     "payment_method_id" => "pix",
@@ -116,39 +117,53 @@ class mercadopago extends MX_Controller
             ]);
 
             $response = curl_exec($curl);
+            $curl_error = curl_error($curl);
             curl_close($curl);
+
+            if ($response === false || $curl_error !== "") {
+                ms([
+                    "status" => "error",
+                    "message" => "Erro ao conectar com o Mercado Pago. Tente novamente.",
+                ]);
+            }
 
             // Decodifica a resposta JSON para um objeto PHP
             $payment = json_decode($response);
+            if (empty($payment) || !is_object($payment)) {
+                ms([
+                    "status" => "error",
+                    "message" => "Erro ao criar pagamento: resposta inválida do Mercado Pago.",
+                ]);
+            }
 
             //echo '<pre>';
             //print_r($payment);
             //echo json_encode($payment, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
             //echo '</pre>';
 
-            if (
-                !empty(
-                    $payment->charges_execution_info->internal_execution
-                        ->execution_id
-                )
-            ) {
-                $execution_id =
-                    $payment->charges_execution_info->internal_execution
-                        ->execution_id;
-                $copia_cola =
-                    $payment->point_of_interaction->transaction_data->qr_code;
-                $img_qrcode =
-                    $payment->point_of_interaction->transaction_data
-                        ->qr_code_base64;
-                $link_externo =
-                    $payment->point_of_interaction->transaction_data
-                        ->ticket_url;
+            // O pagamento Pix do Mercado Pago devolve o QR code em
+            // point_of_interaction->transaction_data (qr_code e qr_code_base64).
+            $transaction_data = isset($payment->point_of_interaction->transaction_data)
+                ? $payment->point_of_interaction->transaction_data
+                : null;
+
+            if (!empty($transaction_data->qr_code)) {
+                $copia_cola = $transaction_data->qr_code;
+                $img_qrcode = isset($transaction_data->qr_code_base64)
+                    ? $transaction_data->qr_code_base64
+                    : "";
+                $link_externo = isset($transaction_data->ticket_url)
+                    ? $transaction_data->ticket_url
+                    : "";
             } else {
+                $mp_message = "Erro ao criar pagamento";
+                if (!empty($payment->message)) {
+                    $mp_message .= ": " . $payment->message;
+                }
                 ms([
                     "status" => "error",
-                    "message" => "Erro ao criar pagamento",
+                    "message" => $mp_message,
                 ]);
-                //   echo 'Erro ao criar pagamento: ' . $response;
             }
 
             $user = $this->model->get(
@@ -183,7 +198,7 @@ class mercadopago extends MX_Controller
                 "ids" => $idsgenerated,
                 "uid" => $user_id,
                 "order_id" => null,
-                "type" => mercadopagopix,
+                "type" => "mercadopagopix",
                 "transaction_id" => $external_reference,
                 "transaction_fee" => null,
                 "order_details" => $json_order_details,
@@ -244,9 +259,11 @@ class mercadopago extends MX_Controller
             echo '<h1 style="margin: 0; font-size: 30px;">R$ ' .
                 number_format($amount, 2, ",", ".") .
                 "</h1></div>";
-            echo "<img style='display: flex;justify-content: center;margin: auto;width: 200px;border-radius: 5px;'  src='data:image/jpeg;base64," .
-                $img_qrcode .
-                "'/>";
+            if (!empty($img_qrcode)) {
+                echo "<img style='display: flex;justify-content: center;margin: auto;width: 200px;border-radius: 5px;'  src='data:image/png;base64," .
+                    $img_qrcode .
+                    "'/>";
+            }
             echo '<textarea id="pixPaymentCode" class="text-pix" readonly>' .
                 $copia_cola .
                 "</textarea>";
@@ -302,18 +319,26 @@ class mercadopago extends MX_Controller
 
     public function cron()
     {
-        require_once "vendor/autoload.php";
+        require_once __DIR__ . "/vendor/autoload.php";
         MercadoPago\SDK::setAccessToken(
             get_option("mercadopago_access_token", "")
         );
 
         $conteudo = http_build_query($_POST) . "\n\n" . http_build_query($_GET);
         $log_message = date("Y-m-d H:i:s") . " " . $conteudo; // add current date to log message
-        $fp = fopen("log_pix.txt", "a");
-        fwrite($fp, $log_message . "\n");
-        fclose($fp);
+        $fp = @fopen("log_pix.txt", "a");
+        if ($fp) {
+            fwrite($fp, $log_message . "\n");
+            fclose($fp);
+        }
+
+        if (empty($_GET["topic"]) || empty($_GET["id"])) {
+            echo "Notificação inválida.";
+            return;
+        }
 
         $merchant_order = null;
+        $payment = null;
         switch ($_GET["topic"]) {
             case "payment":
                 $payment = MercadoPago\Payment::find_by_id($_GET["id"]);
@@ -326,11 +351,15 @@ class mercadopago extends MX_Controller
         }
 
         // If the payment's transaction amount is equal (or bigger) than the merchant_order's amount you can release your items
-        if ($payment->status == "approved") {
+        if (!empty($payment) && $payment->status == "approved") {
             $transaction = $this->model->get("*", $this->tb_transaction_logs, [
                 "transaction_id" => $payment->external_reference,
                 "status" => 0,
             ]);
+            if (empty($transaction)) {
+                echo "Transação não encontrada ou já processada.";
+                return;
+            }
             $user = $this->model->get("email,", $this->tb_users, [
                 "id" => $transaction->uid,
             ]);

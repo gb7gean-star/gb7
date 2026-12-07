@@ -53,7 +53,6 @@ class mercadopago extends MX_Controller {
 		$item_ids      = $order_details['item_ids'];
 		$email         = $order_details['email'];
 		$item = $this->model->get('id, price, name, quantity', $this->tb_services, ['ids' => $item_ids, 'status' => 1]);
-		echo $item;
 		if (empty($item)) {
 			redirect(cn("checkout"));
 		}
@@ -72,7 +71,7 @@ class mercadopago extends MX_Controller {
 
 
 			set_session("order_details", $order_details);
-			require_once 'vendor/autoload.php';
+			require_once __DIR__ . '/vendor/autoload.php';
 			MercadoPago\SDK::setAccessToken(get_option('mercadopago_access_token',""));
 
 
