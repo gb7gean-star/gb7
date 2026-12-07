@@ -20,8 +20,8 @@
   }
 ?>
 <label><?php echo lang('list_of_api_services'); ?></label>
-<input type="hidden" name="api_service_id" class="api-service-selected-id" value="<?php echo isset($api_service_id) ? strip_tags($api_service_id) : ''; ?>">
 <div class="api-service-picker">
+  <input type="hidden" name="api_service_id" class="api-service-selected-id" value="<?php echo isset($api_service_id) ? strip_tags($api_service_id) : ''; ?>">
   <input type="text" class="form-control square api-service-search" placeholder="<?php echo lang('search_api_service'); ?>" value="<?php echo htmlspecialchars($selected_text, ENT_QUOTES); ?>" autocomplete="off">
   <?php if (!empty($api_categories)) { ?>
   <select class="form-control square api-service-category-filter">

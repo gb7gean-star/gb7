@@ -304,9 +304,19 @@
     _picker.find(".api-service-no-results").toggleClass("d-none", _visible > 0);
   }
 
-  // Busca por nome ou ID enquanto digita
+  // Busca por nome ou ID enquanto digita; se o texto mudar, limpa a selecao anterior
   $(document).on("input", ".api-service-search", function(){
-    filterApiServiceList($(this).closest(".api-service-picker"));
+    var _picker = $(this).closest(".api-service-picker");
+    filterApiServiceList(_picker);
+    var _selected = _picker.find(".api-service-row.selected"),
+        _expected = "";
+    if (_selected.length) {
+      _expected = _selected.attr("data-service") + " - " + _selected.attr("data-name");
+    }
+    if ($(this).val() !== _expected) {
+      _picker.find(".api-service-row.selected").removeClass("selected");
+      _picker.find("input[name=api_service_id]").val("");
+    }
   });
 
   // Filtro por categoria do fornecedor
@@ -375,6 +385,19 @@
 
   $(document).on("change", "#add_edit_service [name=api_service_id]", function(){
     setTimeout(updateBulkPreview, 150);
+  });
+
+  // Bloqueia o envio se o tipo for API e nenhum servico valido estiver selecionado
+  $(document).on("click", "form[action*='ajax_update'] button[type='submit']", function(e){
+    var _form = $(this).closest("form"),
+        _add_type = _form.find("input[type=radio][name=add_type]:checked").val(),
+        _sid = _form.find("input[name=api_service_id]").val();
+    if (_add_type === "api" && (!_sid || !/^\d+$/.test(_sid))) {
+      e.preventDefault();
+      e.stopPropagation();
+      notify("Selecione um servico do fornecedor na lista antes de enviar.", "error");
+      return false;
+    }
   });
 
   $(document).on("change", "#add_edit_service select[name=api_provider_id]", function(){
