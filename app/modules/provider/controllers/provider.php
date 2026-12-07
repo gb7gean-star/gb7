@@ -755,33 +755,6 @@ class provider extends MX_Controller {
 		));
 	}
 
-	/**
-	 * Endpoint TEMPORÁRIO (one-time) para aquecer o cache da lista do
-	 * fornecedor no servidor (a VM não alcança a API do fornecedor).
-	 * REMOVER após o uso. Protegido por token na URL.
-	 */
-	public function warm_cache($token = ""){
-		if ($token !== "866b9ad04966d91fff6fa4eeb3566470") {
-			show_404();
-		}
-		$api = $this->model->get("id, name, ids, url, key", $this->tb_api_providers, ["id" => 3, "status" => 1]);
-		if (empty($api)) {
-			echo "NO_PROVIDER";
-			return;
-		}
-		$data_services = $this->connect_api($api->url, array('key' => $api->key, 'action' => 'services'));
-		$data_services = json_decode($data_services);
-		if (empty($data_services) || !is_array($data_services)) {
-			echo "API_FAIL";
-			return;
-		}
-		update_option("api_services_cache_" . (int)$api->id, json_encode(array(
-			"updated_at" => time(),
-			"services"   => $data_services,
-		)));
-		echo "OK " . count($data_services) . " services cached";
-	}
-
 
 	/**
 	 *
