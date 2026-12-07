@@ -1,0 +1,23 @@
+@font-face {
+  font-family: myriadpro;
+  font-style: normal;
+  font-weight: 100;
+  font-display: swap;
+  src: url('iphone-font/myriadpro-regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: myriadpro;
+  font-style: normal;
+  font-weight: 200;
+  font-display: swap;
+  src: url('iphone-font/myriadpro-semibold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: myriadpro;
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url('iphone-font/myriadpro-bold.woff2') format('woff2');
+}

@@ -1,0 +1,5 @@
+*.log
+log_*.txt
+*_log.txt
+app/cache/*
+!app/cache/index.html

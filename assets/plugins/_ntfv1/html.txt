@@ -1,0 +1,77 @@
+
+.social-proof.active {
+    bottom: 1rem;
+    transition: bottom 1s;
+}
+.social-proof {
+    position: fixed;
+    bottom: -5rem;
+    left: 0;
+    right: 0;
+    z-index: 135;
+    display: flex;
+    justify-content: center;
+    transition: bottom 0.5s;
+}
+
+#notification-toast {
+    width: 300px;
+    height: auto;
+    background-color: var(--color-custom2);
+    box-shadow: 0 10px 20px rgb(75 50 50 / 5%);
+    border-radius: 50px;
+    display: flex;
+    transition: 1s;
+    padding: 8px 5px;
+    border: 1px solid var(--color-custom1);
+}
+
+.notification-container, .text-container {
+    align-self: center;
+}
+
+.notification-container {
+    margin: 0px 5px;
+    width: 85px;
+    height: 55px;
+    border-radius: 50px;
+    text-align: center;
+    border: 2px solid #fff;
+    font-size: 30px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: var(--color-custom5);
+}
+
+.text-container p:first-child {
+    color: #fff;
+    padding: 0px;
+    font-weight: 600;
+    margin: 0px;
+    font-size: 16px;
+    width: max-content;
+}
+
+.text-container p:last-child {
+    font-size: 12px;
+    color: #fff;
+    font-weight: 400;
+    margin: 0;
+} 
+
+<div id="social-proof" class="social-proof active">
+    <audio id="notificationSound" src="themes/themes_cust_site/plugins/ntfv1/audio/audio-2.ogg"></audio>
+    <div id="notification-toast" style="">
+        <div class="notification-container">
+            <img src="https://images.emojiterra.com/google/noto-emoji/unicode-15/animated/1f389.gif" style="
+    width: 2.3rem;
+    height: 2.3rem;
+">
+        </div>
+        <div class="text-container">
+    <p>@joaovito***</p>
+<p>comprou 135 seguidores para seu Instagram! há 43min atrás</p>
+</div>
+    </div>
+</div>

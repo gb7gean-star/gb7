@@ -1,0 +1,24 @@
+# Blueprint do Render para subir o painel no projeto gb7.
+# As variaveis de banco ficam no painel do Render (sync: false),
+# nao neste arquivo, para nao expor senhas no repositorio.
+services:
+  - type: web
+    name: gb7-lucasshop
+    env: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    envVars:
+      - key: DB_HOST
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASS
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: TIMEZONE
+        value: America/Sao_Paulo
+      - key: ENCRYPTION_KEY
+        sync: false
