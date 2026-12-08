@@ -113,6 +113,7 @@ define("TICKET_MESSAGES", "ticket_messages");
 // general
 define("OPTIONS", "general_options");
 define("FAQS", "general_faqs");
+define("COUPONS", "coupons");
 define("BLOGS", "general_blogs");
 define("FILE_MANAGER", "general_file_manager");
 define("NEWS", "general_news");

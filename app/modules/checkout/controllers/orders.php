@@ -48,6 +48,9 @@ class orders extends MX_Controller {
 	    $amount             = $transaction->amount;
 	    $email              = $user10->email;
 		$link               = $order_details->link;
+		// Cupom usado no checkout (já validado no process() e no create_payment).
+		$coupon_code        = isset($order_details->coupon_code) ? strtoupper(trim((string)$order_details->coupon_code)) : '';
+		$coupon_discount    = isset($order_details->coupon_discount) ? (float)$order_details->coupon_discount : 0;
 	   
 	   // $item_ids           = $data_order->item_ids;
 	  //  $amount             = $data_order->amount;
@@ -108,6 +111,8 @@ class orders extends MX_Controller {
 			"link" 	        	=> $link,
 			"quantity" 	    	=> $service->quantity,
 			"charge" 	    	=> $service->price,
+			"coupon_code" 	=> ($coupon_code !== '') ? $coupon_code : null,
+			"coupon_discount" => ($coupon_discount > 0) ? $coupon_discount : null,
 			"api_provider_id"  	=> $service->api_provider_id,
 			"api_service_id"  	=> $service->api_service_id,
 			"api_order_id"  	=> -1,
@@ -118,6 +123,12 @@ class orders extends MX_Controller {
 		);
 		$this->db->insert($this->tb_order, $data_order);
 		$order_id = $next_order_id;
+
+		// Conta 1 uso do cupom (só chega aqui se o pedido foi criado;
+		// a transação já processada retorna antes, sem contar 2x).
+		if ($coupon_code !== '' && $coupon_discount > 0) {
+			increment_coupon_uses($coupon_code);
+		}
 
 		/*----------  Insert to Transaction table  ----------*/
 	

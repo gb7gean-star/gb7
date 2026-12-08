@@ -767,6 +767,47 @@ $(document).ready(function() {
     const numPackages = jsonProducts.length;
     const intervalPercentage = numPackages > 1 ? 100 / (numPackages - 1) : 0;
 
+    // Cupom de desconto: estado do cupom aplicado (validado no servidor).
+    var appliedCoupon = null; // {code, type, value}
+
+    function formatBRL(value) {
+        return 'R$ ' + parseFloat(value).toFixed(2).replace('.', ',');
+    }
+
+    function couponDiscountFor(basePrice) {
+        if (!appliedCoupon) return 0;
+        var discount;
+        if (appliedCoupon.type === 'fixed') {
+            discount = parseFloat(appliedCoupon.value);
+        } else {
+            discount = Math.round(basePrice * (parseFloat(appliedCoupon.value) / 100) * 100) / 100;
+        }
+        if (discount >= basePrice) discount = Math.round((basePrice - 0.01) * 100) / 100;
+        return discount > 0 ? discount : 0;
+    }
+
+    // Atualiza o total exibido (e a linha de desconto) para o pacote atual.
+    function updateCouponTotal(selectedPackage) {
+        var basePrice = selectedPackage ? parseFloat(selectedPackage.price) : 0;
+        if (!appliedCoupon) {
+            $priceDisplay.text(formatBRL(basePrice));
+            $('#coupon-discount-row').hide();
+            return;
+        }
+        var discount = couponDiscountFor(basePrice);
+        var finalPrice = Math.round((basePrice - discount) * 100) / 100;
+        $priceDisplay.text(formatBRL(finalPrice));
+        $('#coupon-discount-code').text(appliedCoupon.code);
+        $('#coupon-discount-value').text('- ' + formatBRL(discount));
+        $('#coupon-discount-row').show();
+    }
+
+    function currentPackage() {
+        var currentId = $itemIds.val();
+        var current = jsonProducts.find(function(p){ return p.item_ids === currentId; });
+        return current || jsonProducts[0];
+    }
+
     function updateSliderByQuantity(quantity) {
         const productIndex = jsonProducts.findIndex(product => product.quantity == quantity);
         
@@ -785,7 +826,7 @@ $(document).ready(function() {
         const selectedPackage = jsonProducts[productIndex];
         if (selectedPackage) {
             $itemIds.val(selectedPackage.item_ids);
-            $priceDisplay.text(`R$ ${parseFloat(selectedPackage.price).toFixed(2).replace('.', ',')}`);
+            updateCouponTotal(selectedPackage);
 
             // Verificar se existe desconto
             if (selectedPackage.discount && selectedPackage.discount > 0) {
@@ -813,6 +854,81 @@ $(document).ready(function() {
     $(document).on('click', '.tg-qty__opt', function() {
         const qty = parseInt($(this).data('qty'), 10);
         if (!isNaN(qty)) updateSliderByQuantity(qty);
+    });
+
+    // Cupom de desconto: aplicar / remover.
+    function showCouponMessage(text, ok) {
+        var $msg = $('#coupon-message');
+        $msg.text(text).show();
+        $msg.css('color', ok ? '#059669' : '#DC2626');
+    }
+
+    $(document).on('click', '#btn-apply-coupon', function() {
+        var code = $('#coupon-code').val().trim().toUpperCase();
+        var $btn = $(this);
+        if (!code) { showCouponMessage('Digite o código do cupom.', false); return; }
+        $btn.prop('disabled', true).text('Aplicando...');
+        $.post(PATH + '/checkout/ajax_apply_coupon', {code: code, item_ids: $itemIds.val(), token: token}, function(_result) {
+            $btn.prop('disabled', false).text('Aplicar');
+            if (is_json(_result)) _result = JSON.parse(_result);
+            if (_result && _result.status === 'success') {
+                appliedCoupon = {code: _result.code, type: _result.type, value: _result.value};
+                $('#coupon_code').val(_result.code);
+                $('#coupon-code').val(_result.code);
+                showCouponMessage('Cupom ' + _result.code + ' aplicado! Desconto de ' + formatBRL(_result.discount) + '.', true);
+                updateCouponTotal(currentPackage());
+            } else {
+                showCouponMessage((_result && _result.message) ? _result.message : 'Não foi possível aplicar o cupom.', false);
+            }
+        }).fail(function() {
+            $btn.prop('disabled', false).text('Aplicar');
+            showCouponMessage('Não foi possível aplicar o cupom agora. Tente de novo.', false);
+        });
+    });
+
+    $(document).on('click', '#btn-remove-coupon', function(e) {
+        e.preventDefault();
+        appliedCoupon = null;
+        $('#coupon_code').val('');
+        $('#coupon-code').val('');
+        $('#coupon-message').hide();
+        updateCouponTotal(currentPackage());
+    });
+
+    // Pílula "Cupom de desconto" no resumo: rola até o campo do cupom.
+    $(document).on('click', '#btn-coupon-pill', function() {
+        var $input = $('#coupon-code');
+        if ($input.length) {
+            $('html, body').animate({scrollTop: $input.offset().top - 100}, 300);
+            $input.focus();
+        }
+    });
+
+    // Verificação do link do Instagram (passo 1 do checkout).
+    $(document).on('click', '#btn-verify-link', function() {
+        var $btn = $(this);
+        var link = $('#order-link').val().trim();
+        var $result = $('#link-verify-result');
+        if (!link) {
+            $result.removeClass().addClass('sg-verify-result sg-verify--error').html('Cole o link do perfil ou da postagem primeiro.').show();
+            return;
+        }
+        $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i> Verificando...');
+        $.post(PATH + '/checkout/ajax_verify_link', {link: link, token: token}, function(_result) {
+            $btn.prop('disabled', false).html('<i class="fa-solid fa-magnifying-glass"></i> Verificar');
+            if (is_json(_result)) _result = JSON.parse(_result);
+            var status = (_result && _result.status) ? _result.status : 'unknown';
+            var message = (_result && _result.message) ? _result.message : 'Não foi possível verificar agora. Confira o link e tente de novo.';
+            var cls = 'sg-verify-result ', icon = '';
+            if (status === 'valid') { cls += 'sg-verify--ok'; icon = '<i class="fa-solid fa-circle-check"></i> '; }
+            else if (status === 'invalid') { cls += 'sg-verify--error'; icon = '<i class="fa-solid fa-circle-xmark"></i> '; }
+            else if (status === 'private') { cls += 'sg-verify--warn'; icon = '<i class="fa-solid fa-triangle-exclamation"></i> '; }
+            else { cls += 'sg-verify--unknown'; icon = '<i class="fa-solid fa-circle-info"></i> '; }
+            $result.removeClass().addClass(cls).html(icon + message).show();
+        }).fail(function() {
+            $btn.prop('disabled', false).html('<i class="fa-solid fa-magnifying-glass"></i> Verificar');
+            $result.removeClass().addClass('sg-verify-result sg-verify--unknown').html('<i class="fa-solid fa-circle-info"></i> Não foi possível verificar agora. Confira o link e tente de novo.').show();
+        });
     });
 
     const handleMouseMove = function(e) {

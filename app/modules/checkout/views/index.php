@@ -220,8 +220,13 @@ i.fa-brands.icon-social {
                            <div class="sg-step"><span class="sg-step-num">1</span><div><h3 class="sg-step-title">Para onde vai o pedido</h3><p class="sg-step-sub">Cole o link do perfil ou da publicação que vai receber o pedido.</p></div></div>
                            <div class="form-group">
                               <label class="form-label"><?php echo strip_tags($item->required_field)?></label>
-                              <input type="text" name="link" class="form-control" placeholder="<?php echo strip_tags($item->required_field); ?>" required>
+                              <div class="sg-link-check">
+                                 <input type="text" name="link" id="order-link" class="form-control" placeholder="<?php echo strip_tags($item->required_field); ?>" required>
+                                 <button type="button" class="btn sg-verify-btn" id="btn-verify-link"><i class="fa-solid fa-magnifying-glass"></i> Verificar</button>
+                              </div>
+                              <div id="link-verify-result" class="sg-verify-result" style="display:none;"></div>
                               <p style="font-weight: 100;font-size: 11px;color: var(--gray);margin: 0px 0 0 2px;">Seu perfil precisa esta publico!</p>
+                              <a href="#" onclick="$('#notification').modal('show'); return false;" style="font-size: 13px;color: #2563EB;"><i class="fa-solid fa-circle-info"></i> Não sabe como pegar o link?</a>
                            </div>
                            <div class="sg-step"><span class="sg-step-num">2</span><div><h3 class="sg-step-title">Seus dados</h3><p class="sg-step-sub">Só usamos para te avisar sobre o pedido.</p></div></div>
                            <div class="form-group">
@@ -270,6 +275,7 @@ i.fa-brands.icon-social {
                               <label class="custom-control custom-checkbox">
                               <input type="checkbox" class="custom-control-input" name="agree" checked>
                               <input type="hidden" id="item_ids"  name="item_ids" value="<?php echo strip_tags($item->ids)?>">
+                              <input type="hidden" id="coupon_code" name="coupon_code" value="">
                               <span class="custom-control-label">Concordo com os <a href="#" onclick="$('#Terms').modal('show');" style="font-size: 15px;color: #2563EB;">termos de uso</a></span>
                               </label>
                            </div>
@@ -283,7 +289,7 @@ i.fa-brands.icon-social {
                </form>
                <div class="col-sm-5 col-xs-12 checkout-right">
                   <div class="card">
-                     <div class="checkout-right-title"><?php echo lang("order_summary"); ?></div>
+                     <div class="checkout-right-title"><span><?php echo lang("order_summary"); ?></span> <button type="button" class="sg-coupon-pill" id="btn-coupon-pill"><i class="fa-solid fa-bolt"></i> Cupom de desconto</button></div>
                      <div class="checkout-right-content">
                         <div class="card-body product-info card-toast" data-card-toast-text="<?php echo (!empty($item->discount)) ? strip_tags($item->discount).'% de Desconto' : 'Aumente a quantidade para desconto'; ?>">
                            <div class="">
@@ -301,10 +307,16 @@ i.fa-brands.icon-social {
                               <?php if ($item->type == 'default'): ?>
                               <?php
                                  $sg_qty_list = [];
+                                 $sg_qty_price = [];
                                  if (!empty($json_products)) {
                                    $sg_decoded = json_decode($json_products, true);
                                    if (is_array($sg_decoded)) {
-                                     foreach ($sg_decoded as $sg_p) { if (isset($sg_p['quantity'])) $sg_qty_list[] = (int)$sg_p['quantity']; }
+                                     foreach ($sg_decoded as $sg_p) {
+                                       if (isset($sg_p['quantity'])) {
+                                         $sg_qty_list[] = (int)$sg_p['quantity'];
+                                         $sg_qty_price[(int)$sg_p['quantity']] = isset($sg_p['price']) ? (float)$sg_p['price'] : null;
+                                       }
+                                     }
                                      sort($sg_qty_list);
                                    }
                                  }
@@ -312,7 +324,7 @@ i.fa-brands.icon-social {
                               <?php if (!empty($sg_qty_list)): ?>
                               <div class="tg-qty__row">
                                  <?php foreach ($sg_qty_list as $sg_q): ?>
-                                 <button type="button" class="tg-qty__opt" data-qty="<?php echo $sg_q; ?>"><?php echo number_format($sg_q, 0, ',', '.'); ?></button>
+                                 <button type="button" class="tg-qty__opt" data-qty="<?php echo $sg_q; ?>"><span class="tg-qty__num"><?php echo number_format($sg_q, 0, ',', '.'); ?></span><?php if (isset($sg_qty_price[$sg_q])) { ?><small class="tg-qty__price">R$ <?php echo number_format($sg_qty_price[$sg_q], 2, ',', '.'); ?></small><?php } ?></button>
                                  <?php endforeach; ?>
                               </div>
                               <?php endif; ?>
@@ -331,12 +343,24 @@ i.fa-brands.icon-social {
                                  </div>
                               </div>
                               <?php endif; ?>
+                              <div class="sg-coupon">
+                                 <label class="sg-coupon__label">Cupom de desconto</label>
+                                 <div class="sg-coupon__row">
+                                    <input type="text" id="coupon-code" class="form-control sg-coupon__input" placeholder="DIGITE SEU CUPOM" autocomplete="off">
+                                    <button type="button" class="btn sg-coupon__apply" id="btn-apply-coupon">Aplicar</button>
+                                 </div>
+                                 <div id="coupon-message" class="sg-coupon__msg" style="display:none;"></div>
+                              </div>
                            </div>
                         </div>
                         <?php $checkout_description = trim(get_option('checkout_description', '')); if ($checkout_description !== '') { ?>
                         <div class="checkout-description alert alert-info" style="margin: 1rem 1rem 0;"><?php echo nl2br(htmlspecialchars($checkout_description, ENT_QUOTES, 'UTF-8')); ?></div>
                         <?php } ?>
                         <div class="card-footer text-right">
+                           <div id="coupon-discount-row" class="sg-coupon__discount" style="display:none;">
+                              <p style="margin:0;">Cupom <strong id="coupon-discount-code"></strong> <a href="#" id="btn-remove-coupon" style="color:#DC2626;font-size:12px;">Remover</a></p>
+                              <h3 id="coupon-discount-value" style="margin:0;color:#059669;">- R$ 0,00</h3>
+                           </div>
                            <div class="d-flex">
                               <p class="" style="margin: 0px; "><?php echo lang('total_vat_included'); ?></p>
                               <h3 class=" ml-auto" id="price" style="margin: 0;COLOR: #1D4ED8; "><?php echo get_option('currency_symbol', 'R$'); ?> <?php echo (!empty($item)) ? number_format(service_final_price($item->price, $item->discount), 2, ',', '.') : ''; ?></h3>

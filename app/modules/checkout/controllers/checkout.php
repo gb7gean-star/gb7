@@ -164,6 +164,21 @@ public function myorders() {
 			));
 		}
 
+		/*----------  Cupom de desconto: validado no servidor  ----------*/
+		$coupon_code     = strtoupper(trim((string)post("coupon_code")));
+		$coupon_discount = 0;
+		if ($coupon_code !== '') {
+			$base_price   = service_final_price($item->price, $item->discount);
+			$coupon_check = validate_coupon($coupon_code, $base_price);
+			if (!$coupon_check['valid']) {
+				ms(array(
+					"status"  => "error",
+					"message" => $coupon_check['message']
+				));
+			}
+			$coupon_discount = $coupon_check['discount'];
+		}
+
 		/*----------  Check payment method exists or non  ----------*/
 		if ($payment_method == "" || $payment_method == "empty") {
 			ms(array(
@@ -194,12 +209,159 @@ public function myorders() {
 			'email'              => $email,
 			'whatsapp'           => $whatsapp,
 			'item_ids'           => $item->ids,
-			'price'              => service_final_price($item->price, $item->discount),
+			'price'              => service_final_price($item->price, $item->discount) - $coupon_discount,
+			'coupon_code'        => $coupon_code,
+			'coupon_discount'    => $coupon_discount,
 			'payment_method'     => $payment_method,
 		);
 		require $payment_method.'.php';
 		$payment_module = new $payment_method();
 		$payment_module->create_payment($data);
+	}
+
+	/*----------  Cupom de desconto (validação para o checkout)  ----------*/
+	public function ajax_apply_coupon(){
+		$code     = post("code");
+		$item_ids = post("item_ids");
+		$item = $this->model->get('id, ids, price, discount', $this->tb_services, ['ids' => $item_ids, 'status' => 1]);
+		if (empty($item)) {
+			ms(array(
+				"status"  => "error",
+				"message" => "Serviço não encontrado."
+			));
+		}
+		$base_price = service_final_price($item->price, $item->discount);
+		$result = validate_coupon($code, $base_price);
+		if (!$result['valid']) {
+			ms(array(
+				"status"  => "error",
+				"message" => $result['message']
+			));
+		}
+		ms(array(
+			"status"   => "success",
+			"message"  => $result['message'],
+			"code"     => $result['coupon']->code,
+			"type"     => $result['coupon']->type,
+			"value"    => (float)$result['coupon']->value,
+			"discount" => $result['discount'],
+			"final"    => $result['final'],
+			"base"     => $base_price,
+		));
+	}
+
+	/*----------  Verificação do link do Instagram  ----------*/
+	public function ajax_verify_link(){
+		$link = trim((string)post("link"));
+		if ($link === '') {
+			ms(array(
+				"status"  => "error",
+				"message" => "Cole o link do perfil ou da postagem."
+			));
+		}
+		ms($this->verify_instagram_link($link));
+	}
+
+	private function verify_instagram_link($link){
+		if (!preg_match('#^https?://#i', $link)) $link = 'https://' . $link;
+		$host = strtolower((string)parse_url($link, PHP_URL_HOST));
+		if (!in_array($host, array('instagram.com', 'www.instagram.com'))) {
+			return array(
+				"status"  => "invalid",
+				"message" => "O link precisa ser do Instagram (instagram.com)."
+			);
+		}
+		$path  = trim((string)parse_url($link, PHP_URL_PATH), '/');
+		$parts = array_values(array_filter(explode('/', $path)));
+		if (empty($parts)) {
+			return array(
+				"status"  => "invalid",
+				"message" => "Cole o link do perfil ou da postagem."
+			);
+		}
+		$post_kinds = array('p', 'reel', 'reels', 'tv');
+		$is_post = in_array(strtolower($parts[0]), $post_kinds);
+		if ($is_post) {
+			if (empty($parts[1])) {
+				return array(
+					"status"  => "invalid",
+					"message" => "O link da postagem está incompleto. Confira o link."
+				);
+			}
+			$check_url = 'https://www.instagram.com/p/' . $parts[1] . '/';
+		} else {
+			$username = $parts[0];
+			if (!preg_match('/^[A-Za-z0-9._]{1,30}$/', $username)
+				|| in_array(strtolower($username), array('explore','accounts','reels','stories','direct','p','tv','about','legal','developer','settings'))) {
+				return array(
+					"status"  => "invalid",
+					"message" => "Não consegui identificar o perfil nesse link. Confira o @ ou o link."
+				);
+			}
+			$check_url = 'https://www.instagram.com/' . $username . '/';
+		}
+
+		// Consulta o Instagram (curta; se bloquear, responde "unknown", nunca "invalid" sem certeza).
+		$ch = curl_init();
+		curl_setopt_array($ch, array(
+			CURLOPT_URL            => $check_url,
+			CURLOPT_RETURNTRANSFER => true,
+			CURLOPT_FOLLOWLOCATION => true,
+			CURLOPT_MAXREDIRS      => 3,
+			CURLOPT_CONNECTTIMEOUT => 5,
+			CURLOPT_TIMEOUT        => 10,
+			CURLOPT_USERAGENT      => 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36',
+			CURLOPT_HTTPHEADER     => array('Accept-Language: pt-BR,pt;q=0.9,en;q=0.8', 'Accept: text/html'),
+		));
+		$body = curl_exec($ch);
+		$http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+		$err  = curl_error($ch);
+		curl_close($ch);
+
+		if ($body === false || $err !== '' || $http === 0) {
+			return array(
+				"status"  => "unknown",
+				"message" => "Não foi possível verificar agora. Confira o link e tente de novo."
+			);
+		}
+		if ($http === 404
+			|| stripos($body, "Sorry, this page isn't available") !== false
+			|| stripos($body, "Esta página não está disponível") !== false
+			|| stripos($body, "page isn't available") !== false) {
+			return array(
+				"status"  => "invalid",
+				"message" => "Não encontrei esse perfil/postagem no Instagram. Confira o link."
+			);
+		}
+		// Página de login / bloqueio do Instagram sem confirmar existência.
+		if (stripos($body, 'Log in to Instagram') !== false
+			&& stripos($body, 'profilePage') === false
+			&& stripos($body, 'PostPage') === false
+			&& stripos($body, '"username"') === false) {
+			return array(
+				"status"  => "unknown",
+				"message" => "Não foi possível verificar agora. Confira o link e tente de novo."
+			);
+		}
+		// Perfil existe mas é privado: o pedido não seria entregue.
+		if (stripos($body, 'This Account is Private') !== false
+			|| stripos($body, 'Esta conta é privada') !== false
+			|| stripos($body, 'is_private":true') !== false) {
+			return array(
+				"status"  => "private",
+				"message" => "Perfil encontrado, mas está PRIVADO. Deixe o perfil público para receber o pedido."
+			);
+		}
+		if ($is_post) {
+			return array(
+				"status"  => "valid",
+				"message" => "Postagem encontrada! Confira se o perfil está público."
+			);
+		}
+		return array(
+			"status"  => "valid",
+			"message" => "Perfil encontrado e público! Pode continuar."
+		);
 	}
 
 public function success($ids = ""){

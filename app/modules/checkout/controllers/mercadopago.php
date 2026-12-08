@@ -71,6 +71,21 @@ class mercadopago extends MX_Controller
             " - " .
             $email;
         $amount = service_final_price($item->price, $item->discount);
+        // Cupom de desconto: revalidado no servidor aqui também — o total
+        // que veio do navegador nunca é confiado.
+        $coupon_code     = isset($order_details["coupon_code"]) ? strtoupper(trim((string)$order_details["coupon_code"])) : "";
+        $coupon_discount = 0;
+        if ($coupon_code !== "") {
+            $coupon_check = validate_coupon($coupon_code, $amount);
+            if (!$coupon_check["valid"]) {
+                ms([
+                    "status"  => "error",
+                    "message" => $coupon_check["message"] . " Remova o cupom e tente novamente.",
+                ]);
+            }
+            $coupon_discount = $coupon_check["discount"];
+            $amount = $coupon_check["final"];
+        }
         $produto = $item->name;
         if (!empty($amount) && $amount > 0) {
             // $data = (object) [
@@ -198,7 +213,7 @@ class mercadopago extends MX_Controller
                 $user_id = $user->id;
             }
 
-            $product_details = ["item_ids" => $item_ids, "link" => $link];
+            $product_details = ["item_ids" => $item_ids, "link" => $link, "coupon_code" => $coupon_code, "coupon_discount" => $coupon_discount];
             $json_order_details = json_encode($product_details);
 
             $idsgenerated = ids();

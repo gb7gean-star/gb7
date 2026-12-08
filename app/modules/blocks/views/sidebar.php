@@ -137,6 +137,17 @@
       </li>
 
       <li class="nav-item">
+        <a class="nav-link <?php if(segment(1) == 'coupons') echo "active"; else echo ""; ?>" href="<?php echo cn('coupons'); ?>" data-toggle="tooltip" data-placement="right" title="Cupons de desconto">
+          <span class="nav-icon">
+            <i class="icon fe fe-tag"></i>
+          </span>
+          <span class="nav-text">
+            Cupons
+          </span>
+        </a>
+      </li>
+
+      <li class="nav-item">
         <a class="nav-link <?php if(segment(1) == 'provider' && segment(2) != 'bulk_add') echo "active"; else echo ""; ?>" href="<?php echo cn('provider'); ?>" data-toggle="tooltip" data-placement="right" title="<?php echo lang('Provider'); ?>">
           <span class="nav-icon">
             <i class="icon fe fe-share-2"></i>
