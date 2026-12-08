@@ -61,7 +61,7 @@
     <link rel="stylesheet" type="text/css" href="<?php echo BASE; ?>assets/plugins/owlcarousel/dist/assets/owl.theme.default.min.css">
     <link href="<?php echo BASE; ?>assets/css/util.css" rel="stylesheet">
     <link href="<?php echo BASE; ?>assets/css/user.css" rel="stylesheet">
-    <link href="<?php echo BASE; ?>assets/css/segueinstaa-turbogram.css" rel="stylesheet">
+    <link href="<?php echo BASE; ?>assets/css/segueinstaa-turbogram.css?v=<?php echo @filemtime(FCPATH.'assets/css/segueinstaa-turbogram.css'); ?>" rel="stylesheet">
     <link href="<?php echo BASE; ?>assets/css/footer.css" rel="stylesheet">
     
     <script src="<?php echo BASE; ?>assets/plugins/vendors/jquery-3.2.1.min.js"></script>
@@ -132,7 +132,7 @@
     <script src="<?php echo BASE; ?>assets/js/core.js"></script>
     <!-- general JS -->
     <script src="<?php echo BASE; ?>assets/js/process.js"></script>
-    <script src="<?php echo BASE; ?>assets/js/general.js"></script>
+    <script src="<?php echo BASE; ?>assets/js/general.js?v=<?php echo @filemtime(FCPATH.'assets/js/general.js'); ?>"></script>
     
     <script>
       $(document).ready(function () {

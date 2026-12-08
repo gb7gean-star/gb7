@@ -22,7 +22,7 @@
       <meta name="HandheldFriendly" content="True">
       <meta name="MobileOptimized" content="320">
       <link rel="stylesheet" type="text/css" href="<?php echo BASE; ?>assets/css/0a39a3ee5e6b4b0d3255bfef95601890afd80709.css">
-      <link rel="stylesheet" type="text/css" href="<?php echo BASE; ?>assets/css/segueinstaa-turbogram.css">
+      <link rel="stylesheet" type="text/css" href="<?php echo BASE; ?>assets/css/segueinstaa-turbogram.css?v=<?php echo @filemtime(FCPATH.'assets/css/segueinstaa-turbogram.css'); ?>">
       <!--==Fav-icon===============================-->
       <link rel="shortcut icon" type="image/x-icon" href="<?php echo get_option('website_favicon', BASE."assets/images/favicon.png"); ?>">
       <!--==JAVASCRIPT=============================-->
