@@ -48,9 +48,9 @@
 		  height: 40px;
 		  color: #fff;
 		  text-transform: uppercase;
-		  background-image: -webkit-linear-gradient(left, #00d2ff 0%, #3a7bd5 51%, #00AEFB 100%);
-		  background-image: -o-linear-gradient(left, #00d2ff 0%, #3a7bd5 51%, #00AEFB 100%);
-		  background-image: linear-gradient(to left, #00d2ff 0%, #3a7bd5 51%, #00AEFB 100%);
+		  background-image: -webkit-linear-gradient(left, #ff700b 0%, #ffb62c 51%, #ff720c 100%);
+		  background-image: -o-linear-gradient(left, #ff700b 0%, #ffb62c 51%, #ff720c 100%);
+		  background-image: linear-gradient(to left, #ff700b 0%, #ffb62c 51%, #ff720c 100%);
 		}
 
 		.btn-gradient {

@@ -1,7 +1,3 @@
-:root{
-    --primary: #00AEFB;
-    --accent: #ffffff;
-}
 *{
     font-family: Manrope;
     margin: 0px;
@@ -189,15 +185,15 @@ background-color:#343f52;}
     font-family: Poppins, "Poppins Placeholder", sans-serif;
     font-style: normal;
     color: rgb(255 255 255);
-    box-shadow: rgba(0, 174, 251, 0.35) 0px 20px 35px;
+    box-shadow: rgb(236 10 153 / 24%) 0px 20px 35px;
     font-weight: 600;
-    background: linear-gradient(to right, #00d2ff 0%, #3a7bd5 100%);
+    background: #1d1e25;
     display: flex;
     justify-content: center;
     align-items: center;
 }
 .search-box .search-btn:hover{
-    background: linear-gradient(to right, #00d2ff 0%, #3a7bd5 100%);
+    background: radial-gradient(circle farthest-corner at 35% 90%, #fec564, transparent 50%), radial-gradient(circle farthest-corner at 0 140%, #fec564, transparent 50%), radial-gradient(ellipse farthest-corner at 0 -25%, #5258cf, transparent 50%), radial-gradient(ellipse farthest-corner at 20% -50%, #5258cf, transparent 50%), radial-gradient(ellipse farthest-corner at 100% 0, #893dc2, transparent 50%), radial-gradient(ellipse farthest-corner at 60% -20%, #893dc2, transparent 50%), radial-gradient(ellipse farthest-corner at 100% 100%, #d9317a, transparent), linear-gradient(#6559ca, #bc318f 30%, #e33f5f 50%, #f77638 70%, #fec66d 100%);
     transition: all ease 0.3s;
 }
 /*==category================================*/
@@ -262,7 +258,7 @@ section.category{
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    background-color: #E8F5FF;
+    background-color: #fbe7f3;
     border-radius: 10px;
     height: 115px;
     width: 115px;
@@ -292,7 +288,7 @@ section.category{
   font-family: 'Manrope';
   line-height: 30px;
   height: 25px;
-  color: #0077C8;
+  color: #e668b3;
   }
 .category-box p{
     font-size: 13px;
@@ -609,7 +605,7 @@ label.tab-label {
     text-overflow: ellipsis;
     padding: 11px 15px;
     color: #fff;
-    background: linear-gradient(to right, #00d2ff 0%, #3a7bd5 100%);
+    background: radial-gradient(circle farthest-corner at 35% 90%, #fec564, transparent 50%), radial-gradient(circle farthest-corner at 0 140%, #fec564, transparent 50%), radial-gradient(ellipse farthest-corner at 0 -25%, #5258cf, transparent 50%), radial-gradient(ellipse farthest-corner at 20% -50%, #5258cf, transparent 50%), radial-gradient(ellipse farthest-corner at 100% 0, #893dc2, transparent 50%), radial-gradient(ellipse farthest-corner at 60% -20%, #893dc2, transparent 50%), radial-gradient(ellipse farthest-corner at 100% 100%, #d9317a, transparent), linear-gradient(#6559ca, #bc318f 30%, #e33f5f 50%, #f77638 70%, #fec66d 100%);
 }
  .button190{
     padding: 5px 20px;
@@ -665,7 +661,7 @@ label.tab-label {
     font-family: Pacifico, cursive;
     /* font-size: 52px; */
     font-weight: 400;
-    background: linear-gradient(90deg, #00AEFB 0%, #3a7bd5 100%);
+    background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     position: relative;
@@ -674,16 +670,16 @@ label.tab-label {
 }
 
 
-.card-toast.toast-pink {--toast-background-color: #0077C8; }
+.card-toast.toast-pink {--toast-background-color: #E91E63; }
 .card-toast.toast-light-green {--toast-background-color: #009688;}
-.card-toast.toast-light-purple {--toast-background-color: #00AEFB;}
+.card-toast.toast-light-purple {--toast-background-color: #673AB7;}
 .card-toast.toast-light-blue {--toast-background-color: #2196F3;}
 
 .card-toast.toast-px25::before{ font-size: 20px;}
 .card-toast {position: relative;}
 .card-toast::before {
     content: attr(data-card-toast-text); /* Adiciona o texto do atributo data-card-toast-text */
-    background: var(--toast-background-color, linear-gradient(to right, #00d2ff 0%, #3a7bd5 100%)); /* Usa a variável de cor ou uma cor padrão */
+    background: var(--toast-background-color, radial-gradient(circle farthest-corner at 35% 90%, #fec564, transparent 50%), radial-gradient(circle farthest-corner at 0 140%, #fec564, transparent 50%), radial-gradient(ellipse farthest-corner at 0 -25%, #5258cf, transparent 50%), radial-gradient(ellipse farthest-corner at 20% -50%, #5258cf, transparent 50%), radial-gradient(ellipse farthest-corner at 100% 0, #893dc2, transparent 50%), radial-gradient(ellipse farthest-corner at 60% -20%, #893dc2, transparent 50%), radial-gradient(ellipse farthest-corner at 100% 100%, #d9317a, transparent), linear-gradient(#6559ca, #bc318f 30%, #e33f5f 50%, #f77638 70%, #fec66d 100%)); /* Usa a variável de cor ou uma cor padrão */
     color: #fff; /* Cor do texto */
     font-weight: 500;
     position: absolute;
@@ -1122,8 +1118,8 @@ width: 320px;
 }
  .price__card {
 	 padding: 2rem 1.5rem;
-	 box-shadow: 2px 0 24px #E8F5FF;
-	 background: #E8F5FF;
+	 box-shadow: 2px 0 24px #fbe7f3;
+	 background: #fbe7f3;
 	 border-radius: 1rem;
 	 display: inline-flex;
 	 gap: 1rem;
@@ -1176,13 +1172,13 @@ width: 320px;
 	 font-weight: 600;
 }
  .bg__accent {
-	 background: linear-gradient(135deg, #00AEFB 0%, #3a7bd5 100%);
+	 background: #1d1e25;
 	 color: var(--primary);
 }
 
  .bg__primary {
-	 background: #fff;
-	 color: #0077C8;
+	 background: var(--primary);
+	 color: var(--accent);
 }
  .btn:hover {
 	 transform: scale(1.02);

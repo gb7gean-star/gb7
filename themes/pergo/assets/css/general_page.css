@@ -3,11 +3,11 @@
   width: 100%;
   height: 100vh;
   z-index: 1;
-  background: #00AEFB;
-  background: -webkit-linear-gradient(45deg, #00AEFB, #3a7bd5) !important;
-  background: -moz- oldlinear-gradient(45deg, #00AEFB, #3a7bd5) !important;
-  background: -o-linear-gradient(45deg, #00AEFB, #3a7bd5) !important;
-  background: linear-gradient(45deg, #00AEFB, #3a7bd5) !important;
+  background: #fa6d7e;
+  background: -webkit-linear-gradient(45deg, #fa6d7e, #f98c6b) !important;
+  background: -moz- oldlinear-gradient(45deg, #fa6d7e, #f98c6b) !important;
+  background: -o-linear-gradient(45deg, #fa6d7e, #f98c6b) !important;
+  background: linear-gradient(45deg, #fa6d7e, #f98c6b) !important;
 }
 
 nav.header-top {
@@ -34,8 +34,8 @@ nav.header-top .link {
 }
 
 .btn-outline-primary.sign-up{
-  border-color: #00AEFB!important;
-  color: #00AEFB !important;
+  border-color: #ff6f61!important;
+  color: #ff6f61 !important;
   z-index: 9999;
 }
 
@@ -73,12 +73,12 @@ nav.header-top .site-logo, nav.header-top .site-logo-white{
 }
 
 nav.header-top.shrink .btn-outline-primary.sign-up{
-  border-color: #00AEFB!important;
+  border-color: #ff6f61!important;
   color: #333357 !important;
 }
 
 nav.header-top a.btn-outline-primary.sign-up:hover{
-  background: #00AEFB!important;
+  background: #ff6f61!important;
   color: #fff!important;
 }
 
