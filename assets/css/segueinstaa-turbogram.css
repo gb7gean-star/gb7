@@ -199,13 +199,31 @@ section.category{
   border:1px solid var(--sg-line);
   border-radius:16px;
   box-shadow:0 6px 18px rgba(15,23,42,.04);
+  color:var(--sg-ink);
 }
 .tabs .tab-label{
+  background:#fff!important;
   color:var(--sg-ink)!important;
   font-family:var(--sg-font);
-  font-weight:700;
+  font-weight:600;
+  font-size:1rem!important;
+  border-radius:16px;
+  padding:1em 1.1em!important;
 }
-.tabs .tab-content{ color:var(--sg-ink-3); }
+.tabs .tab-label:hover{ background:#EFF6FF!important; }
+.tabs .tab-label::after{ color:var(--sg-blue)!important; }
+.tabs input:checked + .tab-label{
+  background:#EFF6FF!important;
+  color:var(--sg-blue)!important;
+  border-bottom-left-radius:0;
+  border-bottom-right-radius:0;
+}
+.tabs .tab-content{
+  color:var(--sg-ink-3);
+  background:#fff;
+  font-size:.95rem;
+  line-height:1.6;
+}
 
 /* ---------- Rodapé ---------- */
 .footer, .footer .inner{
