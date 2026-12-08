@@ -105,7 +105,15 @@ public function myorders() {
             ));
         }
     } else {
-        $this->load->view("orders_history");
+        // Acesso direto pela URL: página completa com o layout do site.
+        // Carga via ajaxModal (checkout) continua devolvendo só o fragmento do modal.
+        if ($this->input->is_ajax_request()) {
+            $this->load->view("orders_history");
+        } else {
+            $data = array("module" => get_class($this));
+            $this->template->set_layout('user');
+            $this->template->build("orders_history", $data);
+        }
     }
 }
 
