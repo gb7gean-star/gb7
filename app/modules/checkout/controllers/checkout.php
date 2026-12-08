@@ -301,7 +301,11 @@ public function myorders() {
 			$check_url = 'https://www.instagram.com/' . $username . '/';
 		}
 
-		// Consulta o Instagram (curta; se bloquear, responde "unknown", nunca "invalid" sem certeza).
+		// Consulta o Instagram (curta). O Instagram bloqueia consultas de
+		// servidor (IP de datacenter) e devolve uma página de erro genérica
+		// sem os dados do perfil — por isso só afirmamos que existe quando
+		// há evidência positiva no corpo da página. Sem ela, a resposta é
+		// "unknown" (não foi possível verificar), nunca "invalid" sem certeza.
 		$ch = curl_init();
 		curl_setopt_array($ch, array(
 			CURLOPT_URL            => $check_url,
@@ -324,6 +328,7 @@ public function myorders() {
 				"message" => "Não foi possível verificar agora. Confira o link e tente de novo."
 			);
 		}
+		// Página de "não disponível" explícita: não existe.
 		if ($http === 404
 			|| stripos($body, "Sorry, this page isn't available") !== false
 			|| stripos($body, "Esta página não está disponível") !== false
@@ -333,11 +338,26 @@ public function myorders() {
 				"message" => "Não encontrei esse perfil/postagem no Instagram. Confira o link."
 			);
 		}
-		// Página de login / bloqueio do Instagram sem confirmar existência.
-		if (stripos($body, 'Log in to Instagram') !== false
-			&& stripos($body, 'profilePage') === false
-			&& stripos($body, 'PostPage') === false
-			&& stripos($body, '"username"') === false) {
+		// Página de erro genérica do Instagram (bloqueio de servidor):
+		// não dá para saber se existe ou não.
+		if (stripos($body, 'httpErrorPage') !== false
+			|| stripos($body, 'PolarisErrorRoot') !== false
+			|| stripos($body, 'Log in to Instagram') !== false) {
+			return array(
+				"status"  => "unknown",
+				"message" => "Não foi possível verificar agora. Confira o link e tente de novo."
+			);
+		}
+		// Evidência positiva de existência (dados do perfil/post na página).
+		if ($is_post) {
+			$found = stripos($body, '"shortcode":"' . $parts[1] . '"') !== false
+				|| stripos($body, 'instagram.com/p/' . $parts[1] . '/') !== false
+				|| stripos($body, 'instagram.com/reel/' . $parts[1] . '/') !== false;
+		} else {
+			$found = stripos($body, '"username":"' . $username . '"') !== false
+				|| stripos($body, '(@' . $username . ')') !== false;
+		}
+		if (!$found) {
 			return array(
 				"status"  => "unknown",
 				"message" => "Não foi possível verificar agora. Confira o link e tente de novo."
