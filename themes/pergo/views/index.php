@@ -22,6 +22,8 @@ if (!empty($urls_slug)) {
 }
 $catalog_categories = isset($catalog_categories) ? $catalog_categories : array();
 $catalog_services = isset($catalog_services) ? $catalog_services : array();
+$sg_stats = isset($sg_stats) ? $sg_stats : array('orders' => 0, 'completed' => 0, 'users' => 0, 'services' => 0);
+$sg_networks_total = !empty($urls_slug) ? count($urls_slug) : 0;
 ?>
 <main>
    <!--==Hero=============================================-->
@@ -37,6 +39,10 @@ $catalog_services = isset($catalog_services) ? $catalog_services : array();
             <a href="#categorias" class="sg-btn sg-btn--lg" data-scroll-categories>
                Ver pacotes
                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </a>
+            <a href="<?php echo cn('checkout/myorders'); ?>" class="sg-btn sg-btn--lg sg-btn--ghost">
+               <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
+               Acompanhar pedidos
             </a>
          </div>
          <div class="items-2">
@@ -115,6 +121,62 @@ $catalog_services = isset($catalog_services) ? $catalog_services : array();
          <p>Nenhuma categoria encontrada.</p>
          <?php } ?>
       </div>
+      <!--==Confiança=========================================-->
+      <div class="sg-trust-strip">
+         <div class="sg-trust-pill"><i class="fa-solid fa-bolt" aria-hidden="true"></i><strong>Início rápido</strong><span>estimado</span></div>
+         <div class="sg-trust-pill"><i class="fa-solid fa-lock" aria-hidden="true"></i><strong>Compra segura</strong><span>via checkout</span></div>
+         <div class="sg-trust-pill"><i class="fa-solid fa-headset" aria-hidden="true"></i><strong>Suporte</strong><span>no pedido</span></div>
+      </div>
+   </section>
+   <!--==Rastrear pedidos====================================-->
+   <div class="sg-footer-cta">
+      <div class="sg-trust-line">
+         <span><i class="fa-solid fa-check-double" aria-hidden="true"></i> Sem senha</span>
+         <span><i class="fa-solid fa-qrcode" aria-hidden="true"></i> Pagamento via Pix</span>
+         <span><i class="fa-regular fa-clock" aria-hidden="true"></i> Prazo exibido antes do pagamento</span>
+      </div>
+      <a href="<?php echo cn('checkout/myorders'); ?>" class="sg-btn sg-btn--track"><i class="fa-solid fa-bag-shopping" aria-hidden="true"></i> RASTREAR MEUS PEDIDOS</a>
+   </div>
+   <!--==Números da loja=====================================-->
+   <section class="sg-proof">
+      <div class="sg-proof__header">
+         <span class="sg-proof__badge"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> NÚMEROS DA SEGUE INSTAA</span>
+         <h2 class="sg-proof__title">Uma operação medida, sem número decorativo</h2>
+         <p class="sg-proof__lead">Os números abaixo vêm direto do painel da loja, em tempo real — pedidos registrados, clientes cadastrados e pacotes realmente disponíveis para compra.</p>
+      </div>
+      <div class="sg-proof__stats">
+         <div class="sg-proof__stat"><strong><?php echo number_format((int)$sg_stats['orders'], 0, ',', '.'); ?></strong><span>Pedidos registrados</span></div>
+         <div class="sg-proof__stat"><strong><?php echo number_format((int)$sg_stats['completed'], 0, ',', '.'); ?></strong><span>Pedidos concluídos</span></div>
+         <div class="sg-proof__stat"><strong><?php echo number_format((int)$sg_stats['users'], 0, ',', '.'); ?></strong><span>Clientes cadastrados</span></div>
+         <div class="sg-proof__stat"><strong><?php echo number_format((int)$sg_stats['services'], 0, ',', '.'); ?></strong><span>Pacotes disponíveis</span></div>
+      </div>
+      <div class="sg-proof__cards">
+         <div class="sg-proof__card">
+            <div class="sg-proof__card-top">
+               <span class="sg-proof__avatar"><i class="fa-solid fa-lock" aria-hidden="true"></i></span>
+               <div class="sg-proof__who"><strong>Compra sem senha</strong><span>Checkout protegido</span></div>
+            </div>
+            <p class="sg-proof__comment">Você informa apenas o link e o e-mail. Nenhuma senha da sua rede social é pedida em nenhuma etapa do pedido.</p>
+            <span class="sg-proof__tag"><i class="fa-solid fa-lock" aria-hidden="true"></i> Segurança</span>
+         </div>
+         <div class="sg-proof__card">
+            <div class="sg-proof__card-top">
+               <span class="sg-proof__avatar"><i class="fa-solid fa-qrcode" aria-hidden="true"></i></span>
+               <div class="sg-proof__who"><strong>Pagamento via Pix</strong><span>Confirmação na tela</span></div>
+            </div>
+            <p class="sg-proof__comment">O QR Code e o código copia e cola aparecem na própria página, com o valor exato do pedido e o status do pagamento.</p>
+            <span class="sg-proof__tag"><i class="fa-solid fa-qrcode" aria-hidden="true"></i> Pagamento</span>
+         </div>
+         <div class="sg-proof__card">
+            <div class="sg-proof__card-top">
+               <span class="sg-proof__avatar"><i class="fa-solid fa-table-cells-large" aria-hidden="true"></i></span>
+               <div class="sg-proof__who"><strong>Categorias ativas</strong><span><?php echo (int)$sg_networks_total; ?> redes sociais</span></div>
+            </div>
+            <p class="sg-proof__comment">Cada categoria mostra os pacotes com os preços reais do painel — nada é estimado no navegador.</p>
+            <span class="sg-proof__tag"><i class="fa-solid fa-table-cells-large" aria-hidden="true"></i> Catálogo</span>
+         </div>
+      </div>
+      <p class="sg-proof__note">Estes dados são gerados a partir do banco de dados da loja.</p>
    </section>
    <!--==Dúvidas frequentes================================-->
    <section class="category" style="display: flex; align-items: center; background: transparent;">

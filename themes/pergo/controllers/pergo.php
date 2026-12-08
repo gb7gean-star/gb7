@@ -49,6 +49,20 @@ class pergo extends MX_Controller {
 
 
 
+        // Estatísticas reais do painel (números da loja, em tempo real).
+        $sg_stats = array(
+            'orders'    => (int)$this->db->count_all(ORDER),
+            'completed' => 0,
+            'users'     => 0,
+            'services'  => 0,
+        );
+        $this->db->where('status', 'completed');
+        $sg_stats['completed'] = (int)$this->db->count_all_results(ORDER);
+        $this->db->where('role', 'user')->where('status', 1);
+        $sg_stats['users'] = (int)$this->db->count_all_results(USERS);
+        $this->db->where('status', 1);
+        $sg_stats['services'] = (int)$this->db->count_all_results(SERVICES);
+
         $data = array();
         if (isset($first_category_url)) {
             $data['first_category_url'] = $first_category_url;
@@ -57,6 +71,7 @@ class pergo extends MX_Controller {
         }
         $data['catalog_categories'] = isset($catalog_categories) ? $catalog_categories : array();
         $data['catalog_services'] = isset($catalog_services) ? $catalog_services : array();
+        $data['sg_stats'] = $sg_stats;
         $this->template->build('index', $data);
     }
 
