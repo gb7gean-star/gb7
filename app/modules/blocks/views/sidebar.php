@@ -1,7 +1,7 @@
 <aside class="navbar navbar-side navbar-fixed js-sidebar" id="aside">
   <div class="mobile-logo">
     <a href="<?php echo cn('statistics'); ?>" class="navbar-brand text-inherit">
-      <img src="<?php echo get_option('website_logo_white', BASE."assets/images/logo.png"); ?>" alt="Website Logo" class="hide-navbar-folded navbar-brand-logo">
+      <img src="<?php echo get_option('website_logo', BASE."assets/images/logo.png"); ?>" alt="Website Logo" class="hide-navbar-folded navbar-brand-logo">
       <img src="<?php echo get_option('website_favicon', BASE."assets/images/favicon.png"); ?>" alt="Website Logo" class="hide-navbar-expanded navbar-brand-logo">
     </a>
   </div>

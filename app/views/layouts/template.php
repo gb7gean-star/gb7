@@ -15,6 +15,7 @@
     <meta name="HandheldFriendly" content="True">
     <meta name="MobileOptimized" content="320">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,300i,400,400i,500,500i,600,600i,700,700i&amp;subset=latin-ext">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
     
     <script src="<?php echo BASE; ?>assets/plugins/vendors/jquery-3.2.1.min.js"></script>
     
@@ -39,8 +40,8 @@
     <link href="<?php echo BASE; ?>assets/css/util.css" rel="stylesheet">
     <link href="<?php echo BASE; ?>assets/admin/dist/css/admin-core.css" rel="stylesheet" />
     <link href="<?php echo BASE; ?>assets/css/layout.css" rel="stylesheet">
-    <!-- Tema admin preto e vermelho (override, nao editar o admin-core.css) -->
-    <link href="<?php echo BASE; ?>assets/admin/dist/css/admin-theme-black-red.css" rel="stylesheet">
+    <!-- Tema admin SEGUE INSTAA, mesmo visual da loja (azul/claro, override, nao editar o admin-core.css) -->
+    <link href="<?php echo BASE; ?>assets/admin/dist/css/admin-theme-segueinstaa.css?v=<?php echo @filemtime(FCPATH.'assets/admin/dist/css/admin-theme-segueinstaa.css'); ?>" rel="stylesheet">
     <script type="text/javascript">
       var token = '<?php echo strip_tags($this->security->get_csrf_hash()); ?>',
           PATH  = '<?php echo PATH; ?>',
