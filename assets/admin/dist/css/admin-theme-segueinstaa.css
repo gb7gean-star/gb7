@@ -247,6 +247,15 @@ select.form-control option {
   color: #ffffff !important;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2) !important;
 }
+/* Botoes de largura total (acoes rapidas do dashboard): o tema base os deixa
+   como flex, e rotulos longos como "SERVIÇOS DO FORNECEDOR" quebravam em 2
+   linhas com a segunda cortada. Como bloco, o texto quebra e o botao cresce. */
+.btn-block {
+  display: block !important;
+  height: auto !important;
+  white-space: normal !important;
+  line-height: 1.4 !important;
+}
 .btn-default, .btn-secondary, .btn-light {
   background-color: #ffffff !important;
   border: 1px solid var(--sg-line-2) !important;

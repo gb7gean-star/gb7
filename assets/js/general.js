@@ -1,5 +1,24 @@
 "use strict";
 
+// Confirmacao de exclusao em janela propria (sem depender do confirm() nativo,
+// que alguns navegadores/automacoes descartam sem mostrar). Usada pelos
+// botoes de excluir do admin (.ajaxDeleteItem e .ajaxActionOptions).
+function showConfirmModal(_message, _onConfirm) {
+    $("#sg-confirm-overlay").remove();
+    var _html = '<div id="sg-confirm-overlay" style="position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;">'
+        + '<div style="background:#ffffff;border-radius:20px;max-width:380px;width:100%;padding:24px;box-shadow:0 20px 50px rgba(15,23,42,.25);">'
+        + '<h3 style="margin:0 0 8px;font-size:18px;font-weight:700;color:#0F172A;">Excluir?</h3>'
+        + '<p style="margin:0 0 20px;font-size:14px;line-height:1.5;color:#475569;">' + _message + '</p>'
+        + '<div style="display:flex;gap:8px;justify-content:flex-end;">'
+        + '<button type="button" id="sg-confirm-cancel" style="padding:10px 18px;border-radius:12px;border:1px solid #E2E8F0;background:#ffffff;color:#334155;font-weight:700;cursor:pointer;">Cancelar</button>'
+        + '<button type="button" id="sg-confirm-ok" style="padding:10px 18px;border-radius:12px;border:0;background:#DC2626;color:#ffffff;font-weight:700;cursor:pointer;">Excluir</button>'
+        + '</div></div></div>';
+    $("body").append(_html);
+    $("#sg-confirm-cancel").on("click", function(){ $("#sg-confirm-overlay").remove(); });
+    $("#sg-confirm-overlay").on("click", function(e){ if(e.target === this){ $(this).remove(); } });
+    $("#sg-confirm-ok").on("click", function(){ $("#sg-confirm-overlay").remove(); _onConfirm(); });
+}
+
 function General(){
     var self= this;
     this.init = function(){
@@ -105,8 +124,8 @@ function General(){
             }
         })
 
-        $(document).on("click", ".ajaxActionOptions" , function(){
-            event.preventDefault();
+        $(document).on("click", ".ajaxActionOptions" , function(e){
+            e.preventDefault();
             var _that       = $(this),
                 _type       = _that.data("type"),
                 _action     = _that.attr("href"),
@@ -114,23 +133,26 @@ function General(){
                 _ids        = _form.serialize(),
                 _data       = _ids + '&' +$.param({token:token, type:_type});
 
+            var _doAction = function(){
+                pageOverlay.show();
+                $.post( _action, _data, function(_result){
+                    setTimeout(function () {
+                        pageOverlay.hide();
+                        notify(_result.message, _result.status);
+                        if (_result.status == 'success') {
+                            var _redirect = '';
+                            reloadPage(_redirect);
+                        }
+                    }, 2000);
+                },'json')
+            };
+
             if ((_type == 'delete' || _type == 'all_deactive' || _type == 'clear_all')) {
-                if(!confirm_notice('deleteItems')){
-                    return;
-                }
+                showConfirmModal('Tem certeza que deseja excluir os itens selecionados? Esta ação não pode ser desfeita.', _doAction);
+                return;
             }
 
-            pageOverlay.show();
-            $.post( _action, _data, function(_result){
-                setTimeout(function () {
-                    pageOverlay.hide();
-                    notify(_result.message, _result.status);
-                    if (_result.status == 'success') {
-                        var _redirect = '';
-                        reloadPage(_redirect);
-                    }
-                }, 2000);
-            },'json')
+            _doAction();
         }) 
     }
 
@@ -672,25 +694,24 @@ function General(){
         })
 
         // callback Delete item
-        $(document).on("click", ".ajaxDeleteItem", function(){
-            event.preventDefault();
-            if(!confirm_notice('deleteItem')){
-                return;
-            }
+        $(document).on("click", ".ajaxDeleteItem", function(e){
+            e.preventDefault();
             var _that       = $(this),
                 _action     = _that.attr("href"),
                 _data       = $.param({token:token});
 
-            $.post(_action, _data, function(_result){
-                pageOverlay.show();
-                if(_result.status =='success'){
-                    $(".tr_" + _result.ids).remove();
-                }
-                setTimeout(function () {
-                    pageOverlay.hide();
-                    notify(_result.message, _result.status);
-                }, 2000);
-            },'json')
+            showConfirmModal('Tem certeza que deseja excluir este item? Esta ação não pode ser desfeita.', function(){
+                $.post(_action, _data, function(_result){
+                    pageOverlay.show();
+                    if(_result.status =='success'){
+                        $(".tr_" + _result.ids).remove();
+                    }
+                    setTimeout(function () {
+                        pageOverlay.hide();
+                        notify(_result.message, _result.status);
+                    }, 2000);
+                },'json')
+            });
         })
 
         /*----------  callback Change status itme  ----------*/
