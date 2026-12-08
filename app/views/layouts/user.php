@@ -50,6 +50,7 @@
     <link href="https://fonts.googleapis.com/css?family=Poppins&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- Core -->
     <link href="<?php echo BASE; ?>assets/css/core.css" rel="stylesheet">
     <!-- toast -->
@@ -60,6 +61,7 @@
     <link rel="stylesheet" type="text/css" href="<?php echo BASE; ?>assets/plugins/owlcarousel/dist/assets/owl.theme.default.min.css">
     <link href="<?php echo BASE; ?>assets/css/util.css" rel="stylesheet">
     <link href="<?php echo BASE; ?>assets/css/user.css" rel="stylesheet">
+    <link href="<?php echo BASE; ?>assets/css/segueinstaa-turbogram.css" rel="stylesheet">
     <link href="<?php echo BASE; ?>assets/css/footer.css" rel="stylesheet">
     
     <script src="<?php echo BASE; ?>assets/plugins/vendors/jquery-3.2.1.min.js"></script>

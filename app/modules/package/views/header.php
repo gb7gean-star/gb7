@@ -22,6 +22,7 @@
       <meta name="HandheldFriendly" content="True">
       <meta name="MobileOptimized" content="320">
       <link rel="stylesheet" type="text/css" href="<?php echo BASE; ?>assets/css/0a39a3ee5e6b4b0d3255bfef95601890afd80709.css">
+      <link rel="stylesheet" type="text/css" href="<?php echo BASE; ?>assets/css/segueinstaa-turbogram.css">
       <!--==Fav-icon===============================-->
       <link rel="shortcut icon" type="image/x-icon" href="<?php echo get_option('website_favicon', BASE."assets/images/favicon.png"); ?>">
       <!--==JAVASCRIPT=============================-->
@@ -34,6 +35,7 @@
       <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
       <link href="https://fonts.googleapis.com/css2?family=Pacifico&amp;display=swap" rel="stylesheet">
       <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700" rel="stylesheet">
+      <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
    </head>
    <body>
       <!--==social-prove================================-->

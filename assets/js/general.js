@@ -778,6 +778,10 @@ $(document).ready(function() {
         
         $quantityDisplay.text(quantity.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "."));
 
+        // Botões de quantidade (estilo TurboGram): marca o ativo
+        $('.tg-qty__opt').removeClass('is-active');
+        $('.tg-qty__opt[data-qty="' + quantity + '"]').addClass('is-active');
+
         const selectedPackage = jsonProducts[productIndex];
         if (selectedPackage) {
             $itemIds.val(selectedPackage.item_ids);
@@ -804,6 +808,12 @@ $(document).ready(function() {
 
     const currentItemId = $itemIds.val();
     initializeSliderByItemId(currentItemId);
+
+    // Botões de quantidade (estilo TurboGram): selecionam o pacote
+    $(document).on('click', '.tg-qty__opt', function() {
+        const qty = parseInt($(this).data('qty'), 10);
+        if (!isNaN(qty)) updateSliderByQuantity(qty);
+    });
 
     const handleMouseMove = function(e) {
         const sliderContainer = $('.slider-container');

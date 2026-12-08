@@ -23,6 +23,8 @@
     
     <!-- Core -->
     <link href="<?php echo BASE; ?>assets/css/core.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="<?php echo BASE; ?>assets/css/segueinstaa-turbogram.css" rel="stylesheet">
     <script src="<?php echo BASE; ?>assets/js/vendors/jquery-3.2.1.min.js"></script>
     <style>
 

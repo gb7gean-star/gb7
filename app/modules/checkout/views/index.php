@@ -216,12 +216,14 @@ i.fa-brands.icon-social {
                         <fieldset class="form-fieldset" style=" padding-top: 4px;">
                            <!-- get alert html -->
                            <div id="alert-message"></div>
-                           <label class="form-label m-b-0" style="display: flex;justify-content: flex-end;width: 100%;"><a href="#" onclick="$('#notification').modal('show');" style="font-size: 15px;color: #E91E63;">Como faz um pedido? <i class="fa-regular fa-circle-question"></i></a></label>
+                           <label class="form-label m-b-0" style="display: flex;justify-content: flex-end;width: 100%;"><a href="#" onclick="$('#notification').modal('show');" style="font-size: 15px;color: #2563EB;">Como faz um pedido? <i class="fa-regular fa-circle-question"></i></a></label>
+                           <div class="sg-step"><span class="sg-step-num">1</span><div><h3 class="sg-step-title">Para onde vai o pedido</h3><p class="sg-step-sub">Cole o link do perfil ou da publicação que vai receber o pedido.</p></div></div>
                            <div class="form-group">
                               <label class="form-label"><?php echo strip_tags($item->required_field)?></label>
                               <input type="text" name="link" class="form-control" placeholder="<?php echo strip_tags($item->required_field); ?>" required>
                               <p style="font-weight: 100;font-size: 11px;color: var(--gray);margin: 0px 0 0 2px;">Seu perfil precisa esta publico!</p>
                            </div>
+                           <div class="sg-step"><span class="sg-step-num">2</span><div><h3 class="sg-step-title">Seus dados</h3><p class="sg-step-sub">Só usamos para te avisar sobre o pedido.</p></div></div>
                            <div class="form-group">
                               <label class="form-label"><?php echo lang("email_address"); ?> <span class="form-required">*</span></label>
                               <input type="email" name="email" class="form-control" placeholder="<?php echo lang('please_enter_your_email_address');  ?>" required>
@@ -249,6 +251,7 @@ i.fa-brands.icon-social {
                            <?php
                               $exists_payment_methods = get_payments_method();
                               ?>
+                           <div class="sg-step"><span class="sg-step-num">3</span><div><h3 class="sg-step-title">Pagamento</h3><p class="sg-step-sub">Pagamento via Pix com aprovação rápida.</p></div></div>
                            <div class="form-group">
                               <label class="form-label"><?php echo lang('payment_methods'); ?></label>
                               <select name="payment_method" id="select-payments" class="form-control custom-select">
@@ -267,12 +270,12 @@ i.fa-brands.icon-social {
                               <label class="custom-control custom-checkbox">
                               <input type="checkbox" class="custom-control-input" name="agree" checked>
                               <input type="hidden" id="item_ids"  name="item_ids" value="<?php echo strip_tags($item->ids)?>">
-                              <span class="custom-control-label">Concordo com os <a href="#" onclick="$('#Terms').modal('show');" style="font-size: 15px;color: #E91E63;">termos de uso</a></span>
+                              <span class="custom-control-label">Concordo com os <a href="#" onclick="$('#Terms').modal('show');" style="font-size: 15px;color: #2563EB;">termos de uso</a></span>
                               </label>
                            </div>
                         </fieldset>
                         <div class="card-footer text-left">
-                           <button type="submit" class="btn  btn-submit"><i class="fa-solid fa-wallet"></i> &nbsp; &nbsp;<?php echo lang("place_order"); ?></button>
+                           <button type="submit" class="btn  btn-submit" id="btn-submit-order"><i class="fa-solid fa-wallet"></i> &nbsp; &nbsp;<?php echo lang("place_order"); ?></button>
                            <a  class="btn  btn-primary ajaxModal" href="<?php echo cn('checkout/myorders'); ?>" style=" margin-top: 5px; "><i class="fa-solid fa-clock-rotate-left"></i> &nbsp; &nbsp;Meus Pedidos</a>
                         </div>
                      </div>
@@ -296,6 +299,23 @@ i.fa-brands.icon-social {
                                  <?php endif; ?>
                               </div>
                               <?php if ($item->type == 'default'): ?>
+                              <?php
+                                 $sg_qty_list = [];
+                                 if (!empty($json_products)) {
+                                   $sg_decoded = json_decode($json_products, true);
+                                   if (is_array($sg_decoded)) {
+                                     foreach ($sg_decoded as $sg_p) { if (isset($sg_p['quantity'])) $sg_qty_list[] = (int)$sg_p['quantity']; }
+                                     sort($sg_qty_list);
+                                   }
+                                 }
+                              ?>
+                              <?php if (!empty($sg_qty_list)): ?>
+                              <div class="tg-qty__row">
+                                 <?php foreach ($sg_qty_list as $sg_q): ?>
+                                 <button type="button" class="tg-qty__opt" data-qty="<?php echo $sg_q; ?>"><?php echo number_format($sg_q, 0, ',', '.'); ?></button>
+                                 <?php endforeach; ?>
+                              </div>
+                              <?php endif; ?>
                               <div id="slider-body" class="slider-body">
                                  <div class="slider-container">
                                     <div class="slider-track">
@@ -319,9 +339,14 @@ i.fa-brands.icon-social {
                         <div class="card-footer text-right">
                            <div class="d-flex">
                               <p class="" style="margin: 0px; "><?php echo lang('total_vat_included'); ?></p>
-                              <h3 class=" ml-auto" id="price" style="margin: 0;COLOR: #45c4a0; "><?php echo get_option('currency_symbol', 'R$'); ?> <?php echo (!empty($item)) ? number_format(service_final_price($item->price, $item->discount), 2, ',', '.') : ''; ?></h3>
+                              <h3 class=" ml-auto" id="price" style="margin: 0;COLOR: #1D4ED8; "><?php echo get_option('currency_symbol', 'R$'); ?> <?php echo (!empty($item)) ? number_format(service_final_price($item->price, $item->discount), 2, ',', '.') : ''; ?></h3>
                            </div>
                         </div>
+                  <div class="sg-trust">
+                     <span><i class="fa-solid fa-shield-halved"></i> Compra segura</span>
+                     <span><i class="fa-solid fa-bolt"></i> Entrega rápida</span>
+                     <span><i class="fa-solid fa-lock"></i> Sem senha</span>
+                  </div>
                      </div>
                   </div>
                </div>
