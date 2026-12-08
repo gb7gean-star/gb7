@@ -698,7 +698,7 @@ class provider extends MX_Controller {
 		$discount_param = post("discount");
 		$discount = ($discount_param !== null && $discount_param !== "" && is_numeric($discount_param)) ? max(0, min(100, (int)$discount_param)) : 0;
 
-		// Mapa categoria do site => rede (sncate_id: 1 = Instagram, 2 = TikTok)
+		// Mapa categoria do site => rede (sncate_id vem do banco: 1 = Instagram, 2 = TikTok, 3 = Twitch, 4 = YouTube, 5 = Kwai, 6 = Facebook)
 		$categories = $this->db->select("id, sncate_id")->from($this->tb_categories)->get()->result();
 		$cate_network = array();
 		if (!empty($categories)) {
@@ -706,6 +706,8 @@ class provider extends MX_Controller {
 				$cate_network[(int)$cat->id] = (int)$cat->sncate_id;
 			}
 		}
+		// Redes válidas: todas as que têm categoria cadastrada
+		$allowed_networks = array_unique(array_values($cate_network));
 
 		$added   = 0;
 		$skipped = 0;
@@ -727,7 +729,7 @@ class provider extends MX_Controller {
 			$cate_id = ($cate_id_raw !== "" && is_numeric($cate_id_raw)) ? (int)$cate_id_raw : -1;
 			$network        = isset($item['network']) ? (int)$item['network'] : 0;
 
-			if ($name == "" || $api_service_id == "" || $cate_id < 0 || !in_array($network, array(1, 2))) {
+			if ($name == "" || $api_service_id == "" || $cate_id < 0 || !in_array($network, $allowed_networks)) {
 				$failed++;
 				$details[] = array("name" => $name, "reason" => "Dados incompletos");
 				continue;
