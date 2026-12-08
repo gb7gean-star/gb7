@@ -141,6 +141,7 @@
 
   /* ---------- Filtro por rede (home) ---------- */
   var filterBtns = document.querySelectorAll('[data-tg-net-filter]');
+  var netCountDisplay = document.querySelector('[data-tg-net-count-display]');
   if (filterBtns.length) {
     filterBtns.forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -152,8 +153,21 @@
         document.querySelectorAll('.tgc[data-tg-net]').forEach(function (card) {
           card.style.display = (net === 'all' || card.getAttribute('data-tg-net') === net) ? '' : 'none';
         });
+        if (netCountDisplay) {
+          var n = btn.getAttribute('data-tg-net-count');
+          if (n !== null) netCountDisplay.textContent = n;
+        }
       });
     });
+    /* Rede padrão (ex.: Instagram) já filtrada ao carregar a home. */
+    var netBar = document.querySelector('[data-tg-net-bar]');
+    if (netBar) {
+      var defNet = netBar.getAttribute('data-tg-net-default');
+      if (defNet) {
+        var defBtn = netBar.querySelector('[data-tg-net-filter="' + defNet + '"]');
+        if (defBtn) defBtn.click();
+      }
+    }
   }
 
   /* ---------- Rolagem suave para #categorias ---------- */

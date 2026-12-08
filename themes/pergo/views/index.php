@@ -24,55 +24,41 @@ $catalog_categories = isset($catalog_categories) ? $catalog_categories : array()
 $catalog_services = isset($catalog_services) ? $catalog_services : array();
 $sg_stats = isset($sg_stats) ? $sg_stats : array('orders' => 0, 'completed' => 0, 'users' => 0, 'services' => 0);
 $sg_networks_total = !empty($urls_slug) ? count($urls_slug) : 0;
+// Contagem de categorias com pacotes por rede (filtro e texto do Passo 1).
+$sg_cat_total = 0;
+$sg_net_cat_count = array();
+if (!empty($catalog_categories)) {
+   foreach ($catalog_categories as $cat) {
+      if (empty($catalog_services[$cat->id])) continue;
+      $sg_cat_total++;
+      $sg_nid = $cat->sncate_id;
+      $sg_net_cat_count[$sg_nid] = isset($sg_net_cat_count[$sg_nid]) ? $sg_net_cat_count[$sg_nid] + 1 : 1;
+   }
+}
+$sg_default_net = null;
+$sg_default_net_count = 0;
+if (!empty($urls_slug)) {
+   foreach ($urls_slug as $net_row) {
+      if (isset($sg_net_cat_count[$net_row->id])) { $sg_default_net = $net_row->id; $sg_default_net_count = (int)$sg_net_cat_count[$net_row->id]; break; }
+   }
+}
 ?>
 <main>
    <!--==Hero=============================================-->
    <section id="search-banner">
       <div class="sg-hero">
-         <span class="sg-hero__badge"><span class="sg-dot"></span> Pagamento via Pix</span>
          <h1 class="sg-hero__title">
-            Comprar Seguidores <br> &amp; Curtidas para sua
-            <br><span class="rotate"> Rede sociais </span>
+            Onde você quer <span class="sg-hero__accent">crescer?</span>
          </h1>
-         <p class="sg-hero__lead">Quer crescer rápido no Instagram? Com o SEGUE INSTAA, você compra seguidores reais, curtidas e visualizações de forma segura. Acelere o sucesso da sua conta com seguidores 100% brasileiros!</p>
+         <p class="sg-hero__lead">Escolha a rede social, o pacote e finalize a compra sem sair desta página.</p>
          <div class="sg-hero__cta">
             <a href="#categorias" class="sg-btn sg-btn--lg" data-scroll-categories>
                Ver pacotes
                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
             </a>
             <a href="<?php echo cn('checkout/myorders'); ?>" class="sg-btn sg-btn--lg sg-btn--ghost">
-               <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
                Acompanhar pedidos
             </a>
-         </div>
-         <div class="items-2">
-            <div class="item-2">
-               <svg height="18" viewBox="0 0 11 11" width="18" xmlns="http://www.w3.org/2000/svg">
-                  <g fill="none">
-                     <path d="m5.5 11a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11z" fill="#00c479"></path>
-                     <path d="m3.205 5.72a.66.66 0 0 0 -.91.956l1.475 1.406a.66.66 0 0 0 .894.016l4.43-3.938a.66.66 0 1 0 -.878-.987l-3.974 3.534z" fill="#fff"></path>
-                  </g>
-               </svg>
-               <p>Não Pedimos sua Senha</p>
-            </div>
-            <div class="item-2">
-               <svg height="18" viewBox="0 0 11 11" width="18" xmlns="http://www.w3.org/2000/svg">
-                  <g fill="none">
-                     <path d="m5.5 11a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11z" fill="#00c479"></path>
-                     <path d="m3.205 5.72a.66.66 0 0 0 -.91.956l1.475 1.406a.66.66 0 0 0 .894.016l4.43-3.938a.66.66 0 1 0 -.878-.987l-3.974 3.534z" fill="#fff"></path>
-                  </g>
-               </svg>
-               <p>100% Seguro e Sigiloso</p>
-            </div>
-            <div class="item-2">
-               <svg height="18" viewBox="0 0 11 11" width="18" xmlns="http://www.w3.org/2000/svg">
-                  <g fill="none">
-                     <path d="m5.5 11a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11z" fill="#00c479"></path>
-                     <path d="m3.205 5.72a.66.66 0 0 0 -.91.956l1.475 1.406a.66.66 0 0 0 .894.016l4.43-3.938a.66.66 0 1 0 -.878-.987l-3.974 3.534z" fill="#fff"></path>
-                  </g>
-               </svg>
-               <p>Não Precisa Seguir Ninguém</p>
-            </div>
          </div>
       </div>
    </section>
@@ -85,12 +71,16 @@ $sg_networks_total = !empty($urls_slug) ? count($urls_slug) : 0;
          <span class="sg-flow-sep">›</span>
          <div class="sg-flow-step"><b>3</b><span>Pague via Pix</span></div>
       </div>
+      <div class="sg-step1">
+         <span class="sg-step1__kicker">Passo 1 · Categorias</span>
+         <h2 class="sg-step1__title">Escolha a categoria e veja os pacotes</h2>
+         <p class="sg-step1__text">Escolha a rede social e toque em uma categoria para abrir os pacotes com os preços reais disponíveis. Sem senha, pagamento via PIX. <span class="sg-step1__count"><b data-tg-net-count-display><?php echo (int)$sg_default_net_count; ?></b> categorias</span></p>
+      </div>
       <?php if (!empty($urls_slug)) { ?>
-      <div class="sg-net-filter" role="tablist" aria-label="Filtrar por rede social">
-         <button type="button" class="sg-net-btn is-active" data-tg-net-filter="all" aria-pressed="true">Todas</button>
-         <?php foreach ($urls_slug as $net_row) { ?>
-         <button type="button" class="sg-net-btn" data-tg-net-filter="<?php echo strip_tags($net_row->id); ?>" aria-pressed="false"><i class="fa-brands <?php echo strip_tags($net_row->image); ?>"></i> <?php echo strip_tags($net_row->name); ?></button>
-         <?php } ?>
+      <div class="sg-net-filter" role="tablist" aria-label="Filtrar por rede social" data-tg-net-bar data-tg-net-default="<?php echo strip_tags($sg_default_net); ?>">
+         <?php $sg_first_net = true; foreach ($urls_slug as $net_row) { $sg_n = isset($sg_net_cat_count[$net_row->id]) ? (int)$sg_net_cat_count[$net_row->id] : 0; if ($sg_n === 0) continue; ?>
+         <button type="button" class="sg-net-btn<?php echo $sg_first_net ? ' is-active' : ''; ?>" data-tg-net-filter="<?php echo strip_tags($net_row->id); ?>" data-tg-net-count="<?php echo $sg_n; ?>" aria-pressed="<?php echo $sg_first_net ? 'true' : 'false'; ?>"><i class="fa-brands <?php echo strip_tags($net_row->image); ?>"></i> <?php echo strip_tags($net_row->name); ?> <span class="sg-net-count"><?php echo $sg_n; ?></span></button>
+         <?php $sg_first_net = false; } ?>
       </div>
       <?php } ?>
       <div class="tgc-grid">
