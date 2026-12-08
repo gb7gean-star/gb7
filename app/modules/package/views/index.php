@@ -1,35 +1,51 @@
 <?php echo Modules::run("package/header"); ?>
-<main>
-   <!--==Search-banner=======================================-->
+<?php
+// Helpers locais do catálogo (mesma lógica usada na home).
+if (!function_exists('sg_unit_label')) {
+   function sg_unit_label($name) {
+      $n = mb_strtolower($name, 'UTF-8');
+      if (strpos($n, 'seguidor') !== false) return 'seguidores';
+      if (strpos($n, 'curtida') !== false) return 'curtidas';
+      if (strpos($n, 'visualiz') !== false) return 'visualizações';
+      if (strpos($n, 'coment') !== false) return 'comentários';
+      return 'unidades';
+   }
+}
+if (!function_exists('sg_short_name')) {
+   function sg_short_name($name) {
+      return preg_replace('/\s*-\s*[\d\.]+\s*$/', '', $name);
+   }
+}
+if (!function_exists('sg_cat_icon')) {
+   function sg_cat_icon($name) {
+      $n = mb_strtolower($name, 'UTF-8');
+      if (strpos($n, 'seguidor') !== false) return 'fa-users';
+      if (strpos($n, 'curtida') !== false) return 'fa-heart';
+      if (strpos($n, 'visualiz') !== false) return 'fa-eye';
+      if (strpos($n, 'coment') !== false) return 'fa-comment';
+      return 'fa-bolt';
+   }
+}
+usort($categories, function($a, $b) { return $a->sort - $b->sort; });
+?>
+<main class="tg-pkg">
+   <!--==Hero da rede====================================-->
    <section id="search-banner">
-      <!--bg
-         <img alt="bg" class="bg-1" src="https://cdn3d.iconscout.com/3d/free/thumb/free-logotipo-instagram-5476192-4602443.png?f=webp">
-         <img alt="bg-2" class="bg-2" src="https://cdn3d.iconscout.com/3d/premium/thumb/message-notification-3d-illustration-download-in-png-blend-fbx-gltf-file-formats--love-heart-devices-pack-communication-illustrations-3337310@0.png?f=webp">
-         --------->
-      <!--text------->
-      <div class="search-banner-text">
-         <span>
-            Comprar Seguidores <br> & Curtidas no  seu <br><span class="rotate"> <?php echo strip_tags($category->name); ?> <i class="fa-brands <?php echo strip_tags($category->image); ?>"></i></span>
-            <!-- <img src="https://images.emojiterra.com/google/noto-emoji/animated-emoji/1f929.gif"> -->
-         </span>
-         <?php echo html_entity_decode($category->desc); ?>
-         <!--search-box------>
-         <div class="btns-options">
-            <?php
-               // Ordenar as categorias pela propriedade 'posicao'
-               usort($categories, function($a, $b) {
-               return $a->sort - $b->sort; // Ordena pela propriedade 'posicao' em ordem crescente
-               });
-               ?>
-            <?php if (!empty($categories)) { ?>
-            <?php foreach ($categories as $category) { ?>
-            <?php if ($category->status != 0) { ?>
-            <div  class="search-box"><a class="search-btn" href="#cate-<?php echo strip_tags($category->id); ?>" value="Compra">Compra  <?php echo strip_tags($category->name); ?></a></div>
-            <?php } ?>
-            <?php } ?>
-            <?php } else { ?>
-            <p>Nenhuma categoria encontrada.</p>
-            <?php } ?>
+      <div class="sg-hero">
+         <span class="sg-hero__badge"><span class="sg-dot"></span> Pagamento via Pix</span>
+         <h1 class="sg-hero__title">
+            Serviços para
+            <span class="rotate"><?php echo strip_tags($category->name); ?> <i class="fa-brands <?php echo strip_tags($category->image); ?>"></i></span>
+         </h1>
+         <p class="sg-hero__lead">Escolha a categoria, veja a quantidade exata e o preço real de cada pacote e conclua a compra em poucos passos. Você acompanha o pedido pelo e-mail.</p>
+         <div class="sg-hero__cta">
+            <a href="#categorias" class="sg-btn sg-btn--lg">
+               Ver pacotes
+               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </a>
+            <button type="button" class="sg-btn sg-btn--lg sg-btn--ghost" data-tg-sheet-open="tgNetworkSheet">
+               Trocar rede social
+            </button>
          </div>
          <div class="items-2">
             <div class="item-2">
@@ -48,8 +64,7 @@
                      <path d="m3.205 5.72a.66.66 0 0 0 -.91.956l1.475 1.406a.66.66 0 0 0 .894.016l4.43-3.938a.66.66 0 1 0 -.878-.987l-3.974 3.534z" fill="#fff"></path>
                   </g>
                </svg>
-               <p>100% Seguro e Sigiloso
-               </p>
+               <p>100% Seguro e Sigiloso</p>
             </div>
             <div class="item-2">
                <svg height="18" viewBox="0 0 11 11" width="18" xmlns="http://www.w3.org/2000/svg">
@@ -58,137 +73,47 @@
                      <path d="m3.205 5.72a.66.66 0 0 0 -.91.956l1.475 1.406a.66.66 0 0 0 .894.016l4.43-3.938a.66.66 0 1 0 -.878-.987l-3.974 3.534z" fill="#fff"></path>
                   </g>
                </svg>
-               <p>Não Precisa Seguir Ninguém
-               </p>
+               <p>Não Precisa Seguir Ninguém</p>
             </div>
          </div>
+         <?php if (!empty($category->desc)) { ?><div class="sg-hero__desc"><?php echo html_entity_decode($category->desc); ?></div><?php } ?>
       </div>
    </section>
-   <!--==category=========================================-->
-   <?php
-      // Ordenar as categorias pela propriedade 'posicao'
-      usort($categories, function($a, $b) {
-          return $a->sort - $b->sort; // Ordena pela propriedade 'posicao' em ordem crescente
-      });
-      ?>
-   <?php foreach ($categories as $category) { ?>
-   <?php if ($category->status == 0) continue; ?>
-   <!-- Título da Categoria -->
-   <section class="category" id="cate-<?php echo strip_tags($category->id); ?>">
-      <div class="category-heading">
-         <div class="">
-            <h2 class=""><?php echo strip_tags($category->name); ?></h2>
-            <?php echo html_entity_decode($category->desc); ?>
-         </div>
-         <div class="temp">
-            <span>
-            <img src="https://images.emojiterra.com/google/noto-emoji/animated-emoji/1f6a8.gif" style="width: 50px; height: 50px;">
-            <span class="time-promo">08:00:00</span>
-            </span>
-         </div>
+   <!--==Categorias======================================-->
+   <section class="sg-shop" id="categorias">
+      <div class="sg-section-head">
+         <p class="sg-eyebrow">Passo 1</p>
+         <h2 class="sg-h2">Escolha a categoria</h2>
+         <p class="sg-body">Toque em uma categoria para abrir a lista de pacotes. Cada serviço mostra a quantidade, o preço e as condições reais — sem pedir a sua senha.</p>
       </div>
-      <div class="category-container">
-         <?php if (!empty($services_by_category[$category->id])) { ?>
-         <?php 
-            $service_count = 0; // Contador para limitar o número de serviços exibidos
-            ?>
-         <?php foreach ($services_by_category[$category->id] as $service) { ?>
-         <?php if ($service_count >= 9) break; ?>
-         <!-- Caixa de Serviço -->
-         <form 
-            class="category-box <?php echo ($service_count == 0) ? 'card-toast toast-light-purple' : (!empty($service->discount) ? 'card-toast' : ''); ?>" 
-            <?php echo ($service_count == 0) ? 'data-card-toast-text="Mais Vendido"' : (!empty($service->discount) ? 'data-card-toast-text="' . strip_tags($service->discount) . '% de Desconto"' : ''); ?> 
-            action="<?php echo cn('checkout'); ?>" method="POST">
-            <input type="hidden" name="<?php echo strip_tags($this->security->get_csrf_token_name()); ?>" value="<?php echo strip_tags($this->security->get_csrf_hash()); ?>">
-            <input type="hidden" name="item_id" value="<?php echo strip_tags($service->id); ?>">
-            <button type="submit">
-               <h1><?php echo number_format(strip_tags($service->quantity), 0, ',', '.'); ?></h1>
-               <p><?php echo strip_tags($service->name); ?></p>
-               <span><?php if (!empty($service->discount)) { ?><s style="opacity:.55;font-size:.8em;">R$<?php echo number_format(strip_tags($service->price), 2, ',', '.'); ?></s> <?php } ?>R$<?php echo number_format(service_final_price($service->price, $service->discount), 2, ',', '.'); ?></span>
-            </button>
-         </form>
-         <?php 
-            $service_count++;
-            ?>
+      <div class="tg-cat-grid">
+         <?php if (!empty($categories)) { ?>
+         <?php foreach ($categories as $cat) { ?>
+         <?php if ($cat->status == 0) continue; ?>
+         <?php $svc_list = isset($services_by_category[$cat->id]) ? $services_by_category[$cat->id] : array(); ?>
+         <?php $svc_list = array_slice($svc_list, 0, 9); ?>
+         <?php if (empty($svc_list)) continue; ?>
+         <button type="button" class="tg-cat" data-tg-sheet-open="drawer-cat-<?php echo strip_tags($cat->id); ?>">
+            <span class="tg-cat__icon" aria-hidden="true"><i class="fa-solid <?php echo sg_cat_icon($cat->name); ?>"></i></span>
+            <span class="tg-grow">
+               <span class="tg-cat__name"><?php echo strip_tags($cat->name); ?></span>
+               <span class="tg-cat__meta"><?php echo count($svc_list); ?> pacotes</span>
+            </span>
+            <span class="tg-cat__cta">Ver pacotes
+               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            </span>
+         </button>
          <?php } ?>
          <?php } else { ?>
-         <p>Nenhum serviço encontrado para esta categoria.</p>
+         <p>Nenhuma categoria encontrada.</p>
          <?php } ?>
       </div>
    </section>
-   <?php } ?>
-   <!--category-end----------------------------------->
-   <!--==Products====================================-->
-   <!---  <section class="category" id="pricing__section">
-      <div class="price__cards">
-         <div class="price__card bg__accent">
-            <div class="price__details">
-               <span>Métricas<img src="https://images.emojiterra.com/google/noto-emoji/animated-emoji/26a1.gif" width="35" weight="35"></span>
-               <p>Para seu perfil</p>
-               <ul>
-                 <li>Até 100k / 1M de Impressões</li>
-                 <li>Aumenta as métricas do seu perfil</li>
-                 <li>Melhora o engajamento com seu público</li>
-                 <li>Impulsiona a visibilidade do seu perfil</li>
-                 <li>Atrai mais seguidores reais</li>
-               </ul>
-            </div>
-            <hr>
-            <div class="price" id="premium">2,00</div>
-            <span></span>
-            <a href="#" class="btn bg__primary">Conferir</a>
-         </div>
-         <div class="price__card bg__accent" style="
-            background: var(--toast-background-color, radial-gradient(circle farthest-corner at 35% 90%, #fec564, transparent 50%), radial-gradient(circle farthest-corner at 0 140%, #fec564, transparent 50%), radial-gradient(ellipse farthest-corner at 0 -25%, #5258cf, transparent 50%), radial-gradient(ellipse farthest-corner at 20% -50%, #5258cf, transparent 50%), radial-gradient(ellipse farthest-corner at 100% 0, #893dc2, transparent 50%), radial-gradient(ellipse farthest-corner at 60% -20%, #893dc2, transparent 50%), radial-gradient(ellipse farthest-corner at 100% 100%, #d9317a, transparent), linear-gradient(#6559ca, #bc318f 30%, #e33f5f 50%, #f77638 70%, #fec66d 100%));
-            ">
-            <div class="price__details">
-               <span>Comentários<img src="https://media1.giphy.com/media/xmOMPI63SsyZyKz2Tx/giphy.gif" width="35" weight="35"></span>
-               <p>de Verificados</p>
-               <ul>
-                  <li>Até 50 / 150 Comentários reais</li>
-                  <li>Até 50 / 150 Curtidas reais</li>
-                  <li>Grande parte de perfis verificados</li>
-                  <li>Interações de influenciadores e famosos</li>
-                  <li>Mais métricas para o seu perfil</li>
-                  <li>Aumenta a interação e engajamento com seu conteúdo</li>
-               </ul>
-            </div>
-            <hr>
-            <div class="price" id="premium">190,00</div>
-            <span><i class="fa-solid fa-ban fa-shake" style="color: #ff0000;"></i>  Não fuciona: Políticos & Apostas</span>
-            <a href="<?php echo cn('checkout?ser_id=79'); ?>" class="btn bg__primary">Comprar</a>
-         </div>
-         <div class="price__card bg__accent card-toast toast-px25" data-card-toast-text="45% de desconto">
-            <div class="price__details">
-               <span>Verificado<img src="https://media1.giphy.com/media/xmOMPI63SsyZyKz2Tx/giphy.gif" width="35" weight="35"></span>
-               <p>comentários</p>
-               <ul>
-                  <li>Ate 50 / 150 Comentários reais,</li>
-                  <li>Grande parte de perfis verificados</li>
-                  <li>influenciadores &amp; famosos</li>
-                  <li>Mais metricas para seu perfil</li>
-               </ul>
-            </div>
-            <hr>
-            <div class="price" id="premium">180,00</div>
-            <span></span>
-            <a href="#" class="btn bg__primary">Compra</a>
-         </div>
-      </div>
-      </section>  -->
-   <!--==Clients===============================================-->
-   <section class="category" style="
-      display: flex;
-      align-items: center;
-      background: transparent;
-      margin-bottom: 140px;
-      ">
-      <!--heading---------------->
+   <!--==Dúvidas frequentes==============================-->
+   <section class="category" style="display: flex; align-items: center; background: transparent; margin-bottom: 140px;">
       <div class="client-heading">
-         <h3>Dúvidas frequentes
-         </h3>
+         <h3>Dúvidas frequentes</h3>
       </div>
-      <!--box-container---------->
       <div class="tabs">
       <?php if(!empty($faqs)) { ?>
     <?php foreach ($faqs as $key => $row) { ?>
@@ -201,15 +126,86 @@
                 <?php echo html_entity_decode($row->answer, ENT_QUOTES); ?>
             </div>
         </div>
-      
     <?php } ?>
 <?php } else { ?>
     <p>Nenhum FAQ encontrado.</p>
 <?php } ?>
   </div>
-
    </section>
-   <!--client-section-end---------->
-   <!--==Footer=============================================-->
 </main>
+<!--==Drawers das categorias + trocar de rede==========-->
+<div class="tg-overlay" aria-hidden="true"></div>
+<div class="tg-sheet tg-modal" id="tgNetworkSheet" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Escolher rede social">
+   <div class="tg-sheet__grip" aria-hidden="true"></div>
+   <div class="tg-sheet__head">
+      <div class="tg-grow">
+         <div class="tg-sheet__title">Escolha a rede social</div>
+         <div class="tg-sheet__sub">Todos os pacotes disponíveis para cada rede</div>
+      </div>
+      <button type="button" class="tg-sheet__close" data-tg-sheet-close aria-label="Fechar">
+         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+   </div>
+   <div class="tg-sheet__body">
+      <?php if (!empty($urls_slug)) { ?>
+      <?php foreach ($urls_slug as $net_row) { ?>
+      <a class="tg-network" href="<?php echo base_url($net_row->url_slug); ?>">
+         <span class="tg-network__head">
+            <i class="fa-brands <?php echo strip_tags($net_row->image); ?> tg-network__logo" aria-hidden="true"></i>
+            <span class="tg-grow"><span class="tg-network__name"><?php echo strip_tags($net_row->name); ?></span></span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+         </span>
+      </a>
+      <?php } ?>
+      <?php } ?>
+   </div>
+</div>
+<?php if (!empty($categories)) { ?>
+<?php foreach ($categories as $cat) { ?>
+<?php if ($cat->status == 0) continue; ?>
+<?php $svc_list = isset($services_by_category[$cat->id]) ? $services_by_category[$cat->id] : array(); ?>
+<?php $svc_list = array_slice($svc_list, 0, 9); ?>
+<?php if (empty($svc_list)) continue; ?>
+<div class="tg-sheet tg-modal" id="drawer-cat-<?php echo strip_tags($cat->id); ?>" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="drawer-title-<?php echo strip_tags($cat->id); ?>">
+   <div class="tg-sheet__grip" aria-hidden="true"></div>
+   <div class="tg-sheet__head">
+      <div class="tg-grow">
+         <div class="tg-sheet__title" id="drawer-title-<?php echo strip_tags($cat->id); ?>"><?php echo strip_tags($cat->name); ?></div>
+         <div class="tg-sheet__sub"><?php echo count($svc_list); ?> pacotes disponíveis</div>
+      </div>
+      <button type="button" class="tg-sheet__close" data-tg-sheet-close aria-label="Fechar">
+         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+   </div>
+   <div class="tg-sheet__body">
+      <?php foreach ($svc_list as $idx => $service) { ?>
+      <?php $final = service_final_price($service->price, $service->discount); ?>
+      <form action="<?php echo cn('checkout'); ?>" method="POST" class="tg-service">
+         <input type="hidden" name="<?php echo strip_tags($this->security->get_csrf_token_name()); ?>" value="<?php echo strip_tags($this->security->get_csrf_hash()); ?>">
+         <input type="hidden" name="item_id" value="<?php echo strip_tags($service->id); ?>">
+         <div class="tg-service__head">
+            <div class="tg-grow">
+               <div class="tg-service__name"><?php echo strip_tags(sg_short_name($service->name)); ?></div>
+               <?php if ($idx === 0) { ?><span class="sg-badge sg-badge--best">Mais vendido</span><?php } ?>
+               <?php if (!empty($service->discount)) { ?><span class="sg-badge sg-badge--off"><?php echo strip_tags($service->discount); ?>% OFF</span><?php } ?>
+            </div>
+            <span class="tg-service__qty"><?php echo number_format((float)$service->quantity, 0, ',', '.'); ?></span>
+         </div>
+         <div class="tg-service__tags">
+            <span class="tg-badge">Público: Brasil</span>
+            <span class="tg-badge">Sem senha</span>
+         </div>
+         <div class="tg-service__foot">
+            <div class="tg-service__price">
+               <span class="tg-service__price-label">Investimento</span>
+               <span class="tg-service__price-value"><?php if (!empty($service->discount)) { ?><s>R$ <?php echo number_format($service->price, 2, ',', '.'); ?></s> <?php } ?>R$ <?php echo number_format($final, 2, ',', '.'); ?></span>
+            </div>
+            <button type="submit" class="tg-btn">Comprar</button>
+         </div>
+      </form>
+      <?php } ?>
+   </div>
+</div>
+<?php } ?>
+<?php } ?>
 <?php echo Modules::run("package/footer"); ?>

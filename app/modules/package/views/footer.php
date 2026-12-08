@@ -65,5 +65,6 @@ console[_0x294373(0x181)](_0x294373(0x177), style),
 console[_0x294373(0x181)](_0x294373(0x174), style));
 </script>
       <?php echo htmlspecialchars_decode(get_option('embed_javascript', ''), ENT_QUOTES); ?>
+      <script type="text/javascript" src="<?php echo BASE; ?>assets/js/segueinstaa-catalog.js"></script>
    </body>
 </html>

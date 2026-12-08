@@ -26,6 +26,25 @@ class pergo extends MX_Controller {
         
         $urls_slug = $this->model->fetch('id, name, url_slug, image', $this->tb_social_network, ['status' => 1], 'sort', 'ASC');
         $faqs = $this->model->fetch('sort, answer, question', $this->tb_faqs, ['status' => 1]);
+
+        // Catálogo da home (estilo TurboGram): todas as redes, categorias e
+        // serviços (9 mais baratos por categoria, igual à vitrine atual).
+        $catalog_categories = $this->model->fetch('id, sncate_id, name, sort, desc, status', CATEGORIES, ['status' => 1], 'sncate_id', 'ASC');
+        if (!empty($catalog_categories)) {
+            usort($catalog_categories, function($a, $b) {
+                if ($a->sncate_id == $b->sncate_id) return $a->sort - $b->sort;
+                return $a->sncate_id - $b->sncate_id;
+            });
+        }
+        $catalog_services = array();
+        if (!empty($catalog_categories)) {
+            foreach ($catalog_categories as $catalog_category) {
+                $services = $this->model->fetch('*', SERVICES, ['cate_id' => $catalog_category->id], 'price', 'ASC');
+                if (!empty($services)) {
+                    $catalog_services[$catalog_category->id] = array_slice($services, 0, 9);
+                }
+            }
+        }
         
 
 
@@ -36,6 +55,8 @@ class pergo extends MX_Controller {
              $data['urls_slug'] = $urls_slug;
               $data['faqs'] = $faqs;
         }
+        $data['catalog_categories'] = isset($catalog_categories) ? $catalog_categories : array();
+        $data['catalog_services'] = isset($catalog_services) ? $catalog_services : array();
         $this->template->build('index', $data);
     }
 
