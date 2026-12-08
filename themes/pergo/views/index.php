@@ -69,7 +69,7 @@ if (!empty($urls_slug)) {
          <span class="sg-flow-sep">›</span>
          <div class="sg-flow-step"><b>2</b><span>Escolha o pacote</span></div>
          <span class="sg-flow-sep">›</span>
-         <div class="sg-flow-step"><b>3</b><span>Pague via Pix</span></div>
+         <div class="sg-flow-step"><b>3</b><span>Pague no PIX</span></div>
       </div>
       <div class="sg-step1">
          <span class="sg-step1__kicker">Passo 1 · Categorias</span>
