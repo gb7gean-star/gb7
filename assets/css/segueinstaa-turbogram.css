@@ -1534,6 +1534,8 @@ section.checkout-form .checkout-right-title{
   border-radius:12px!important;
   padding:0 18px;
   white-space:nowrap;
+  flex:0 0 auto;
+  width:auto;
 }
 .sg-coupon__apply:hover{ background:var(--sg-blue-700)!important; }
 .sg-coupon__apply:disabled{ opacity:.6; cursor:wait; }
@@ -1586,6 +1588,8 @@ section.checkout-form .checkout-right-title{
   border-radius:12px!important;
   padding:0 16px;
   white-space:nowrap;
+  flex:0 0 auto;
+  width:auto;
 }
 .sg-verify-btn:hover{ background:var(--sg-line)!important; }
 .sg-verify-btn:disabled{ opacity:.6; cursor:wait; }
