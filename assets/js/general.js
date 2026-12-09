@@ -1187,11 +1187,29 @@ $(document).ready(function() {
     // antes); entre pacotes, vira quantidade personalizada contínua —
     // número grande, campo digitado e total acompanham o arrastar, e
     // o total é confirmado no servidor ao soltar o slider.
+    //
+    // Correção 2026-12-09 (barra travada no celular): o arrastar por
+    // toque lia a coordenada errada. jQuery não copia `touches`
+    // para o evento e TouchEvent não tem `pageX` próprio, então o
+    // código antigo caía sempre em mouseX = 0: todo toque pulava a
+    // barra para o Min (100) e ela ficava presa lá — pior depois de
+    // digitar, porque o valor digitado era apagado junto. Agora a
+    // coordenada vem de originalEvent.touches[0].pageX no toque e
+    // de e.pageX no mouse.
     var dragCustomQty = null;
+    var draggingSlider = false;
+    function sliderEventPageX(e) {
+        var oe = e.originalEvent || e;
+        if (oe.touches && oe.touches.length) return oe.touches[0].pageX;
+        if (oe.changedTouches && oe.changedTouches.length) return oe.changedTouches[0].pageX;
+        if (typeof e.pageX === 'number') return e.pageX;
+        return 0;
+    }
     const handleMouseMove = function(e) {
         const sliderContainer = $('.slider-container');
         const containerWidth = sliderContainer.width();
-        const mouseX = e.pageX || (e.touches && e.touches[0] ? e.touches[0].pageX : 0);
+        if (!containerWidth) return;
+        const mouseX = sliderEventPageX(e);
         const percentage = Math.max(0, Math.min(1, (mouseX - sliderContainer.offset().left) / containerWidth));
 
         var qty = sliderPctToQty(percentage);
@@ -1230,21 +1248,39 @@ $(document).ready(function() {
         updateCouponTotal(currentPackage());
     };
 
-    $sliderThumb.on('mousedown touchstart', function(e) {
-        e.preventDefault();
+    // Fim do arrastar: desliga os ouvintes (o código antigo
+    // adicionava um novo ouvinte de mouseup/touchend a cada início
+    // de arrastar e nunca removia) e trata o cancelamento do toque
+    // (touchcancel), que antes deixava o arrastar ligado.
+    function handleDragEnd() {
+        $(document).off('mousemove touchmove', handleMouseMove);
+        $(document).off('mouseup touchend touchcancel', handleDragEnd);
+        $('.slider-container').removeClass('is-dragging');
+        draggingSlider = false;
+        // Ao soltar com quantidade personalizada, confirma o total
+        // no servidor (o valor exibido durante o arrastar é local).
+        if (dragCustomQty !== null) {
+            var q = dragCustomQty;
+            dragCustomQty = null;
+            fetchCustomQty(q);
+        }
+    }
+    function handleDragStart(e) {
+        if (draggingSlider) return;
+        if (e.cancelable) e.preventDefault();
+        draggingSlider = true;
+        // Sem transição durante o arrastar: com os 0.5s de CSS o
+        // botão ficava atrás do dedo e a barra parecia travada.
+        $('.slider-container').addClass('is-dragging');
+        handleMouseMove(e); // pula para onde o dedo/mouse tocou
         $(document).on('mousemove touchmove', handleMouseMove);
-
-        $(document).on('mouseup touchend', function() {
-            $(document).off('mousemove touchmove', handleMouseMove);
-            // Ao soltar com quantidade personalizada, confirma o total
-            // no servidor (o valor exibido durante o arrastar é local).
-            if (dragCustomQty !== null) {
-                var q = dragCustomQty;
-                dragCustomQty = null;
-                fetchCustomQty(q);
-            }
-        });
-    });
+        $(document).on('mouseup touchend touchcancel', handleDragEnd);
+    }
+    // O arrastar começa em qualquer ponto do trilho (não só no
+    // botão de 40px): no celular faz diferença para conseguir
+    // agarrar a barra. O botão está dentro do trilho, então um
+    // único ouvinte cobre os dois.
+    $(document).on('mousedown touchstart', '.slider-track', handleDragStart);
 });
 
 

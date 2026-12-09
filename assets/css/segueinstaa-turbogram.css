@@ -328,6 +328,13 @@ section.checkout-form .checkout-header .title strong{ color:var(--sg-blue)!impor
   background:var(--sg-blue)!important;
   box-shadow:0 6px 16px rgba(37,99,235,.45)!important;
 }
+/* Barra de quantidade no checkout: o arrastar por toque precisa
+   receber o gesto sem o navegador tentar rolar a página, e sem a
+   transição de 0.5s deixar o botão atrás do dedo (parecia travada). */
+.slider-track{ touch-action:none; user-select:none; -webkit-user-select:none; }
+.slider-thumb{ touch-action:none; }
+.slider-container.is-dragging .slider-fill,
+.slider-container.is-dragging .slider-thumb{ transition:none!important; }
 .checkout-form .custom-control-label{ color:var(--sg-ink-3); }
 .checkout-form .custom-control-label a{ color:var(--sg-blue)!important; }
 
