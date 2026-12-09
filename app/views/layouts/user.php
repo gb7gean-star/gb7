@@ -134,26 +134,11 @@
     <script src="<?php echo BASE; ?>assets/js/process.js"></script>
     <script src="<?php echo BASE; ?>assets/js/general.js?v=<?php echo @filemtime(FCPATH.'assets/js/general.js'); ?>"></script>
     
-    <script>
-      $(document).ready(function () {
-        $('#select-payments').selectize({
-            render: {
-                option: function (data, escape) {
-                    return '<div>' +
-                        '<span class="image"><img src="' + data.image + '" alt=""></span>' +
-                        '<span class="title">' + escape(data.text) + '</span>' +
-                        '</div>';
-                },
-                item: function (data, escape) {
-                    return '<div>' +
-                        '<span class="image"><img src="' + data.image + '" alt=""></span>' +
-                        escape(data.text) +
-                        '</div>';
-                }
-            }
-        });
-      });
-    </script>
+    <!-- Selectize NAO e mais aplicado no #select-payments: o metodo de
+         pagamento do checkout agora e escolhido pelos cartoes e vai num
+         input hidden. O init antigo criava um controle visivel duplicado
+         ("Pague via PIX") abaixo do cartao Pix. -->
+
     <?php
         if (segment('1') != 'admin') {
     ?>

@@ -298,20 +298,13 @@ i.fa-brands.icon-social {
                               </div>
                               <?php endif; ?>
                               <?php endif; ?>
-                              <select name="payment_method" id="select-payments" class="form-control custom-select" style="display:none;">
-                                 <?php
-                                    if (!empty($sg_pay_methods)) {
-                                      foreach ($sg_pay_methods as $row) {
-                                        $method_label = lang(get_option("is_name_".$row));
-                                        if ($row === 'balance') {
-                                          $method_label .= ' (' . affiliate_brl($user_balance) . ' disponível)';
-                                        }
-                                    ?>
-                                 <option value="<?php echo $row; ?>"<?php echo ($row === $sg_default_method) ? ' selected' : ''; ?>><?php echo strip_tags($method_label); ?></option>
-                                 <?php }}else{ ?>
-                                 <option value="empty">empty</option>
-                                 <?php } ?>
-                              </select>
+                              <!-- O método vai num input hidden: os cartões
+                                   acima sincronizam o valor dele. NÃO voltar
+                                   a usar <select> aqui: o layout (user.php)
+                                   aplicava Selectize no #select-payments e
+                                   ele criava um controle visível duplicado
+                                   abaixo do cartão Pix. -->
+                              <input type="hidden" name="payment_method" id="select-payments" value="<?php echo $sg_default_method; ?>">
                            </div>
                            <script>
                            document.addEventListener('DOMContentLoaded', function(){
