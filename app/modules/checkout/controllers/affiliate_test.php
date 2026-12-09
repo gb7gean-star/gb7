@@ -77,7 +77,10 @@ class affiliate_test extends MX_Controller {
 			$debit = $this->db->affected_rows();
 			$this->db->insert(AFFILIATE_LEDGER, array(
 				'uid' => $uid, 'type' => 'debit', 'amount' => -$amount,
-				'transaction_id' => $ref, 'description' => 'sim', 'created' => NOW,
+				'transaction_id' => $ref,
+				// Descricao EXATA do fluxo real (nome do servico com emojis).
+				'description' => 'Compra com saldo — Visualizações em Reels (Ajuda na recomendação) | ⭐ | 💧 | ⚡️ - 100',
+				'created' => NOW,
 			));
 			$ledger_err = $this->db->error();
 			$max_tx = $this->db->select('MAX(id) as max_id')->from(TRANSACTION_LOGS)->get()->row();
