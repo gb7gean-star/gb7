@@ -790,8 +790,7 @@ $(document).ready(function() {
     const $priceDisplay = $('#price');
     const $cardToast = $('.card-body.product-info.card-toast');
 
-    const numPackages = jsonProducts.length;
-    const intervalPercentage = numPackages > 1 ? 100 / (numPackages - 1) : 0;
+    const numPackages = jsonPackages.length;
 
     // Cupom de desconto: estado do cupom aplicado (validado no servidor).
     var appliedCoupon = null; // {code, type, value}
@@ -858,12 +857,31 @@ $(document).ready(function() {
         $('#custom-qty-total').text('');
         hideCustomError();
     }
-    function customSliderPosition(qty) {
+    // Escala do slider: linear sobre a quantidade, do menor ao maior
+    // pacote do grupo (os pacotes são espaçados de 200 em 200, então
+    // a posição de cada pacote é a mesma de antes). A mesma escala
+    // posiciona quantidades personalizadas e converte o arrastar em
+    // quantidade contínua.
+    function qtyToSliderPct(qty) {
         if (numPackages < 2) return 0;
         var minQ = jsonProducts[0].quantity, maxQ = jsonProducts[numPackages - 1].quantity;
         if (maxQ <= minQ) return 0;
         var pct = ((qty - minQ) / (maxQ - minQ)) * 100;
         return Math.max(0, Math.min(100, pct));
+    }
+    function sliderPctToQty(pct) {
+        var minQ = jsonProducts[0].quantity, maxQ = jsonProducts[numPackages - 1].quantity;
+        return Math.max(minQ, Math.min(maxQ, Math.round(minQ + pct * (maxQ - minQ))));
+    }
+    function customUnit() {
+        var b = customBlock();
+        if (!b.length) return 0;
+        return parseFloat(b.data('unit')) || 0;
+    }
+    function customLiveTotal(qty) {
+        var unit = customUnit();
+        if (unit <= 0) return 0;
+        return Math.max(0.01, Math.round(unit * qty * 100) / 100);
     }
     // Aplica o total validado pelo servidor (nunca o valor digitado).
     function applyCustomQty(data) {
@@ -875,7 +893,7 @@ $(document).ready(function() {
         if (baseIds) $itemIds.val(baseIds);
         $quantityDisplay.text(String(customQty.quantity).replace(/\B(?=(\d{3})+(?!\d))/g, "."));
         $('#custom-qty-total').text(formatBRL(customQty.total));
-        var pct = customSliderPosition(customQty.quantity);
+        var pct = qtyToSliderPct(customQty.quantity);
         $sliderFill.css('width', pct + '%');
         $sliderThumb.css('left', pct + '%');
         $('.tg-qty__opt').removeClass('is-active');
@@ -914,7 +932,7 @@ $(document).ready(function() {
         
         if (productIndex === -1) return;
 
-        const percentage = productIndex * intervalPercentage;
+        const percentage = qtyToSliderPct(quantity);
         $sliderFill.css('width', percentage + '%');
         $sliderThumb.css('left', percentage + '%');
         
@@ -1068,17 +1086,49 @@ $(document).ready(function() {
         });
     });
 
+    // Arrastar o slider: perto de um pacote fixo, gruda nele (como
+    // antes); entre pacotes, vira quantidade personalizada contínua —
+    // número grande, campo digitado e total acompanham o arrastar, e
+    // o total é confirmado no servidor ao soltar o slider.
+    var dragCustomQty = null;
     const handleMouseMove = function(e) {
         const sliderContainer = $('.slider-container');
         const containerWidth = sliderContainer.width();
-        const mouseX = e.pageX || e.touches[0].pageX; 
+        const mouseX = e.pageX || (e.touches && e.touches[0] ? e.touches[0].pageX : 0);
         const percentage = Math.max(0, Math.min(1, (mouseX - sliderContainer.offset().left) / containerWidth));
 
-        const quantityIndex = Math.round(percentage * (numPackages - 1));
-        if (quantityIndex >= 0 && quantityIndex < numPackages) {
-            const selectedQuantity = jsonProducts[quantityIndex].quantity;
-            updateSliderByQuantity(selectedQuantity);
+        var qty = sliderPctToQty(percentage);
+        var range = jsonProducts[numPackages - 1].quantity - jsonProducts[0].quantity;
+        var snapTol = Math.max(20, range * 0.02);
+        var nearest = null, nearestDiff = Infinity;
+        jsonProducts.forEach(function(p) {
+            var d = Math.abs(qty - p.quantity);
+            if (d < nearestDiff) { nearestDiff = d; nearest = p; }
+        });
+        if (nearest && nearestDiff <= snapTol) {
+            dragCustomQty = null;
+            updateSliderByQuantity(nearest.quantity);
+            return;
         }
+        if (customUnit() <= 0) {
+            dragCustomQty = null;
+            if (nearest) updateSliderByQuantity(nearest.quantity);
+            return;
+        }
+        dragCustomQty = qty;
+        customQty = {quantity: qty, total: customLiveTotal(qty), unit: customUnit()};
+        $('#custom_quantity').val(qty);
+        var baseIds = customBlock().data('base-ids');
+        if (baseIds) $itemIds.val(baseIds);
+        var $ci = customInput();
+        if ($ci.length) $ci.val(qty);
+        $quantityDisplay.text(String(qty).replace(/\B(?=(\d{3})+(?!\d))/g, "."));
+        $('#custom-qty-total').text(formatBRL(customQty.total));
+        $sliderFill.css('width', (percentage * 100) + '%');
+        $sliderThumb.css('left', (percentage * 100) + '%');
+        $('.tg-qty__opt').removeClass('is-active');
+        hideCustomError();
+        updateCouponTotal(currentPackage());
     };
 
     $sliderThumb.on('mousedown touchstart', function(e) {
@@ -1087,6 +1137,13 @@ $(document).ready(function() {
 
         $(document).on('mouseup touchend', function() {
             $(document).off('mousemove touchmove', handleMouseMove);
+            // Ao soltar com quantidade personalizada, confirma o total
+            // no servidor (o valor exibido durante o arrastar é local).
+            if (dragCustomQty !== null) {
+                var q = dragCustomQty;
+                dragCustomQty = null;
+                fetchCustomQty(q);
+            }
         });
     });
 });
