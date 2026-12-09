@@ -1730,4 +1730,24 @@ section.checkout-form .checkout-right-title{
   .sg-aff__title{ font-size:24px; }
   .sg-aff__stat-num{ font-size:26px; }
   .sg-aff__how-grid{ grid-template-columns:1fr 1fr; }
+  /* Link empilhado: no celular o input e o botão não cabem lado a lado
+     (o botão cobria o link e ficava mais alto que o campo). */
+  .sg-aff__link-card .input-group{ flex-direction:column; }
+  .sg-aff__link-card .input-group > .form-control{ flex:0 0 auto; width:100%; border-radius:10px!important; }
+  .sg-aff__link-card .input-group-append{ width:100%; margin:10px 0 0!important; }
+  .sg-aff__link-card .input-group-append .btn{ width:100%; border-radius:10px!important; }
+  /* Tabelas: colunas sem quebrar (cabecalho nao vira 3 linhas) e rolagem
+     suave dentro do card; a linha de "nenhum registro" continua quebrando. */
+  .sg-aff__card .table-responsive{ -webkit-overflow-scrolling:touch; }
+  .sg-aff__card .table th, .sg-aff__card .table td{ white-space:nowrap; }
+  .sg-aff__card .table td.text-center{ white-space:normal; }
+}
+@media (max-width: 576px){
+  /* Passos em 1 coluna no celular: em 2 colunas cada card ficava
+     estreito demais e o texto cortado na borda da tela. */
+  .sg-aff__how-grid{ grid-template-columns:1fr; }
+  .sg-aff__how-step{ display:flex; gap:12px; align-items:flex-start; }
+  .sg-aff__how-num{ flex:0 0 auto; margin-bottom:0; }
+  .sg-aff__stat .card-body{ padding:16px 8px; }
+  .sg-aff__stat-num{ font-size:24px; }
 }

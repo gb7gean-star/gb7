@@ -131,10 +131,14 @@
               <div class="card sg-aff__stat sg-aff__stat--balance"><div class="card-body text-center">
                 <div class="sg-aff__stat-num sg-aff__stat-num--blue"><?php echo affiliate_brl($dashboard['user']->balance); ?></div>
                 <div class="text-muted">Saldo disponível</div>
-                <div style="margin-top:8px;"><a href="<?php echo cn(); ?>" class="btn btn-sm btn-primary">Usar saldo na loja</a></div>
               </div></div>
             </div>
           </div>
+
+          <!-- Botão fora dos cards: dentro do card de saldo ele deixava
+               o card mais alto e o vizinho ("Total ganho") com um vazio
+               enorme embaixo por causa do alinhamento da grade. -->
+          <a href="<?php echo cn(); ?>" class="btn btn-primary btn-block" style="margin-bottom:20px;">Usar saldo na loja</a>
 
           <div class="card client_form sg-aff__card" style="margin-bottom:20px;">
             <div class="card-header"><h3 class="card-title">Compras indicadas</h3></div>
