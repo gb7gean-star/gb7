@@ -36,8 +36,8 @@ class gb7store extends MX_Controller
             'stats'        => $this->model->get_stats(),
             'recent_orders' => $this->model->get_orders('', 10),
             'recent_logs'  => $this->model->get_logs(10),
-            'webhook_tg'   => cn('gb7store/webhook/telegram'),
-            'webhook_mp'   => cn('gb7store/webhook/mercadopago'),
+            'webhook_tg'   => cn('checkout/gb7store/telegram'),
+            'webhook_mp'   => cn('checkout/gb7store/mercadopago'),
             'bot_configured' => $this->model->bot_token() !== '',
         );
         $this->template->build('index', $data);
@@ -294,8 +294,8 @@ class gb7store extends MX_Controller
                 'mp_access_token'  => $this->model->get_setting('mp_access_token', ''),
                 'mp_webhook_secret' => $this->model->get_setting('mp_webhook_secret', ''),
             ),
-            'webhook_tg' => cn('gb7store/webhook/telegram'),
-            'webhook_mp' => cn('gb7store/webhook/mercadopago'),
+            'webhook_tg' => cn('checkout/gb7store/telegram'),
+            'webhook_mp' => cn('checkout/gb7store/mercadopago'),
         );
         $this->template->build('settings', $data);
     }

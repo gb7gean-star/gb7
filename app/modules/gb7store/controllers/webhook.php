@@ -7,11 +7,11 @@ require_once APPPATH . 'modules/gb7store/libraries/Gb7store_mp.php';
 /**
  * GB7 STORE — Webhooks públicos (sem login de admin).
  *
- * - telegram()    : POST /gb7store/webhook/telegram
+ * - telegram()    : POST /checkout/gb7store/telegram
  *   Recebe updates do bot. Valida o header X-Telegram-Bot-Api-Secret-Token
  *   quando o secret está configurado nas configurações da loja.
  *
- * - mercadopago() : POST /gb7store/webhook/mercadopago
+ * - mercadopago() : POST /checkout/gb7store/mercadopago
  *   Recebe notificações de pagamento. Valida a assinatura x-signature
  *   (HMAC-SHA256) quando o webhook secret está configurado e, sempre,
  *   confirma o pagamento consultando a API do Mercado Pago antes de
@@ -245,7 +245,7 @@ class webhook extends MX_Controller
             (float)$product->price,
             'GB7 STORE — ' . $product->name . ' (pedido #' . $order_id . ')',
             $external_reference,
-            cn('gb7store/webhook/mercadopago')
+            cn('checkout/gb7store/mercadopago')
         );
 
         if (empty($payment)) {

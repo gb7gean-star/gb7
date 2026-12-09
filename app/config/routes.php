@@ -76,6 +76,13 @@ $route['checkout/mercadopago/cron']                   = 'checkout/mercadopago/cr
 
 $route['checkout/efibank/webhook']                = 'checkout/efibank/webhook';
 
+// GB7 STORE — webhooks públicos roteados por /checkout/ porque o
+// MX_Controller original redireciona visitantes sem login para a home
+// em qualquer controller fora da lista pública, exceto os segmentos
+// "cron" e "checkout" (mesmo padrão dos webhooks existentes do painel).
+$route['checkout/gb7store/telegram']              = 'gb7store/webhook/telegram';
+$route['checkout/gb7store/mercadopago']           = 'gb7store/webhook/mercadopago';
+
 $route['/checkout/success/([a-z0-9]{32})']            = 'checkout/success';
 
 $route['payment/([a-z0-9]{32})']                = 'payment/index';

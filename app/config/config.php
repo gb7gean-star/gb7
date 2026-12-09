@@ -462,11 +462,11 @@ if (stripos($_SERVER["REQUEST_URI"],'checkout/efibank/webhook') !== FALSE ) {
 	$config['csrf_protection'] 	= FALSE;
 }
 
-if (stripos($_SERVER["REQUEST_URI"],'gb7store/webhook/telegram') !== FALSE ) {
+if (stripos($_SERVER["REQUEST_URI"],'checkout/gb7store/telegram') !== FALSE ) {
 	$config['csrf_protection'] 	= FALSE;
 }
 
-if (stripos($_SERVER["REQUEST_URI"],'gb7store/webhook/mercadopago') !== FALSE ) {
+if (stripos($_SERVER["REQUEST_URI"],'checkout/gb7store/mercadopago') !== FALSE ) {
 	$config['csrf_protection'] 	= FALSE;
 }
 
