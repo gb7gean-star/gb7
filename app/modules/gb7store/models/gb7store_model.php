@@ -1,0 +1,323 @@
+<?php
+defined('BASEPATH') OR exit('No direct script access allowed');
+
+require_once APPPATH . 'modules/gb7store/libraries/Gb7store_telegram.php';
+
+/**
+ * GB7 STORE — Model (tabelas gb7store_*).
+ *
+ * As tabelas novas usam AUTO_INCREMENT (TiDB suporta) e a coluna `ids`
+ * (md5) segue o padrão do painel para URLs públicas.
+ */
+class gb7store_model extends MY_Model
+{
+    public $tb_products = 'gb7store_products';
+    public $tb_files    = 'gb7store_files';
+    public $tb_orders   = 'gb7store_orders';
+    public $tb_settings = 'gb7store_settings';
+    public $tb_logs     = 'gb7store_logs';
+
+    /* ---------------- Configurações ---------------- */
+
+    public function get_setting($key, $default = '')
+    {
+        $row = $this->get('value', $this->tb_settings, array('key' => $key));
+        if (empty($row)) {
+            return $default;
+        }
+        return $row->value;
+    }
+
+    public function set_setting($key, $value)
+    {
+        $row = $this->get('id', $this->tb_settings, array('key' => $key));
+        $data = array('key' => $key, 'value' => $value, 'changed' => NOW);
+        if (empty($row)) {
+            $this->db->insert($this->tb_settings, $data);
+        } else {
+            $this->db->update($this->tb_settings, $data, array('id' => $row->id));
+        }
+    }
+
+    /** Access Token do MP: o da loja tem prioridade; sem ele, usa o do painel SMM. */
+    public function mp_access_token()
+    {
+        $token = trim((string)$this->get_setting('mp_access_token', ''));
+        if ($token !== '') {
+            return $token;
+        }
+        return trim((string)get_option('mercadopago_access_token', ''));
+    }
+
+    public function bot_token()
+    {
+        return trim((string)$this->get_setting('bot_token', ''));
+    }
+
+    /* ---------------- Logs ---------------- */
+
+    public function log($type, $message, $data = null)
+    {
+        $data_str = null;
+        if ($data !== null) {
+            $data_str = is_string($data) ? $data : json_encode($data);
+            if (strlen($data_str) > 4000) {
+                $data_str = substr($data_str, 0, 4000);
+            }
+        }
+        $this->db->insert($this->tb_logs, array(
+            'type'    => substr((string)$type, 0, 50),
+            'message' => (string)$message,
+            'data'    => $data_str,
+            'created' => NOW,
+        ));
+    }
+
+    public function get_logs($limit = 100)
+    {
+        $this->db->select('*');
+        $this->db->from($this->tb_logs);
+        $this->db->order_by('id', 'DESC');
+        $this->db->limit((int)$limit);
+        return $this->db->get()->result();
+    }
+
+    /* ---------------- Produtos ---------------- */
+
+    public function get_products($active_only = false)
+    {
+        $this->db->select('p.*, (SELECT COUNT(*) FROM ' . $this->tb_files . ' f WHERE f.product_id = p.id) AS has_file');
+        $this->db->from($this->tb_products . ' p');
+        if ($active_only) {
+            $this->db->where('p.status', 1);
+        }
+        $this->db->order_by('p.created', 'DESC');
+        return $this->db->get()->result();
+    }
+
+    public function get_product($id_or_ids)
+    {
+        $this->db->select('*');
+        $this->db->from($this->tb_products);
+        if (ctype_digit((string)$id_or_ids)) {
+            $this->db->where('id', (int)$id_or_ids);
+        } else {
+            $this->db->where('ids', $id_or_ids);
+        }
+        return $this->db->get()->row();
+    }
+
+    public function get_product_file($product_id)
+    {
+        $this->db->select('*');
+        $this->db->from($this->tb_files);
+        $this->db->where('product_id', (int)$product_id);
+        $this->db->order_by('id', 'DESC');
+        $this->db->limit(1);
+        return $this->db->get()->row();
+    }
+
+    public function save_product_file($product_id, $original_name, $mime, $size, $data)
+    {
+        $this->db->delete($this->tb_files, array('product_id' => (int)$product_id));
+        $this->db->insert($this->tb_files, array(
+            'product_id'    => (int)$product_id,
+            'original_name' => $original_name,
+            'mime'          => $mime,
+            'size'          => (int)$size,
+            'data'          => $data,
+            'created'       => NOW,
+        ));
+        return $this->db->insert_id();
+    }
+
+    /* ---------------- Pedidos ---------------- */
+
+    public function create_order($data)
+    {
+        $data['ids'] = ids();
+        $data['status'] = 'pending';
+        $data['created'] = NOW;
+        $data['changed'] = NOW;
+        $this->db->insert($this->tb_orders, $data);
+        return $this->db->insert_id();
+    }
+
+    public function get_order($order_id)
+    {
+        $this->db->select('o.*, p.name AS product_name, p.type AS product_type, p.content AS product_content');
+        $this->db->from($this->tb_orders . ' o');
+        $this->db->join($this->tb_products . ' p', 'p.id = o.product_id', 'left');
+        $this->db->where('o.id', (int)$order_id);
+        return $this->db->get()->row();
+    }
+
+    public function get_order_by_ref($external_reference)
+    {
+        $this->db->select('o.*, p.name AS product_name, p.type AS product_type, p.content AS product_content');
+        $this->db->from($this->tb_orders . ' o');
+        $this->db->join($this->tb_products . ' p', 'p.id = o.product_id', 'left');
+        $this->db->where('o.mp_external_reference', $external_reference);
+        return $this->db->get()->row();
+    }
+
+    public function get_order_by_mp_payment($mp_payment_id)
+    {
+        $this->db->select('o.*, p.name AS product_name, p.type AS product_type, p.content AS product_content');
+        $this->db->from($this->tb_orders . ' o');
+        $this->db->join($this->tb_products . ' p', 'p.id = o.product_id', 'left');
+        $this->db->where('o.mp_payment_id', $mp_payment_id);
+        return $this->db->get()->row();
+    }
+
+    public function update_order($order_id, $data)
+    {
+        $data['changed'] = NOW;
+        $this->db->update($this->tb_orders, $data, array('id' => (int)$order_id));
+        return $this->db->affected_rows();
+    }
+
+    public function get_orders($status = '', $limit = 50)
+    {
+        $this->db->select('o.*, p.name AS product_name');
+        $this->db->from($this->tb_orders . ' o');
+        $this->db->join($this->tb_products . ' p', 'p.id = o.product_id', 'left');
+        if ($status !== '') {
+            $this->db->where('o.status', $status);
+        }
+        $this->db->order_by('o.id', 'DESC');
+        $this->db->limit((int)$limit);
+        return $this->db->get()->result();
+    }
+
+    public function get_stats()
+    {
+        $stats = array(
+            'revenue'       => 0,
+            'total_orders'  => 0,
+            'pending'       => 0,
+            'approved'      => 0,
+            'delivered'     => 0,
+            'products'      => 0,
+        );
+
+        $row = $this->db->select("COALESCE(SUM(amount),0) AS total")
+            ->from($this->tb_orders)
+            ->where_in('status', array('approved', 'delivered'))
+            ->get()->row();
+        if (!empty($row)) $stats['revenue'] = (float)$row->total;
+
+        $row = $this->db->select('COUNT(*) AS total')->from($this->tb_orders)->get()->row();
+        if (!empty($row)) $stats['total_orders'] = (int)$row->total;
+
+        $rows = $this->db->select('status, COUNT(*) AS total')->from($this->tb_orders)->group_by('status')->get()->result();
+        foreach ($rows as $r) {
+            if (isset($stats[$r->status])) $stats[$r->status] = (int)$r->total;
+        }
+
+        $row = $this->db->select('COUNT(*) AS total')->from($this->tb_products)->get()->row();
+        if (!empty($row)) $stats['products'] = (int)$row->total;
+
+        return $stats;
+    }
+
+    /** Baixa o estoque de forma atômica. Retorna false se não há estoque. */
+    public function decrement_stock($product_id)
+    {
+        $product = $this->get_product($product_id);
+        if (empty($product) || $product->stock === null) {
+            return true; // estoque ilimitado
+        }
+        $this->db->set('stock', 'stock - 1', false);
+        $this->db->where('id', (int)$product_id);
+        $this->db->where('stock >', 0);
+        $this->db->update($this->tb_products);
+        return $this->db->affected_rows() > 0;
+    }
+
+    /* ---------------- Entrega ---------------- */
+
+    /**
+     * Entrega o produto de um pedido aprovado ao comprador no Telegram.
+     *
+     * Idempotência: a entrega é "reivindicada" com um UPDATE atômico
+     * (status approved -> delivered). Se outro processo já entregou, o
+     * UPDATE não afeta nenhuma linha e nada é reenviado. Se o envio ao
+     * Telegram falhar, o pedido volta para "approved" para reenvio manual.
+     *
+     * Retorna array('ok' => bool, 'message' => string).
+     */
+    public function deliver_order($order_id)
+    {
+        $order = $this->get_order($order_id);
+        if (empty($order)) {
+            return array('ok' => false, 'message' => 'Pedido não encontrado');
+        }
+        if ($order->status === 'delivered') {
+            return array('ok' => true, 'message' => 'Pedido já entregue');
+        }
+        if ($order->status !== 'approved') {
+            return array('ok' => false, 'message' => 'Pedido com status "' . $order->status . '" — só pedidos aprovados podem ser entregues');
+        }
+
+        // Reivindicação atômica da entrega.
+        $this->db->set('status', 'delivered');
+        $this->db->set('delivered_at', NOW);
+        $this->db->set('changed', NOW);
+        $this->db->where('id', (int)$order_id);
+        $this->db->where('status', 'approved');
+        $this->db->update($this->tb_orders);
+        if ($this->db->affected_rows() === 0) {
+            return array('ok' => true, 'message' => 'Pedido já entregue por outro processo');
+        }
+
+        $token = $this->bot_token();
+        if ($token === '') {
+            $this->revert_delivery_claim($order_id);
+            return array('ok' => false, 'message' => 'Token do bot não configurado');
+        }
+
+        $tg = new Gb7store_telegram($token);
+        $chat_id = $order->telegram_user_id;
+        $product_name = !empty($order->product_name) ? $order->product_name : ('Produto #' . $order->product_id);
+        $result = null;
+
+        if ($order->product_type === 'file') {
+            $file = $this->get_product_file($order->product_id);
+            if (empty($file)) {
+                $this->revert_delivery_claim($order_id);
+                $this->log('delivery_error', 'Pedido #' . $order_id . ': produto sem arquivo cadastrado', null);
+                return array('ok' => false, 'message' => 'Produto sem arquivo cadastrado');
+            }
+            $tmp = tempnam(sys_get_temp_dir(), 'gb7store_');
+            file_put_contents($tmp, $file->data);
+            $result = $tg->send_document($chat_id, $tmp, $file->original_name, $file->mime, '✅ Pagamento aprovado! Aqui está o seu produto: ' . $product_name);
+            @unlink($tmp);
+        } else {
+            $content = !empty($order->product_content) ? $order->product_content : '';
+            $label = ($order->product_type === 'link') ? 'Link de acesso' : 'Seu produto';
+            $text = "✅ Pagamento aprovado!\n\n📦 " . $product_name . "\n\n" . $label . ":\n" . $content . "\n\nObrigado pela compra! 🙏";
+            $result = $tg->send_message($chat_id, $text);
+        }
+
+        if (empty($result['ok'])) {
+            $this->revert_delivery_claim($order_id);
+            $err = isset($result['description']) ? $result['description'] : (isset($result['error']) ? $result['error'] : 'erro desconhecido');
+            $this->log('delivery_error', 'Pedido #' . $order_id . ': falha ao enviar no Telegram — ' . $err, null);
+            return array('ok' => false, 'message' => 'Falha ao enviar no Telegram: ' . $err);
+        }
+
+        $this->log('delivery', 'Pedido #' . $order_id . ' entregue no Telegram (' . $product_name . ')', null);
+        return array('ok' => true, 'message' => 'Produto entregue');
+    }
+
+    private function revert_delivery_claim($order_id)
+    {
+        $this->db->set('status', 'approved');
+        $this->db->set('delivered_at', null);
+        $this->db->set('changed', NOW);
+        $this->db->where('id', (int)$order_id);
+        $this->db->where('status', 'delivered');
+        $this->db->update($this->tb_orders);
+    }
+}

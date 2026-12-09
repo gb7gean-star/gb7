@@ -1,0 +1,158 @@
+<?php
+defined('BASEPATH') OR exit('No direct script access allowed');
+
+/**
+ * GB7 STORE — Cliente da API do Telegram (Bot API, via cURL).
+ *
+ * Uso: new Gb7store_telegram($token)
+ *
+ * Regras de segurança:
+ * - O token NUNCA aparece em logs, mensagens de erro ou respostas.
+ * - Timeouts curtos: falha de rede nunca pode travar o webhook.
+ */
+class Gb7store_telegram
+{
+    private $token;
+    private $api_base;
+
+    public function __construct($token = '')
+    {
+        $this->token = (string)$token;
+        $this->api_base = 'https://api.telegram.org/bot' . $this->token . '/';
+    }
+
+    public function has_token()
+    {
+        return $this->token !== '';
+    }
+
+    /**
+     * Chamada genérica à Bot API. $files = ['campo' => CURLFile].
+     * Retorna o array decodificado ou array('ok' => false, 'error' => ...).
+     */
+    public function api($method, $params = array(), $files = array())
+    {
+        if ($this->token === '') {
+            return array('ok' => false, 'error' => 'bot_token vazio');
+        }
+
+        $url = $this->api_base . $method;
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+
+        if (!empty($files)) {
+            $post = $params;
+            foreach ($files as $field => $file) {
+                $post[$field] = $file;
+            }
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $post);
+        } else {
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($params));
+            curl_setopt($ch, CURLOPT_HTTPHEADER, array('Content-Type: application/json'));
+        }
+
+        $response = curl_exec($ch);
+        $http_code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curl_error = curl_error($ch);
+        curl_close($ch);
+
+        if ($response === false || $curl_error !== '') {
+            return array('ok' => false, 'error' => 'curl: ' . $curl_error, 'http_code' => $http_code);
+        }
+
+        $decoded = json_decode($response, true);
+        if (!is_array($decoded)) {
+            return array('ok' => false, 'error' => 'resposta invalida do Telegram', 'http_code' => $http_code);
+        }
+        return $decoded;
+    }
+
+    public function send_message($chat_id, $text, $reply_markup = null)
+    {
+        $params = array('chat_id' => $chat_id, 'text' => $text);
+        if ($reply_markup !== null) {
+            $params['reply_markup'] = $reply_markup;
+        }
+        return $this->api('sendMessage', $params);
+    }
+
+    public function send_photo($chat_id, $file_path, $caption = null)
+    {
+        $params = array('chat_id' => $chat_id);
+        if ($caption !== null && $caption !== '') {
+            $params['caption'] = $caption;
+        }
+        $files = array('photo' => new CURLFile($file_path, 'image/png', 'qrcode.png'));
+        return $this->api('sendPhoto', $params, $files);
+    }
+
+    public function send_document($chat_id, $file_path, $filename, $mime = 'application/octet-stream', $caption = null)
+    {
+        $params = array('chat_id' => $chat_id);
+        if ($caption !== null && $caption !== '') {
+            $params['caption'] = $caption;
+        }
+        $files = array('document' => new CURLFile($file_path, $mime, $filename));
+        return $this->api('sendDocument', $params, $files);
+    }
+
+    public function answer_callback($callback_query_id, $text = null)
+    {
+        $params = array('callback_query_id' => $callback_query_id);
+        if ($text !== null && $text !== '') {
+            $params['text'] = $text;
+        }
+        return $this->api('answerCallbackQuery', $params);
+    }
+
+    public function edit_message_text($chat_id, $message_id, $text, $reply_markup = null)
+    {
+        $params = array(
+            'chat_id'    => $chat_id,
+            'message_id' => $message_id,
+            'text'       => $text,
+        );
+        if ($reply_markup !== null) {
+            $params['reply_markup'] = $reply_markup;
+        }
+        return $this->api('editMessageText', $params);
+    }
+
+    public function set_webhook($url, $secret_token = '')
+    {
+        $params = array(
+            'url' => $url,
+            'allowed_updates' => array('message', 'callback_query'),
+        );
+        if ($secret_token !== '') {
+            $params['secret_token'] = $secret_token;
+        }
+        return $this->api('setWebhook', $params);
+    }
+
+    /** Teclado inline principal do bot. */
+    public static function main_menu_keyboard()
+    {
+        return array(
+            'inline_keyboard' => array(
+                array(array('text' => '🛍️ Catálogo', 'callback_data' => 'catalog')),
+                array(array('text' => '📦 Minhas compras', 'callback_data' => 'myorders')),
+                array(array('text' => '💬 Suporte', 'callback_data' => 'support')),
+            ),
+        );
+    }
+
+    /** Teclado com botão "Voltar ao menu". */
+    public static function back_menu_keyboard()
+    {
+        return array(
+            'inline_keyboard' => array(
+                array(array('text' => '⬅️ Voltar ao menu', 'callback_data' => 'menu')),
+            ),
+        );
+    }
+}

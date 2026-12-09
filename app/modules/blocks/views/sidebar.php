@@ -148,6 +148,17 @@
       </li>
 
       <li class="nav-item">
+        <a class="nav-link <?php if(segment(1) == 'gb7store') echo "active"; else echo ""; ?>" href="<?php echo cn('gb7store'); ?>" data-toggle="tooltip" data-placement="right" title="GB7 STORE - Loja de produtos digitais">
+          <span class="nav-icon">
+            <i class="icon fe fe-shopping-bag"></i>
+          </span>
+          <span class="nav-text">
+            GB7 STORE
+          </span>
+        </a>
+      </li>
+
+      <li class="nav-item">
         <a class="nav-link <?php if(segment(1) == 'provider' && segment(2) != 'bulk_add') echo "active"; else echo ""; ?>" href="<?php echo cn('provider'); ?>" data-toggle="tooltip" data-placement="right" title="<?php echo lang('Provider'); ?>">
           <span class="nav-icon">
             <i class="icon fe fe-share-2"></i>
