@@ -124,6 +124,22 @@
     function move(direction) {
       rail.scrollBy({ left: direction * cardStep(), behavior: reduceMotion ? 'auto' : 'smooth' });
     }
+    function snapRailToCard() {
+      // Encaixa no card mais próximo: em repouso nenhum card fica
+      // cortado na borda. As posições de encaixe são múltiplos de
+      // cardStep() (largura do card + gap), iguais às da seta e às do
+      // scroll-snap nativo — que não reage sozinho quando o arraste
+      // solta com o snap desligado durante o arrastar (is-dragging).
+      var max = rail.scrollWidth - rail.clientWidth;
+      if (max <= 2) return;
+      var step = cardStep();
+      if (step <= 0) return;
+      var target = Math.round(rail.scrollLeft / step) * step;
+      target = Math.max(0, Math.min(max, target));
+      if (Math.abs(target - rail.scrollLeft) > 1) {
+        rail.scrollTo({ left: target, behavior: reduceMotion ? 'auto' : 'smooth' });
+      }
+    }
     if (prev) prev.addEventListener('click', function () { move(-1); });
     if (next) next.addEventListener('click', function () { move(1); });
     rail.addEventListener('scroll', update, { passive: true });
@@ -138,6 +154,7 @@
     /* Roda do mouse sobre o trilho: rola na horizontal. Só assume a
        roda quando o trilho pode rolar nessa direção; no limite, a
        rolagem vertical passa para o sheet normalmente. */
+    var wheelSnapTimer = null;
     rail.addEventListener('wheel', function (e) {
       if (e.deltaX) return; // já é rolagem horizontal
       var max = rail.scrollWidth - rail.clientWidth;
@@ -146,6 +163,9 @@
       if ((goingRight && rail.scrollLeft >= max - 1) || (!goingRight && rail.scrollLeft <= 1)) return;
       e.preventDefault();
       rail.scrollLeft += e.deltaY;
+      // Ao fim da rolagem pela roda, encaixa no card mais próximo.
+      if (wheelSnapTimer) clearTimeout(wheelSnapTimer);
+      wheelSnapTimer = setTimeout(function () { if (!dragging) snapRailToCard(); }, 120);
     }, { passive: false });
 
     /* Arrastar com o mouse (desktop): segura e arrasta para rolar.
@@ -184,6 +204,9 @@
         captureId = null;
       }
       if (dragMoved) {
+        // Ao soltar, encaixa no card mais próximo (o snap nativo não
+        // reage sozinho quando volta a valer depois do arraste).
+        snapRailToCard();
         // O clique que fecha o arrastar chega logo depois; se não
         // chegar (soltou fora do trilho), limpa o sinalizador.
         setTimeout(function () { dragMoved = false; }, 250);

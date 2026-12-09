@@ -851,6 +851,7 @@ $(document).ready(function() {
     }
     function clearCustomQty() {
         customQty = null;
+        customFetchSeq++; // invalida resposta do servidor que ainda esteja a caminho
         $('#custom_quantity').val('');
         var $ci = customInput();
         if ($ci.length) $ci.val('');
@@ -896,6 +897,37 @@ $(document).ready(function() {
         if (unit <= 0) return 0;
         return Math.max(0.01, Math.round(unit * qty * 100) / 100);
     }
+    // Aplica a quantidade digitada na hora (cálculo local): número
+    // grande, total, card e slider acompanham cada tecla. O servidor
+    // confirma o preço em seguida (fetch com debounce); se divergir,
+    // applyCustomQty corrige os valores exibidos. Não toca no valor
+    // do campo (mexer nele durante a digitação move o cursor).
+    function applyCustomQtyLocal(qty) {
+        customQty = {quantity: qty, total: customLiveTotal(qty), unit: customUnit()};
+        $('#custom_quantity').val(qty);
+        var baseIds = customBlock().data('base-ids');
+        if (baseIds) $itemIds.val(baseIds);
+        $quantityDisplay.text(String(qty).replace(/\B(?=(\d{3})+(?!\d))/g, "."));
+        $('#custom-qty-total').text(formatBRL(customQty.total));
+        var pct = qtyToSliderPct(qty);
+        $sliderFill.css('width', pct + '%');
+        $sliderThumb.css('left', pct + '%');
+        $('.tg-qty__opt').removeClass('is-active');
+        renderCustomCard();
+        hideCustomError();
+        updateCouponTotal(currentPackage());
+    }
+    function customBounds() {
+        var b = customBlock();
+        return {
+            min: b.length ? (parseInt(b.data('min'), 10) || 1) : 1,
+            max: b.length ? (parseInt(b.data('max'), 10) || 0) : 0
+        };
+    }
+    // Contador de geração: cada tecla digitada (e cada fetch novo)
+    // invalida respostas do servidor de digitações anteriores, para
+    // uma resposta atrasada não sobrescrever o que o usuário já mudou.
+    var customFetchSeq = 0;
     // Aplica o total validado pelo servidor (nunca o valor digitado).
     function applyCustomQty(data) {
         customQty = {quantity: parseInt(data.quantity, 10), total: parseFloat(data.total), unit: parseFloat(data.unit)};
@@ -925,7 +957,12 @@ $(document).ready(function() {
             showCustomError('Digite uma quantidade válida (somente números).');
             return;
         }
+        var mySeq = ++customFetchSeq;
         $.post(PATH + '/checkout/ajax_custom_price', {token: token, item_ids: $itemIds.val(), custom_quantity: value}, function(_result) {
+            // Resposta de uma digitação antiga: o usuário já digitou
+            // outra quantidade (ou limpou / trocou de pacote) — ignora
+            // para não sobrescrever o estado atual.
+            if (mySeq !== customFetchSeq) return;
             if (is_json(_result)) _result = JSON.parse(_result);
             if (_result && _result.status === 'success') {
                 applyCustomQty(_result);
@@ -936,6 +973,7 @@ $(document).ready(function() {
                 showCustomError((_result && _result.message) ? _result.message : 'Quantidade inválida.');
             }
         }, 'json').fail(function() {
+            if (mySeq !== customFetchSeq) return;
             showCustomError('Não foi possível calcular o preço agora. Tente novamente.');
         });
     }
@@ -990,15 +1028,31 @@ $(document).ready(function() {
         if (!isNaN(qty)) updateSliderByQuantity(qty);
     });
 
-    // Quantidade personalizada: digitar recalcula o total no servidor.
+    // Quantidade personalizada: cada tecla já atualiza número grande,
+    // total, card e slider na hora (cálculo local); o servidor confirma
+    // o preço em seguida (debounce) e corrige se preciso. Enter/blur
+    // confirmam imediatamente, como antes.
     $(document).on('input', '#custom-qty-input', function() {
         var raw = $(this).val();
         clearTimeout(customTimer);
-        if (String(raw).trim() === '') {
+        customFetchSeq++; // invalida resposta do servidor de digitação anterior
+        var value = String(raw).trim();
+        if (value === '') {
             clearCustomQty();
             updateSliderByQuantity(currentPackage().quantity);
             return;
         }
+        if (!/^\d+$/.test(value)) {
+            showCustomError('Digite uma quantidade válida (somente números).');
+            return;
+        }
+        var qty = parseInt(value, 10);
+        var bounds = customBounds();
+        if (qty < bounds.min || qty > bounds.max) {
+            showCustomError('Quantidade de ' + bounds.min.toLocaleString('pt-BR') + ' a ' + bounds.max.toLocaleString('pt-BR') + '.');
+            return;
+        }
+        applyCustomQtyLocal(qty);
         customTimer = setTimeout(function() { fetchCustomQty(raw); }, 450);
     });
     $(document).on('change', '#custom-qty-input', function() {
