@@ -51,7 +51,10 @@ class customqty_test extends MX_Controller
             "amount" => 7.35, "status" => 0, "created" => NOW,
         ));
 
-        // save_order() como o webhook do MP faria.
+        // save_order() como o webhook do MP faria — com o envio ao
+        // Telegram SUPRIMIDO (nunca mandar notificação de teste ao
+        // Telegram real do Gean; ver telegram_helper.php).
+        $GLOBALS['tg_notify_suppressed'] = true;
         require_once "orders.php";
         $order = new orders();
         $ok = $order->save_order((object)array("transaction_id" => $ext));
@@ -75,6 +78,7 @@ class customqty_test extends MX_Controller
         ms(array(
             "status" => $ok ? "success" : "error",
             "save_order_return" => $ok,
+            "telegram_suppressed" => !empty($GLOBALS['tg_notify_suppressed']),
             "transaction_status_after" => !empty($tx) ? (int)$tx->status : null,
             "order" => $created,
         ));

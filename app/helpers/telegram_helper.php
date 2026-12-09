@@ -20,6 +20,14 @@ if (!function_exists('telegram_notify')) {
 			return false;
 		}
 
+		// Supressão em testes: o controlador de teste define
+		// $GLOBALS['tg_notify_suppressed'] = true antes de chamar
+		// save_order(), para nenhum teste chegar ao Telegram do Gean.
+		// Fora de testes essa global nunca existe: envio normal.
+		if (!empty($GLOBALS['tg_notify_suppressed'])) {
+			return false;
+		}
+
 		$token   = trim((string)get_option('telegram_bot_token', ''));
 		$chat_id = trim((string)get_option('telegram_chat_id', ''));
 
