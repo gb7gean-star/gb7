@@ -140,9 +140,14 @@ class webhook extends MX_Controller
             }
             $tmp = tempnam(sys_get_temp_dir(), 'gb7cover_');
             file_put_contents($tmp, $cover->data);
-            $tg->send_photo($chat_id, $tmp, $caption, $keyboard, $cover->mime, $cover->original_name);
+            $result = $tg->send_photo($chat_id, $tmp, $caption, $keyboard, $cover->mime, $cover->original_name);
             @unlink($tmp);
-            return;
+            if (!empty($result['ok'])) {
+                return;
+            }
+            // A foto falhou (ex.: erro do Telegram): registra e cai para o texto.
+            $desc = isset($result['description']) ? (string)$result['description'] : 'erro desconhecido';
+            $this->model->log('telegram_error', 'Falha ao enviar capa do produto no /start: ' . $desc, null);
         }
 
         $tg->send_message($chat_id, $caption, $keyboard);
@@ -227,8 +232,13 @@ class webhook extends MX_Controller
         if ($qr_base64 !== '') {
             $tmp = tempnam(sys_get_temp_dir(), 'gb7qr_');
             file_put_contents($tmp, base64_decode($qr_base64));
-            $tg->send_photo($chat_id, $tmp, $text_out, $pix_keyboard);
+            $result = $tg->send_photo($chat_id, $tmp, $text_out, $pix_keyboard);
             @unlink($tmp);
+            if (empty($result['ok'])) {
+                $desc = isset($result['description']) ? (string)$result['description'] : 'erro desconhecido';
+                $this->model->log('telegram_error', 'Falha ao enviar foto do QR do pedido #' . $order->id . ': ' . $desc, null);
+                $tg->send_message($chat_id, $text_out, $pix_keyboard);
+            }
         } else {
             $tg->send_message($chat_id, $text_out, $pix_keyboard);
         }

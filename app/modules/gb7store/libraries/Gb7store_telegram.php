@@ -45,7 +45,12 @@ class Gb7store_telegram
         curl_setopt($ch, CURLOPT_POST, true);
 
         if (!empty($files)) {
-            $post = $params;
+            // Multipart: valores array (ex.: reply_markup) precisam ir como
+            // string JSON, senão o cURL envia "Array" e o Telegram rejeita (400).
+            $post = array();
+            foreach ($params as $key => $value) {
+                $post[$key] = is_array($value) ? json_encode($value) : $value;
+            }
             foreach ($files as $field => $file) {
                 $post[$field] = $file;
             }
