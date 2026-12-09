@@ -951,6 +951,12 @@ $(document).ready(function() {
     var customFetchSeq = 0;
     // Aplica o total validado pelo servidor (nunca o valor digitado).
     function applyCustomQty(data) {
+        // Resposta de um fetch que começou antes do arraste (ex.: o
+        // change do campo ao perder o foco quando o dedo toca a
+        // barra): não sobrescreve o arraste em andamento. O valor
+        // arrastado é confirmado no servidor ao soltar, em
+        // handleDragEnd.
+        if (draggingSlider) return;
         customQty = {quantity: parseInt(data.quantity, 10), total: parseFloat(data.total), unit: parseFloat(data.unit)};
         $('#custom_quantity').val(customQty.quantity);
         var $ci = customInput();
@@ -996,6 +1002,10 @@ $(document).ready(function() {
             }
         }, 'json').fail(function() {
             if (mySeq !== customFetchSeq) return;
+            // Erro de um fetch da digitação durante o arraste: não
+            // mostra o erro no meio do gesto; o valor arrastado é
+            // confirmado ao soltar, em handleDragEnd.
+            if (draggingSlider) return;
             showCustomError('Não foi possível calcular o preço agora. Tente novamente.');
         });
     }
@@ -1269,6 +1279,14 @@ $(document).ready(function() {
         if (draggingSlider) return;
         if (e.cancelable) e.preventDefault();
         draggingSlider = true;
+        // A digitação agenda um fetch com debounce (450ms) e pode
+        // ter outro já a caminho: se a resposta do servidor chegar
+        // no meio do arraste, applyCustomQty puxaria a barra de
+        // volta para a quantidade digitada e o arraste pareceria
+        // travado. Invalida tudo aqui; o valor arrastado é
+        // confirmado no servidor ao soltar (handleDragEnd).
+        clearTimeout(customTimer);
+        customFetchSeq++;
         // Sem transição durante o arrastar: com os 0.5s de CSS o
         // botão ficava atrás do dedo e a barra parecia travada.
         $('.slider-container').addClass('is-dragging');
