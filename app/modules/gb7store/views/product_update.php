@@ -61,6 +61,13 @@
                   </select>
                 </div>
               </div>
+              <div class="col-md-12">
+                <div class="form-group">
+                  <label>Estoque dinâmico — links/códigos (um por linha)</label>
+                  <textarea class="form-control square" name="stock_lines" rows="4" placeholder="Cole um link/código por linha — cada linha é 1 unidade de estoque"><?php echo strip_tags($stock_lines_text); ?></textarea>
+                  <small class="text-muted">Cada linha é 1 unidade: na compra, o comprador recebe UMA linha e ela sai do estoque. Linhas vazias são ignoradas e linhas iguais valem uma vez só. Só aparecem aqui os itens ainda disponíveis — ao salvar, eles são substituídos pelo que você colar.<?php if (!empty($stock_available)) { ?> <strong><?php echo (int)$stock_available; ?> disponíveis.</strong><?php } ?></small>
+                </div>
+              </div>
               <div class="col-md-12" id="gb7-content-group">
                 <div class="form-group">
                   <label>Conteúdo (para tipo Texto/Código ou Link)</label>
@@ -113,6 +120,12 @@
                         <option value="1" <?php echo ($v === null || (int)$v->status === 1) ? 'selected' : ''; ?>>Ativa</option>
                         <option value="0" <?php echo ($v !== null && (int)$v->status !== 1) ? 'selected' : ''; ?>>Inativa</option>
                       </select>
+                    </div>
+                  </div>
+                  <div class="row mb-2">
+                    <div class="col-md-12">
+                      <textarea class="form-control square" name="var_stock_lines[]" rows="2" placeholder="Estoque dinâmico desta variação — um link/código por linha"><?php echo ($v !== null) ? strip_tags($v->stock_lines_text) : ''; ?></textarea>
+                      <?php if ($v !== null && !empty($v->stock_available)) { ?><small class="text-muted"><strong><?php echo (int)$v->stock_available; ?> disponíveis.</strong></small><?php } ?>
                     </div>
                   </div>
                   <?php } ?>

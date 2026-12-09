@@ -57,7 +57,15 @@
               </td>
               <td><?php echo ($row->type === 'file') ? 'Arquivo' : (($row->type === 'link') ? 'Link' : 'Texto/Código'); ?></td>
               <td>R$ <?php echo number_format((float)$row->price, 2, ',', '.'); ?></td>
-              <td><?php echo ($row->stock === null) ? 'Ilimitado' : (int)$row->stock; ?></td>
+              <td>
+                <?php if (!empty($row->dynamic_total)) { ?>
+                  🔗 <?php echo (int)$row->dynamic_available; ?> disp.<?php if ((int)$row->dynamic_available === 0) { ?> <span class="badge badge-warning">Esgotado</span><?php } ?>
+                <?php } elseif ($row->stock === null) { ?>
+                  Ilimitado
+                <?php } else { ?>
+                  <?php echo (int)$row->stock; ?>
+                <?php } ?>
+              </td>
               <td><?php echo (!empty($row->has_file)) ? 'Sim' : '—'; ?></td>
               <td><?php echo (!empty($row->has_cover)) ? 'Sim' : '—'; ?></td>
               <td><?php echo (!empty($row->variations_count)) ? (int)$row->variations_count : '—'; ?></td>

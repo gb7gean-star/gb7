@@ -117,20 +117,34 @@ class webhook extends MX_Controller
             $lines[] = $product->description;
         }
         $variations = $this->model->get_variations((int)$product->id, true);
+        $in_stock = true;
         if (!empty($variations)) {
+            $in_stock = false;
             $min = null;
             foreach ($variations as $v) {
+                if ($this->model->is_in_stock((int)$product->id, (int)$v->id)) {
+                    $in_stock = true;
+                }
                 if ($min === null || (float)$v->price < $min) {
                     $min = (float)$v->price;
                 }
             }
-            $lines[] = "";
-            $lines[] = "💰 Opções a partir de R$ " . number_format($min, 2, ',', '.') . " — escolha na hora de comprar.";
+            if ($in_stock) {
+                $lines[] = "";
+                $lines[] = "💰 Opções a partir de R$ " . number_format($min, 2, ',', '.') . " — escolha na hora de comprar.";
+            }
+        } else {
+            $in_stock = $this->model->is_in_stock((int)$product->id, null);
         }
         $lines[] = "";
-        $lines[] = "✅ Compra automática: pague no Pix e receba o produto na hora, aqui mesmo no Telegram.";
+        if ($in_stock) {
+            $lines[] = "✅ Compra automática: pague no Pix e receba o produto na hora, aqui mesmo no Telegram.";
+            $keyboard = Gb7store_telegram::product_keyboard($product);
+        } else {
+            $lines[] = "❌ Esgotado no momento. Volte em breve!";
+            $keyboard = Gb7store_telegram::main_menu_keyboard();
+        }
         $caption = implode("\n", $lines);
-        $keyboard = Gb7store_telegram::product_keyboard($product);
 
         $cover = $this->model->get_product_cover((int)$product->id);
         if (!empty($cover)) {
@@ -224,11 +238,10 @@ class webhook extends MX_Controller
 
         $text_out = "🧾 Pedido #" . $order->id . " — " . $display_name . "\n"
             . "💰 Valor: R$ " . number_format((float)$order->amount, 2, ',', '.') . "\n\n"
-            . "Escaneie o QR Code ou copie o código Pix abaixo:\n\n"
-            . $copia_cola . "\n\n"
+            . "Escaneie o QR Code ou toque em ✅ Copiar Pix.\n\n"
             . "⏰ O Pix expira em alguns minutos. Assim que o pagamento for confirmado, o produto é enviado aqui mesmo, automaticamente.";
 
-        $pix_keyboard = Gb7store_telegram::pix_keyboard((int)$order->id);
+        $pix_keyboard = Gb7store_telegram::pix_keyboard((int)$order->id, $copia_cola);
         if ($qr_base64 !== '') {
             $tmp = tempnam(sys_get_temp_dir(), 'gb7qr_');
             file_put_contents($tmp, base64_decode($qr_base64));
@@ -242,6 +255,9 @@ class webhook extends MX_Controller
         } else {
             $tg->send_message($chat_id, $text_out, $pix_keyboard);
         }
+
+        // Código em bloco separado (fallback para clientes sem o botão copiar).
+        $tg->send_message($chat_id, "Código Pix (copia e cola):\n<code>" . htmlspecialchars($copia_cola, ENT_QUOTES, 'UTF-8') . "</code>", null, 'HTML');
 
         $this->model->log('purchase', 'Pedido #' . $order->id . ' — Pix gerado (R$ ' . number_format((float)$order->amount, 2, ',', '.') . ')', null);
     }
@@ -385,8 +401,9 @@ class webhook extends MX_Controller
 
     /**
      * Inicia a compra: com variações ativas, mostra primeiro as opções
-     * (nome — preço); sem variações, cria o pedido com o preço do produto.
-     * O Pix só é gerado depois do e-mail (o Mercado Pago exige payer.email).
+     * (nome — preço) que têm estoque; sem variações, cria o pedido com
+     * o preço do produto. O Pix só é gerado depois do e-mail (o Mercado
+     * Pago exige payer.email).
      */
     private function start_purchase($tg, $chat_id, $callback, $product_ids)
     {
@@ -395,16 +412,23 @@ class webhook extends MX_Controller
             $tg->send_message($chat_id, "❌ Produto indisponível no momento.", Gb7store_telegram::back_menu_keyboard());
             return;
         }
-        if ($product->stock !== null && (int)$product->stock <= 0) {
-            $tg->send_message($chat_id, "❌ Produto esgotado no momento.", Gb7store_telegram::back_menu_keyboard());
-            return;
-        }
 
         $variations = $this->model->get_variations((int)$product->id, true);
         if (!empty($variations)) {
+            // Só lista as opções com estoque (dinâmico ou numérico).
+            $in_stock = array();
+            foreach ($variations as $v) {
+                if ($this->model->is_in_stock((int)$product->id, (int)$v->id)) {
+                    $in_stock[] = $v;
+                }
+            }
+            if (empty($in_stock)) {
+                $tg->send_message($chat_id, "❌ Produto esgotado no momento.", Gb7store_telegram::back_menu_keyboard());
+                return;
+            }
             $lines = array("📦 " . $product->name . "\n", "Escolha uma opção:");
             $keyboard = array();
-            foreach ($variations as $v) {
+            foreach ($in_stock as $v) {
                 $lines[] = "• " . $v->name . " — R$ " . number_format((float)$v->price, 2, ',', '.');
                 $keyboard[] = array(array(
                     'text' => $v->name . " — R$ " . number_format((float)$v->price, 2, ',', '.'),
@@ -413,6 +437,11 @@ class webhook extends MX_Controller
             }
             $keyboard[] = array(array('text' => '⬅️ Voltar ao menu', 'callback_data' => 'menu'));
             $tg->send_message($chat_id, implode("\n", $lines), array('inline_keyboard' => $keyboard));
+            return;
+        }
+
+        if (!$this->model->is_in_stock((int)$product->id, null)) {
+            $tg->send_message($chat_id, "❌ Produto esgotado no momento.", Gb7store_telegram::back_menu_keyboard());
             return;
         }
 
@@ -433,10 +462,9 @@ class webhook extends MX_Controller
             return;
         }
 
-        // Estoque efetivo: o da variação, ou o do produto quando a variação
-        // não tem controle próprio de estoque.
-        $stock = ($variation->stock !== null) ? (int)$variation->stock : (($product->stock === null) ? null : (int)$product->stock);
-        if ($stock !== null && $stock <= 0) {
+        // Estoque efetivo da variação (dinâmico tem prioridade; senão,
+        // o numérico da variação ou do produto; sem nenhum, ilimitado).
+        if (!$this->model->is_in_stock((int)$product->id, (int)$variation->id)) {
             $tg->send_message($chat_id, "❌ Opção esgotada no momento.", Gb7store_telegram::back_menu_keyboard());
             return;
         }

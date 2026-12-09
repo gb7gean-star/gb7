@@ -76,11 +76,14 @@ class Gb7store_telegram
         return $decoded;
     }
 
-    public function send_message($chat_id, $text, $reply_markup = null)
+    public function send_message($chat_id, $text, $reply_markup = null, $parse_mode = null)
     {
         $params = array('chat_id' => $chat_id, 'text' => $text);
         if ($reply_markup !== null) {
             $params['reply_markup'] = $reply_markup;
+        }
+        if ($parse_mode !== null && $parse_mode !== '') {
+            $params['parse_mode'] = $parse_mode;
         }
         return $this->api('sendMessage', $params);
     }
@@ -165,15 +168,19 @@ class Gb7store_telegram
         );
     }
 
-    /** Teclado da mensagem do Pix: cancelar o pedido ou voltar ao menu. */
-    public static function pix_keyboard($order_id)
+    /** Teclado da mensagem do Pix: copiar o código, cancelar ou voltar. */
+    public static function pix_keyboard($order_id, $copia_cola = '')
     {
-        return array(
-            'inline_keyboard' => array(
-                array(array('text' => '❌ Cancelar pedido', 'callback_data' => 'cancel_order_' . (int)$order_id)),
-                array(array('text' => '⬅️ Voltar ao menu', 'callback_data' => 'menu')),
-            ),
-        );
+        $keyboard = array();
+        $copia_cola = trim((string)$copia_cola);
+        // Botão copy_text (limite da Bot API: 256 caracteres). Sem ele,
+        // o código segue na mensagem separada em bloco de código.
+        if ($copia_cola !== '' && mb_strlen($copia_cola, 'UTF-8') <= 256) {
+            $keyboard[] = array(array('text' => '✅ Copiar Pix', 'copy_text' => array('text' => $copia_cola)));
+        }
+        $keyboard[] = array(array('text' => '❌ Cancelar pedido', 'callback_data' => 'cancel_order_' . (int)$order_id));
+        $keyboard[] = array(array('text' => '⬅️ Voltar ao menu', 'callback_data' => 'menu'));
+        return array('inline_keyboard' => $keyboard);
     }
 
     /** Teclado com botão "Voltar ao menu". */

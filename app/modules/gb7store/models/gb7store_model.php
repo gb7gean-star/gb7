@@ -14,6 +14,7 @@ class gb7store_model extends MY_Model
     public $tb_products = 'gb7store_products';
     public $tb_files    = 'gb7store_files';
     public $tb_variations = 'gb7store_variations';
+    public $tb_stock_items = 'gb7store_stock_items';
     public $tb_orders   = 'gb7store_orders';
     public $tb_settings = 'gb7store_settings';
     public $tb_logs     = 'gb7store_logs';
@@ -129,7 +130,7 @@ class gb7store_model extends MY_Model
 
     public function get_products($active_only = false)
     {
-        $this->db->select('p.*, (SELECT COUNT(*) FROM ' . $this->tb_files . ' f WHERE f.product_id = p.id AND f.kind = \'file\') AS has_file, (SELECT COUNT(*) FROM ' . $this->tb_files . ' f WHERE f.product_id = p.id AND f.kind = \'cover\') AS has_cover, (SELECT COUNT(*) FROM ' . $this->tb_variations . ' v WHERE v.product_id = p.id) AS variations_count');
+        $this->db->select('p.*, (SELECT COUNT(*) FROM ' . $this->tb_files . ' f WHERE f.product_id = p.id AND f.kind = \'file\') AS has_file, (SELECT COUNT(*) FROM ' . $this->tb_files . ' f WHERE f.product_id = p.id AND f.kind = \'cover\') AS has_cover, (SELECT COUNT(*) FROM ' . $this->tb_variations . ' v WHERE v.product_id = p.id) AS variations_count, (SELECT COUNT(*) FROM ' . $this->tb_stock_items . ' s WHERE s.product_id = p.id AND s.status = \'available\') AS dynamic_available, (SELECT COUNT(*) FROM ' . $this->tb_stock_items . ' s WHERE s.product_id = p.id) AS dynamic_total');
         $this->db->from($this->tb_products . ' p');
         if ($active_only) {
             $this->db->where('p.status', 1);
@@ -269,6 +270,193 @@ class gb7store_model extends MY_Model
         return true;
     }
 
+    /* ---------------- Estoque dinâmico (um link/código por linha) ---------------- */
+
+    /**
+     * Normaliza linhas coladas no admin: uma por linha, sem brancos,
+     * sem duplicadas (mantém a ordem). Aceita string ou array.
+     */
+    public function normalize_stock_lines($lines)
+    {
+        if (is_string($lines)) {
+            $lines = preg_split('/\r\n|\r|\n/', $lines);
+        }
+        $out = array();
+        $seen = array();
+        foreach ((array)$lines as $line) {
+            $line = trim((string)$line);
+            if ($line === '') {
+                continue;
+            }
+            if (isset($seen[$line])) {
+                continue;
+            }
+            $seen[$line] = true;
+            $out[] = $line;
+        }
+        return $out;
+    }
+
+    /** Itens de estoque de um escopo (produto, ou produto + variação). */
+    public function get_stock_items($product_id, $variation_id = null, $status = null)
+    {
+        $this->db->select('*');
+        $this->db->from($this->tb_stock_items);
+        $this->db->where('product_id', (int)$product_id);
+        if ($variation_id === null) {
+            $this->db->where('variation_id IS NULL', null, false);
+        } else {
+            $this->db->where('variation_id', (int)$variation_id);
+        }
+        if ($status !== null) {
+            $this->db->where('status', $status);
+        }
+        $this->db->order_by('id', 'ASC');
+        return $this->db->get()->result();
+    }
+
+    /** Conteúdos ainda disponíveis de um escopo (para o textarea do admin). */
+    public function get_available_stock_lines($product_id, $variation_id = null)
+    {
+        $rows = $this->get_stock_items($product_id, $variation_id, 'available');
+        $lines = array();
+        foreach ($rows as $r) {
+            $lines[] = $r->content;
+        }
+        return $lines;
+    }
+
+    /** Quantidade disponível de um escopo. */
+    public function count_available_stock($product_id, $variation_id = null)
+    {
+        $this->db->select('COUNT(*) AS total');
+        $this->db->from($this->tb_stock_items);
+        $this->db->where('product_id', (int)$product_id);
+        if ($variation_id === null) {
+            $this->db->where('variation_id IS NULL', null, false);
+        } else {
+            $this->db->where('variation_id', (int)$variation_id);
+        }
+        $this->db->where('status', 'available');
+        $row = $this->db->get()->row();
+        return !empty($row) ? (int)$row->total : 0;
+    }
+
+    /** Já houve algum item dinâmico cadastrado neste escopo? */
+    public function has_dynamic_stock($product_id, $variation_id = null)
+    {
+        $this->db->select('COUNT(*) AS total');
+        $this->db->from($this->tb_stock_items);
+        $this->db->where('product_id', (int)$product_id);
+        if ($variation_id === null) {
+            $this->db->where('variation_id IS NULL', null, false);
+        } else {
+            $this->db->where('variation_id', (int)$variation_id);
+        }
+        $row = $this->db->get()->row();
+        return !empty($row) && (int)$row->total > 0;
+    }
+
+    /**
+     * Estoque efetivo de um escopo: dinâmico tem prioridade quando existe;
+     * sem ele, vale o numérico (variação, senão produto); sem nenhum, ilimitado.
+     * Retorna array('mode' => 'dynamic'|'numeric'|'unlimited', 'available' => int|null).
+     */
+    public function effective_stock($product_id, $variation_id = null)
+    {
+        if ($this->has_dynamic_stock($product_id, $variation_id)) {
+            return array('mode' => 'dynamic', 'available' => $this->count_available_stock($product_id, $variation_id));
+        }
+        if ($variation_id !== null) {
+            $var = $this->get_variation($variation_id);
+            if (!empty($var) && $var->stock !== null) {
+                return array('mode' => 'numeric', 'available' => (int)$var->stock);
+            }
+            // Variação sem controle próprio: cai para o estoque do produto.
+        }
+        $product = $this->get_product($product_id);
+        if (!empty($product) && $product->stock !== null) {
+            return array('mode' => 'numeric', 'available' => (int)$product->stock);
+        }
+        return array('mode' => 'unlimited', 'available' => null);
+    }
+
+    /** Há unidade para vender neste escopo? */
+    public function is_in_stock($product_id, $variation_id = null)
+    {
+        $st = $this->effective_stock($product_id, $variation_id);
+        return $st['available'] === null || $st['available'] > 0;
+    }
+
+    /**
+     * Substitui os itens DISPONÍVEIS de um escopo pelas linhas coladas.
+     * Os vendidos ficam no banco como histórico. Retorna quantos ficaram.
+     */
+    public function save_stock_items($product_id, $variation_id, $lines)
+    {
+        $lines = $this->normalize_stock_lines($lines);
+        $this->db->where('product_id', (int)$product_id);
+        if ($variation_id === null) {
+            $this->db->where('variation_id IS NULL', null, false);
+        } else {
+            $this->db->where('variation_id', (int)$variation_id);
+        }
+        $this->db->where('status', 'available');
+        $this->db->delete($this->tb_stock_items);
+        foreach ($lines as $line) {
+            $this->db->insert($this->tb_stock_items, array(
+                'product_id'   => (int)$product_id,
+                'variation_id' => ($variation_id === null) ? null : (int)$variation_id,
+                'content'      => $line,
+                'status'       => 'available',
+                'created'      => NOW,
+            ));
+        }
+        return count($lines);
+    }
+
+    /**
+     * Reivindica ATOMICAMENTE o item disponível mais antigo de um escopo
+     * para um pedido. Retorna a linha reivindicada ou null (esgotado).
+     * Só um processo consegue cada item: o UPDATE com LIMIT 1 só afeta
+     * uma linha e só vale para itens ainda 'available'.
+     */
+    public function claim_stock_item($product_id, $variation_id, $order_id)
+    {
+        $sql = "UPDATE " . $this->tb_stock_items . " SET status = 'sold', order_id = ?, sold_at = NOW() WHERE status = 'available' AND product_id = ? AND ";
+        $params = array((int)$order_id, (int)$product_id);
+        if ($variation_id === null) {
+            $sql .= "variation_id IS NULL ";
+        } else {
+            $sql .= "variation_id = ? ";
+            $params[] = (int)$variation_id;
+        }
+        $sql .= "ORDER BY id ASC LIMIT 1";
+        $this->db->query($sql, $params);
+        if ($this->db->affected_rows() === 0) {
+            return null;
+        }
+        $this->db->select('*');
+        $this->db->from($this->tb_stock_items);
+        $this->db->where('order_id', (int)$order_id);
+        $this->db->where('status', 'sold');
+        $this->db->order_by('id', 'DESC');
+        $this->db->limit(1);
+        return $this->db->get()->row();
+    }
+
+    /** Devolve um item vendido para 'available' (envio falhou). */
+    public function release_stock_item($item_id)
+    {
+        $this->db->set('status', 'available');
+        $this->db->set('order_id', null);
+        $this->db->set('sold_at', null);
+        $this->db->where('id', (int)$item_id);
+        $this->db->where('status', 'sold');
+        $this->db->update($this->tb_stock_items);
+        return $this->db->affected_rows() > 0;
+    }
+
     /* ---------------- Pedidos ---------------- */
 
     public function create_order($data)
@@ -363,9 +551,14 @@ class gb7store_model extends MY_Model
      * Baixa o estoque de forma atômica. Retorna false se não há estoque.
      * Com variação: baixa o estoque da variação quando ela tem controle
      * de estoque; senão, baixa o estoque do produto (como antes).
+     * Com estoque dinâmico no escopo, não baixa o numérico: o consumo
+     * é a reivindicação do item na entrega (deliver_order).
      */
     public function decrement_stock($product_id, $variation_id = null)
     {
+        if ($this->has_dynamic_stock($product_id, $variation_id)) {
+            return true;
+        }
         if (!empty($variation_id)) {
             $var = $this->get_variation($variation_id);
             if (!empty($var) && $var->stock !== null) {
@@ -454,6 +647,7 @@ class gb7store_model extends MY_Model
         $chat_id = $order->telegram_user_id;
         $product_name = !empty($order->product_name) ? $order->product_name : ('Produto #' . $order->product_id);
         $result = null;
+        $claimed_item_id = null;
 
         if ($order->product_type === 'file') {
             $file = $this->get_product_file($order->product_id);
@@ -466,6 +660,17 @@ class gb7store_model extends MY_Model
             file_put_contents($tmp, $file->data);
             $result = $tg->send_document($chat_id, $tmp, $file->original_name, $file->mime, '✅ Pagamento aprovado! Aqui está o seu produto: ' . $product_name);
             @unlink($tmp);
+        } elseif ($order->product_type === 'text' && $this->has_dynamic_stock((int)$order->product_id, $order->variation_id)) {
+            // Estoque dinâmico: entrega UMA linha (o item mais antigo disponível).
+            $item = $this->claim_stock_item((int)$order->product_id, $order->variation_id, (int)$order_id);
+            if (empty($item)) {
+                $this->revert_delivery_claim($order_id);
+                $this->log('delivery_error', 'Pedido #' . $order_id . ': estoque dinâmico esgotado', null);
+                return array('ok' => false, 'message' => 'Estoque dinâmico esgotado — cadastre mais links/códigos');
+            }
+            $claimed_item_id = (int)$item->id;
+            $text = "✅ Pagamento aprovado!\n\n📦 " . $product_name . "\n\n🔗 Seu link de download:\n" . $item->content . "\n\nObrigado pela compra! 🙏";
+            $result = $tg->send_message($chat_id, $text);
         } else {
             $content = !empty($order->product_content) ? $order->product_content : '';
             $label = ($order->product_type === 'link') ? 'Link de acesso' : 'Seu produto';
@@ -474,6 +679,9 @@ class gb7store_model extends MY_Model
         }
 
         if (empty($result['ok'])) {
+            if ($claimed_item_id) {
+                $this->release_stock_item($claimed_item_id);
+            }
             $this->revert_delivery_claim($order_id);
             $err = isset($result['description']) ? $result['description'] : (isset($result['error']) ? $result['error'] : 'erro desconhecido');
             $this->log('delivery_error', 'Pedido #' . $order_id . ': falha ao enviar no Telegram — ' . $err, null);
