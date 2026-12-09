@@ -59,6 +59,12 @@ if (!empty($urls_slug)) {
             <a href="<?php echo cn('checkout/myorders'); ?>" class="sg-btn sg-btn--lg sg-btn--ghost">
                Acompanhar pedidos
             </a>
+            <?php if (affiliate_enabled()) { ?>
+            <a href="<?php echo cn('client/afiliados'); ?>" class="sg-btn sg-btn--lg sg-btn--affiliate">
+               <i class="fa-solid fa-handshake"></i>
+               Vira afiliado
+            </a>
+            <?php } ?>
          </div>
       </div>
    </section>

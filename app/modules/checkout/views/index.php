@@ -255,32 +255,104 @@ i.fa-brands.icon-social {
                            </script>
                            <?php
                               $exists_payment_methods = get_payments_method();
+                              // Métodos visíveis no checkout, nas mesmas regras
+                              // de sempre: só os ativos; o saldo só aparece
+                              // para o usuário logado com saldo > 0.
+                              $sg_pay_methods = array();
+                              if (!empty($exists_payment_methods)) {
+                                foreach ($exists_payment_methods as $row) {
+                                  if (!get_option("is_active_".$row)) continue;
+                                  if ($row === 'balance' && (empty($is_logged_in) || empty($user_balance) || (float)$user_balance <= 0)) continue;
+                                  $sg_pay_methods[] = $row;
+                                }
+                              }
+                              // Pix é o padrão: já vem selecionado ao abrir
+                              // a página; o saldo só é usado se a pessoa
+                              // clicar nele. (Não depender da ordem do
+                              // diretório em get_payments_method().)
+                              $sg_default_method = in_array('mercadopago', $sg_pay_methods) ? 'mercadopago' : (isset($sg_pay_methods[0]) ? $sg_pay_methods[0] : 'empty');
+                              $sg_has_balance = in_array('balance', $sg_pay_methods);
+                              $sg_initial_total = (isset($custom['quantity']) && $custom['quantity'] !== null) ? (float)$custom['total'] : service_final_price($item->price, $item->discount);
                               ?>
-                           <div class="sg-step"><span class="sg-step-num">3</span><div><h3 class="sg-step-title">Pagamento</h3><p class="sg-step-sub">Pagamento via Pix com aprovação rápida.</p></div></div>
+                           <div class="sg-step"><span class="sg-step-num">3</span><div><h3 class="sg-step-title">Pagamento</h3><p class="sg-step-sub"><?php echo $sg_has_balance ? 'Escolha como pagar: Pix ou saldo de afiliado.' : 'Pagamento via Pix com aprovação rápida.'; ?></p></div></div>
                            <div class="form-group">
                               <label class="form-label"><?php echo lang('payment_methods'); ?></label>
-                              <select name="payment_method" id="select-payments" class="form-control custom-select">
-                                 <?php 
-                                    if (!empty($exists_payment_methods)) {
-                                      foreach ($exists_payment_methods as $key => $row) {
-                                        if (get_option("is_active_".$row)) {
-                                          // "Pagar com saldo" só aparece para o usuário
-                                          // logado que tem saldo (o servidor valida
-                                          // de novo no process()).
-                                          if ($row === 'balance' && (empty($is_logged_in) || empty($user_balance) || (float)$user_balance <= 0)) {
-                                            continue;
-                                          }
-                                          $method_label = lang(get_option("is_name_".$row));
-                                          if ($row === 'balance') {
-                                            $method_label .= ' (' . affiliate_brl($user_balance) . ' disponível)';
-                                          }
+                              <?php if (!empty($sg_pay_methods)): ?>
+                              <div class="sg-pay__cards">
+                                 <?php foreach ($sg_pay_methods as $row):
+                                    $method_label = lang(get_option("is_name_".$row));
+                                    $method_sub = ($row === 'balance') ? 'Pague com seu saldo de afiliado' : 'Aprovação rápida • QR Code';
+                                 ?>
+                                 <button type="button" class="sg-pay__card<?php echo ($row === $sg_default_method) ? ' is-active' : ''; ?>" data-method="<?php echo $row; ?>">
+                                    <img src="<?php echo BASE; ?>assets/images/payments/<?php echo $row; ?>.png" alt="<?php echo strip_tags($method_label); ?>">
+                                    <span class="sg-pay__text"><span class="sg-pay__label"><?php echo strip_tags($method_label); ?><?php if ($row === 'balance') { echo ' (' . affiliate_brl($user_balance) . ' disponível)'; } ?></span><span class="sg-pay__sub"><?php echo $method_sub; ?></span></span>
+                                    <span class="sg-pay__radio"></span>
+                                 </button>
+                                 <?php endforeach; ?>
+                              </div>
+                              <?php if ($sg_has_balance): ?>
+                              <div class="sg-pay__info" id="sg-balance-info" data-balance="<?php echo number_format((float)$user_balance, 2, '.', ''); ?>" style="display:none;">
+                                 <p style="margin:0;">Seu saldo: <strong id="sg-balance-value"><?php echo affiliate_brl($user_balance); ?></strong></p>
+                                 <p style="margin:4px 0 0;">Total do pedido: <strong id="sg-balance-total"><?php echo affiliate_brl($sg_initial_total); ?></strong></p>
+                                 <p id="sg-balance-warn" style="display:none;margin:6px 0 0;color:#DC2626;font-weight:600;">Saldo insuficiente para este pedido.</p>
+                              </div>
+                              <?php endif; ?>
+                              <?php endif; ?>
+                              <select name="payment_method" id="select-payments" class="form-control custom-select" style="display:none;">
+                                 <?php
+                                    if (!empty($sg_pay_methods)) {
+                                      foreach ($sg_pay_methods as $row) {
+                                        $method_label = lang(get_option("is_name_".$row));
+                                        if ($row === 'balance') {
+                                          $method_label .= ' (' . affiliate_brl($user_balance) . ' disponível)';
+                                        }
                                     ?>
-                                 <option value="<?php echo $row; ?>" data-data='{"image": "<?php echo BASE; ?>assets/images/payments/<?php echo $row; ?>.png"}'><?php echo strip_tags($method_label); ?></option>
-                                 <?php }}}else{ ?>
-                                 <option value="empty" data-data='{"image": "<?php echo BASE; ?>assets/images/payments/empty.png"}'><?php echo lang('empty'); ?></option>
+                                 <option value="<?php echo $row; ?>"<?php echo ($row === $sg_default_method) ? ' selected' : ''; ?>><?php echo strip_tags($method_label); ?></option>
+                                 <?php }}else{ ?>
+                                 <option value="empty">empty</option>
                                  <?php } ?>
                               </select>
                            </div>
+                           <script>
+                           document.addEventListener('DOMContentLoaded', function(){
+                              function sgPayParseBRL(text){
+                                 if (!text) return 0;
+                                 var t = text.replace(/[^\d.,]/g, '').replace(/\./g, '').replace(',', '.');
+                                 var v = parseFloat(t);
+                                 return isNaN(v) ? 0 : v;
+                              }
+                              function sgPayUpdateBalanceBox(){
+                                 var box = document.getElementById('sg-balance-info');
+                                 if (!box) return;
+                                 var balance = parseFloat(box.getAttribute('data-balance') || '0');
+                                 var priceEl = document.getElementById('price');
+                                 var total = priceEl ? sgPayParseBRL(priceEl.textContent) : 0;
+                                 var totalEl = document.getElementById('sg-balance-total');
+                                 if (totalEl) totalEl.textContent = 'R$ ' + total.toFixed(2).replace('.', ',');
+                                 var warn = document.getElementById('sg-balance-warn');
+                                 if (warn) warn.style.display = (balance < total) ? '' : 'none';
+                              }
+                              function sgPaySelect(method){
+                                 var cards = document.querySelectorAll('.sg-pay__card');
+                                 cards.forEach(function(c){ c.classList.toggle('is-active', c.getAttribute('data-method') === method); });
+                                 var sel = document.getElementById('select-payments');
+                                 if (sel) sel.value = method;
+                                 var box = document.getElementById('sg-balance-info');
+                                 if (box) box.style.display = (method === 'balance') ? '' : 'none';
+                                 if (method === 'balance') sgPayUpdateBalanceBox();
+                              }
+                              document.querySelectorAll('.sg-pay__card').forEach(function(card){
+                                 card.addEventListener('click', function(){ sgPaySelect(card.getAttribute('data-method')); });
+                              });
+                              // O total muda com cupom/quantidade personalizada:
+                              // reavaliar o saldo quando o total na tela mudar.
+                              var priceEl = document.getElementById('price');
+                              if (priceEl && window.MutationObserver) {
+                                 new MutationObserver(function(){ sgPayUpdateBalanceBox(); }).observe(priceEl, {childList:true, characterData:true, subtree:true});
+                              }
+                              sgPayUpdateBalanceBox();
+                           });
+                           </script>
                            <div class="form-group">
                               <label class="custom-control custom-checkbox">
                               <input type="checkbox" class="custom-control-input" name="agree" checked>

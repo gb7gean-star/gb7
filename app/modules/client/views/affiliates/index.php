@@ -11,20 +11,36 @@
     <div class="row justify-content-md-center">
 
       <div class="col-md-10">
-        <div class="client-header">
-          <div class="title">
-            <h1 class="title-name">Programa de Afiliados</h1>
-            <p style="opacity:.9; margin-top:6px; color:#64748B;">Divulgue seu link e ganhe <?php echo number_format((float)affiliate_commission_percent(), 0, ',', '.'); ?>% de cada compra feita por ele. O valor cai no seu saldo e você usa para comprar serviços aqui no site.</p>
+        <div class="sg-aff__hero">
+          <div>
+            <h1 class="sg-aff__title">Programa de Afiliados</h1>
+            <p class="sg-aff__sub">Divulgue seu link e ganhe <?php echo number_format((float)affiliate_commission_percent(), 0, ',', '.'); ?>% de cada compra feita por ele. O valor cai no seu saldo e você usa para comprar serviços aqui no site.</p>
+          </div>
+          <span class="sg-aff__badge"><?php echo number_format((float)affiliate_commission_percent(), 0, ',', '.'); ?>% por indicação</span>
+        </div>
+      </div>
+
+      <div class="col-md-10">
+        <div class="sg-aff__how">
+          <h2 class="sg-aff__how-title">Como funciona</h2>
+          <div class="sg-aff__how-grid">
+            <div class="sg-aff__how-step"><span class="sg-aff__how-num">1</span><p><strong>Crie sua conta</strong> e ative como afiliado.</p></div>
+            <div class="sg-aff__how-step"><span class="sg-aff__how-num">2</span><p><strong>Copie seu link</strong> e divulgue onde quiser.</p></div>
+            <div class="sg-aff__how-step"><span class="sg-aff__how-num">3</span><p>Cada compra feita pelo seu link rende <strong><?php echo number_format((float)affiliate_commission_percent(), 0, ',', '.'); ?>% no seu saldo</strong>.</p></div>
+            <div class="sg-aff__how-step"><span class="sg-aff__how-num">4</span><p><strong>Use o saldo</strong> para comprar serviços no site.</p></div>
           </div>
         </div>
       </div>
 
       <div class="col-md-10">
         <div id="resultActionForm">
+        <?php $sg_welcome = $this->session->flashdata('affiliate_welcome'); if (!empty($sg_welcome)) { ?>
+          <div class="sg-aff__welcome"><i class="fa-solid fa-circle-check"></i> <?php echo strip_tags($sg_welcome); ?></div>
+        <?php } ?>
         <?php if (empty($uid) || empty($dashboard)) { ?>
           <div class="row">
             <div class="col-md-6">
-              <div class="card client_form">
+              <div class="card client_form sg-aff__card">
                 <div class="card-header"><h3 class="card-title">Entrar no meu painel</h3></div>
                 <div class="card-body">
                   <form class="form actionForm" action="<?php echo cn($module."/ajax_affiliate_login"); ?>" data-redirect="<?php echo cn('client/afiliados'); ?>" method="POST">
@@ -44,7 +60,7 @@
               </div>
             </div>
             <div class="col-md-6">
-              <div class="card client_form">
+              <div class="card client_form sg-aff__card">
                 <div class="card-header"><h3 class="card-title">Criar conta de afiliado</h3></div>
                 <div class="card-body">
                   <form class="form actionForm" action="<?php echo cn($module."/ajax_affiliate_signup"); ?>" data-redirect="<?php echo cn('client/afiliados'); ?>" method="POST">
@@ -68,7 +84,7 @@
             </div>
           </div>
         <?php } elseif ((int)$dashboard['user']->is_affiliate !== 1) { ?>
-          <div class="card client_form">
+          <div class="card client_form sg-aff__card">
             <div class="card-header"><h3 class="card-title">Torne-se afiliado</h3></div>
             <div class="card-body">
               <p>Olá, <strong><?php echo strip_tags($dashboard['user']->first_name ?: $dashboard['user']->email); ?></strong>! Ative o afiliado para receber seu link e ganhar <?php echo number_format((float)affiliate_commission_percent(), 0, ',', '.'); ?>% de cada compra indicada.</p>
@@ -79,8 +95,8 @@
           </div>
         <?php } else { ?>
           <?php $aff_link = affiliate_link((int)$dashboard['user']->id); ?>
-          <div class="card client_form" style="margin-bottom:20px;">
-            <div class="card-header"><h3 class="card-title">Seu link de afiliado</h3></div>
+          <div class="card client_form sg-aff__card sg-aff__link-card">
+            <div class="card-header"><h3 class="card-title"><i class="fa-solid fa-link"></i> Seu link de afiliado</h3></div>
             <div class="card-body">
               <div class="input-group">
                 <input type="text" id="aff-link" class="form-control" value="<?php echo strip_tags($aff_link); ?>" readonly onclick="this.select()">
@@ -92,35 +108,35 @@
             </div>
           </div>
 
-          <div class="row" style="margin-bottom:20px;">
+          <div class="row sg-aff__stats">
             <div class="col-md-3 col-6">
-              <div class="card"><div class="card-body text-center">
-                <div style="font-size:28px; font-weight:800; color:#2563EB;"><?php echo (int)$dashboard['clicks']; ?></div>
+              <div class="card sg-aff__stat"><div class="card-body text-center">
+                <div class="sg-aff__stat-num sg-aff__stat-num--blue"><?php echo (int)$dashboard['clicks']; ?></div>
                 <div class="text-muted">Cliques no link</div>
               </div></div>
             </div>
             <div class="col-md-3 col-6">
-              <div class="card"><div class="card-body text-center">
-                <div style="font-size:28px; font-weight:800; color:#2563EB;"><?php echo count($dashboard['referrals']); ?></div>
+              <div class="card sg-aff__stat"><div class="card-body text-center">
+                <div class="sg-aff__stat-num sg-aff__stat-num--blue"><?php echo count($dashboard['referrals']); ?></div>
                 <div class="text-muted">Compras indicadas</div>
               </div></div>
             </div>
             <div class="col-md-3 col-6">
-              <div class="card"><div class="card-body text-center">
-                <div style="font-size:28px; font-weight:800; color:#16a34a;"><?php echo affiliate_brl($dashboard['earned']); ?></div>
+              <div class="card sg-aff__stat"><div class="card-body text-center">
+                <div class="sg-aff__stat-num sg-aff__stat-num--green"><?php echo affiliate_brl($dashboard['earned']); ?></div>
                 <div class="text-muted">Total ganho</div>
               </div></div>
             </div>
             <div class="col-md-3 col-6">
-              <div class="card"><div class="card-body text-center">
-                <div style="font-size:28px; font-weight:800; color:#2563EB;"><?php echo affiliate_brl($dashboard['user']->balance); ?></div>
+              <div class="card sg-aff__stat sg-aff__stat--balance"><div class="card-body text-center">
+                <div class="sg-aff__stat-num sg-aff__stat-num--blue"><?php echo affiliate_brl($dashboard['user']->balance); ?></div>
                 <div class="text-muted">Saldo disponível</div>
                 <div style="margin-top:8px;"><a href="<?php echo cn(); ?>" class="btn btn-sm btn-primary">Usar saldo na loja</a></div>
               </div></div>
             </div>
           </div>
 
-          <div class="card client_form" style="margin-bottom:20px;">
+          <div class="card client_form sg-aff__card" style="margin-bottom:20px;">
             <div class="card-header"><h3 class="card-title">Compras indicadas</h3></div>
             <div class="table-responsive">
               <table class="table table-hover table-vcenter card-table">
@@ -144,7 +160,7 @@
             </div>
           </div>
 
-          <div class="card client_form">
+          <div class="card client_form sg-aff__card">
             <div class="card-header"><h3 class="card-title">Extrato do saldo</h3></div>
             <div class="table-responsive">
               <table class="table table-hover table-vcenter card-table">

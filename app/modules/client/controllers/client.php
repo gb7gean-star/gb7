@@ -170,7 +170,11 @@ class client extends MX_Controller {
 		));
 		$user = $this->model->get('id, status, email, password, role, first_name, last_name, timezone', $this->tb_users, ['id' => $next_id]);
 		$this->_affiliate_start_session($user);
-		ms(array('status' => 'success', 'message' => 'Conta criada! Você já é afiliado — divulgue seu link.'));
+		// Aviso de sucesso que sobrevive ao redirecionamento: o toast
+		// do actionForm some quando a página recarrega, então o banner
+		// verde é mostrado no painel após o cadastro.
+		$this->session->set_flashdata('affiliate_welcome', 'Conta criada com sucesso! Bem-vindo ao programa de afiliados');
+		ms(array('status' => 'success', 'message' => 'Conta criada com sucesso! Bem-vindo ao programa de afiliados'));
 	}
 
 	/**
@@ -185,6 +189,7 @@ class client extends MX_Controller {
 			ms(array('status' => 'error', 'message' => 'O programa de afiliados está desativado.'));
 		}
 		$this->db->update($this->tb_users, array('is_affiliate' => 1, 'affiliate_since' => NOW, 'changed' => NOW), array('id' => $uid));
+		$this->session->set_flashdata('affiliate_welcome', 'Você agora é afiliado! Copie seu link abaixo e comece a divulgar.');
 		ms(array('status' => 'success', 'message' => 'Você agora é afiliado! Divulgue seu link.'));
 	}
 
