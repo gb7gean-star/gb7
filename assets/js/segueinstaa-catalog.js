@@ -5,6 +5,11 @@
      modal no desktop); [data-tg-sheet-close], overlay, Esc e o botão
      voltar do navegador fecham;
    - trilho horizontal com botões anterior/próximo e dica de rolagem;
+     roda do mouse rola o trilho na horizontal e arrastar com o mouse
+     também rola (sem quebrar o clique em "Comprar agora"); a barra de
+     rolagem é escondida e o snap alinha 1 card por vista (2 no desktop);
+   - linha de quantidade personalizada abaixo dos pacotes, com validação
+     no navegador e total proporcional na hora (o servidor recalcula);
    - select [data-tg-sort] reordena os cards por preço, quantidade ou
      custo por unidade;
    - botões [data-tg-net-filter] filtram a grade de categorias por rede;
@@ -104,8 +109,20 @@
       if (hint) hint.textContent = max > 2 ? 'Deslize para comparar os pacotes' : 'Todos os pacotes desta categoria';
       if (nav) nav.hidden = false;
     }
+    function cardStep() {
+      // Uma seta avança exatamente 1 card (o snap alinha no início
+      // do card, sem deixar meio card cortado na borda).
+      var card = rail.querySelector('.premium-card');
+      if (!card) return rail.clientWidth;
+      var gap = 12;
+      try {
+        var cs = window.getComputedStyle(rail);
+        gap = parseFloat(cs.columnGap || cs.gap) || 12;
+      } catch (e) {}
+      return card.offsetWidth + gap;
+    }
     function move(direction) {
-      rail.scrollBy({ left: direction * (rail.clientWidth * 0.85), behavior: reduceMotion ? 'auto' : 'smooth' });
+      rail.scrollBy({ left: direction * cardStep(), behavior: reduceMotion ? 'auto' : 'smooth' });
     }
     if (prev) prev.addEventListener('click', function () { move(-1); });
     if (next) next.addEventListener('click', function () { move(1); });
@@ -117,6 +134,57 @@
         move(e.key === 'ArrowRight' ? 1 : -1);
       }
     });
+
+    /* Roda do mouse sobre o trilho: rola na horizontal. Só assume a
+       roda quando o trilho pode rolar nessa direção; no limite, a
+       rolagem vertical passa para o sheet normalmente. */
+    rail.addEventListener('wheel', function (e) {
+      if (e.deltaX) return; // já é rolagem horizontal
+      var max = rail.scrollWidth - rail.clientWidth;
+      if (max <= 2) return;
+      var goingRight = e.deltaY > 0;
+      if ((goingRight && rail.scrollLeft >= max - 1) || (!goingRight && rail.scrollLeft <= 1)) return;
+      e.preventDefault();
+      rail.scrollLeft += e.deltaY;
+    }, { passive: false });
+
+    /* Arrastar com o mouse (desktop): segura e arrasta para rolar.
+       Um clique simples continua abrindo o checkout — só o clique
+       que fecha um arrastar é suprimido. Toque (celular) usa a
+       rolagem nativa (touch-action: pan-x no CSS). */
+    var dragging = false, dragMoved = false, dragStartX = 0, dragStartLeft = 0;
+    rail.addEventListener('pointerdown', function (e) {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      dragging = true; dragMoved = false;
+      dragStartX = e.clientX; dragStartLeft = rail.scrollLeft;
+      rail.classList.add('is-dragging');
+      try { rail.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    rail.addEventListener('pointermove', function (e) {
+      if (!dragging || e.pointerType !== 'mouse') return;
+      var dx = e.clientX - dragStartX;
+      if (Math.abs(dx) > 5) dragMoved = true;
+      if (dragMoved) rail.scrollLeft = dragStartLeft - dx;
+    });
+    function endDrag() {
+      if (!dragging) return;
+      dragging = false;
+      rail.classList.remove('is-dragging');
+      if (dragMoved) {
+        // O clique que fecha o arrastar chega logo depois; se não
+        // chegar (soltou fora do trilho), limpa o sinalizador.
+        setTimeout(function () { dragMoved = false; }, 250);
+      }
+    }
+    rail.addEventListener('pointerup', endDrag);
+    rail.addEventListener('pointercancel', endDrag);
+    rail.addEventListener('click', function (e) {
+      if (dragMoved) {
+        e.preventDefault();
+        e.stopPropagation();
+        dragMoved = false;
+      }
+    }, true);
 
     var sort = category.querySelector('[data-tg-sort]');
     if (sort) {
@@ -137,6 +205,58 @@
     if (window.ResizeObserver) { new ResizeObserver(update).observe(rail); }
     window.addEventListener('resize', update);
     update();
+  });
+
+  /* ---------- Quantidade personalizada (sheet/drawer) ----------
+     Valida no navegador (inteiro dentro de [min, max]) e mostra o
+     total na hora; o servidor recalcula e valida de novo no checkout. */
+  document.querySelectorAll('[data-tg-custom-qty]').forEach(function (form) {
+    var input = form.querySelector('.tg-custom-qty__input');
+    var total = form.querySelector('.tg-custom-qty__total');
+    var error = form.querySelector('.tg-custom-qty__error');
+    var hidden = form.querySelector('input[name="custom_quantity"]');
+    if (!input || !hidden) return;
+    var min = parseInt(form.getAttribute('data-min'), 10) || 1;
+    var max = parseInt(form.getAttribute('data-max'), 10) || min;
+    var unit = parseFloat(form.getAttribute('data-unit')) || 0;
+    function fmtBRL(v) {
+      return 'R$ ' + v.toFixed(2).replace('.', ',');
+    }
+    function showError(msg) {
+      if (!error) return;
+      if (msg) { error.textContent = msg; error.style.display = ''; }
+      else { error.style.display = 'none'; }
+    }
+    function refreshTotal() {
+      var raw = input.value.trim();
+      if (!raw || !/^\d+$/.test(raw)) { total.textContent = ''; showError(''); return; }
+      var qty = parseInt(raw, 10);
+      if (qty < min || qty > max) {
+        total.textContent = '';
+        showError('Quantidade de ' + min.toLocaleString('pt-BR') + ' a ' + max.toLocaleString('pt-BR') + '.');
+        return;
+      }
+      showError('');
+      total.textContent = fmtBRL(Math.max(0.01, Math.round(unit * qty * 100) / 100));
+    }
+    input.addEventListener('input', refreshTotal);
+    form.addEventListener('submit', function (e) {
+      var raw = input.value.trim();
+      if (!raw || !/^\d+$/.test(raw)) {
+        e.preventDefault();
+        showError('Digite uma quantidade válida (somente números).');
+        input.focus();
+        return;
+      }
+      var qty = parseInt(raw, 10);
+      if (qty < min || qty > max) {
+        e.preventDefault();
+        showError('Quantidade de ' + min.toLocaleString('pt-BR') + ' a ' + max.toLocaleString('pt-BR') + '.');
+        input.focus();
+        return;
+      }
+      hidden.value = qty;
+    });
   });
 
   /* ---------- Filtro por rede (home) ---------- */

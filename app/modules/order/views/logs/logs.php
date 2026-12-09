@@ -86,7 +86,7 @@
               <?php } ?>
               <td>
                 <div class="title">
-                  <h6><?php echo strip_tags($row->service_id." - ".$row->service_name); ?></h6>
+                  <h6><?php echo strip_tags($row->service_id." - ".sg_short_name($row->service_name)); ?></h6>
                 </div>
                 <div>
                   <small>

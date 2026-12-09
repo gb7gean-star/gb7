@@ -270,6 +270,25 @@ if (!empty($urls_slug)) {
             </form>
             <?php } ?>
          </div>
+         <?php
+            $cq_base = $svc_list[0];
+            foreach ($svc_list as $s) { if ((int)$s->quantity > 0 && (int)$s->quantity < (int)$cq_base->quantity) $cq_base = $s; }
+            $cq_bounds = custom_quantity_bounds($cq_base, $svc_list);
+            $cq_unit = custom_unit_price($cq_base);
+         ?>
+         <form action="<?php echo cn('checkout'); ?>" method="POST" class="tg-custom-qty" data-tg-custom-qty data-min="<?php echo (int)$cq_bounds[0]; ?>" data-max="<?php echo (int)$cq_bounds[1]; ?>" data-unit="<?php echo number_format($cq_unit, 6, '.', ''); ?>">
+            <input type="hidden" name="<?php echo strip_tags($this->security->get_csrf_token_name()); ?>" value="<?php echo strip_tags($this->security->get_csrf_hash()); ?>">
+            <input type="hidden" name="item_id" value="<?php echo strip_tags($cq_base->id); ?>">
+            <input type="hidden" name="custom_quantity" value="">
+            <div class="tg-custom-qty__title">Quantidade personalizada</div>
+            <p class="tg-custom-qty__hint">Digite qualquer quantidade de <?php echo number_format($cq_bounds[0], 0, ',', '.'); ?> a <?php echo number_format($cq_bounds[1], 0, ',', '.'); ?> &mdash; R$ <?php echo number_format($cq_unit, 4, ',', '.'); ?> por unidade.</p>
+            <div class="tg-custom-qty__row">
+               <input type="number" class="tg-custom-qty__input" inputmode="numeric" min="<?php echo (int)$cq_bounds[0]; ?>" max="<?php echo (int)$cq_bounds[1]; ?>" step="1" placeholder="Ex: 250" aria-label="Quantidade personalizada">
+               <span class="tg-custom-qty__total"></span>
+               <button type="submit" class="tg-custom-qty__buy">Comprar &rarr;</button>
+            </div>
+            <p class="tg-custom-qty__error" style="display:none;"></p>
+         </form>
       </div>
    </div>
 </div>

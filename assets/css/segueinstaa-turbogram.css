@@ -1022,22 +1022,32 @@ section.page-404 .btn-go-home{
 .tg-package-rail{
   display:grid;
   grid-auto-flow:column;
-  grid-auto-columns:min(78vw,300px);
+  /* 1 card inteiro por vista no celular, 2 no computador: o próximo
+     card só aparece ao rolar, nunca cortado no meio da borda. */
+  grid-auto-columns:calc(100% - 8px);
   gap:12px;
   overflow-x:auto;
   scroll-snap-type:x mandatory;
+  scroll-padding:4px;
   padding:4px 4px 12px;
-  scrollbar-width:thin;
+  /* Sem barra de rolagem visível (a rolagem continua funcionando). */
+  scrollbar-width:none;
+  -ms-overflow-style:none;
+  /* Deslize do dedo no celular (nativo e suave). */
+  -webkit-overflow-scrolling:touch;
+  touch-action:pan-x;
+  overscroll-behavior-x:contain;
 }
-.tg-package-rail::-webkit-scrollbar{ height:6px; }
-.tg-package-rail::-webkit-scrollbar-thumb{ background:var(--sg-line-2); border-radius:999px; }
+.tg-package-rail::-webkit-scrollbar{ display:none; }
+.tg-package-rail.is-dragging{ scroll-snap-type:none; cursor:grabbing; user-select:none; }
 @media (min-width:768px){
-  .tg-package-rail{ grid-auto-columns:272px; }
+  .tg-package-rail{ grid-auto-columns:calc((100% - 12px) / 2); }
 }
 
 /* ---------- Card de pacote (premium-card) ---------- */
 .premium-card{
   scroll-snap-align:start;
+  min-width:0;
   background:#fff;
   border:1px solid var(--sg-line);
   border-radius:20px;
@@ -1132,6 +1142,7 @@ section.page-404 .btn-go-home{
   display:flex;
   align-items:center;
   justify-content:space-between;
+  flex-wrap:wrap;
   gap:10px;
   margin-top:12px;
 }
@@ -1171,6 +1182,27 @@ section.page-404 .btn-go-home{
   transition:all .18s ease;
 }
 .btn-action-premium:hover{ background:var(--sg-blue-700); transform:translateY(-1px); }
+
+/* ---------- Quantidade personalizada ---------- */
+/* Checkout: campo para digitar a quantidade, ao lado dos pacotes. */
+.sg-custom-qty{ margin-top:14px; }
+.sg-custom-qty__label{ display:block; font-size:13px; font-weight:800; color:var(--sg-ink-2); margin-bottom:6px; }
+.sg-custom-qty__row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.sg-custom-qty__input{ flex:1 1 140px; min-width:0; font-size:15px; font-weight:700; }
+.sg-custom-qty__total{ font-family:var(--sg-font); font-weight:700; font-size:19px; color:var(--sg-blue-700); white-space:nowrap; }
+.sg-custom-qty__hint{ font-size:12.5px; color:var(--sg-muted); margin:6px 0 0; line-height:1.45; }
+.sg-custom-qty__error{ font-size:13px; font-weight:700; color:#DC2626; margin:6px 0 0; }
+/* Vitrine (sheet/drawer): linha abaixo dos pacotes fixos. */
+.tg-custom-qty{ background:#fff; border:1px solid var(--sg-line); border-radius:18px; padding:14px 16px; margin-top:12px; box-shadow:0 6px 18px rgba(15,23,42,.05); }
+.tg-custom-qty__title{ font-family:var(--sg-font); font-weight:700; font-size:15px; color:var(--sg-ink); }
+.tg-custom-qty__hint{ font-size:12.5px; color:var(--sg-muted); margin-top:4px; line-height:1.45; }
+.tg-custom-qty__row{ display:flex; gap:10px; margin-top:10px; flex-wrap:wrap; align-items:center; }
+.tg-custom-qty__input{ flex:1 1 120px; min-width:0; border:1px solid var(--sg-line-2); border-radius:12px; padding:10px 12px; font-size:15px; font-weight:700; font-family:var(--sg-font); color:var(--sg-ink); background:#fff; }
+.tg-custom-qty__input:focus{ outline:none; border-color:var(--sg-blue); box-shadow:0 0 0 3px rgba(37,99,235,.15); }
+.tg-custom-qty__total{ font-family:var(--sg-font); font-weight:700; font-size:17px; color:var(--sg-blue-700); white-space:nowrap; }
+.tg-custom-qty__buy{ border:0; background:var(--sg-blue); color:#fff; font-family:var(--sg-font); font-weight:800; font-size:14px; border-radius:12px; padding:11px 18px; cursor:pointer; white-space:nowrap; box-shadow:0 6px 16px rgba(37,99,235,.32); }
+.tg-custom-qty__buy:hover{ background:var(--sg-blue-700); }
+.tg-custom-qty__error{ font-size:13px; font-weight:700; color:#DC2626; margin:8px 0 0; }
 
 /* ---------- Serviço na lista (drawer das redes) ---------- */
 .tg-service{

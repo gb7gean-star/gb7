@@ -118,7 +118,7 @@ echo strip_tags($status);
                      <?php endif; ?>
                      <?php if ($order_detail->status != 'partial' && $order_detail->status != 'canceled'): ?>
                      <div class="order-data">
-                        <div class="order-service" style="  color: #fff;  "><?php echo strip_tags($service_name->name); ?></div>
+                        <div class="order-service" style="  color: #fff;  "><?php echo strip_tags(sg_short_name($service_name->name)); ?></div>
                         <div class="" style=" display: flex;gap: 5px; ">
                            <div class="order-service"><i class="fa-solid fa-calendar-days"></i> <?php echo strip_tags($order_detail->created); ?></div>
                            <div class="order-service"><i class="fa-solid fa-wallet"></i> R$ <?php echo (!empty($transaction)) ? number_format($transaction->amount, 2, ',', '.') : ''; ?> </div>

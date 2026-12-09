@@ -986,6 +986,98 @@ if(!function_exists("service_final_price")){
 	}
 }
 
+/* ==========================================================================
+   Quantidade personalizada (SEGUE INSTAA)
+   O cliente digita qualquer quantidade dentro de [min, max] do fornecedor
+   para o grupo do servico. O preco unitario vem do pacote-base (o de
+   menor quantidade do grupo): preco final com desconto / quantidade.
+   Todo o calculo e refeito no servidor - o navegador nunca e confiado.
+   ========================================================================== */
+if(!function_exists("custom_quantity_bounds")){
+	// Limites validos [min, max] para a quantidade personalizada.
+	// $service: linha do servico-base (tem min/max do fornecedor).
+	// $group_services: linhas do grupo (fallback: menor/maior pacote).
+	function custom_quantity_bounds($service, $group_services = array()){
+		$min = isset($service->min) ? (int)$service->min : 0;
+		$max = isset($service->max) ? (int)$service->max : 0;
+		if ($min <= 0 || $max <= 0) {
+			$pkg_min = null; $pkg_max = null;
+			if (is_array($group_services)) {
+				foreach ($group_services as $s) {
+					$q = (int)$s->quantity;
+					if ($q <= 0) continue;
+					if ($pkg_min === null || $q < $pkg_min) $pkg_min = $q;
+					if ($pkg_max === null || $q > $pkg_max) $pkg_max = $q;
+				}
+			}
+			if ($min <= 0) $min = ($pkg_min !== null) ? $pkg_min : 1;
+			if ($max <= 0) $max = ($pkg_max !== null) ? $pkg_max : $min;
+		}
+		if ($min <= 0) $min = 1;
+		if ($max < $min) $max = $min;
+		return array($min, $max);
+	}
+}
+
+if(!function_exists("custom_unit_price")){
+	// Preco de 1 unidade: preco final do pacote-base / quantidade do pacote.
+	function custom_unit_price($service){
+		$qty = isset($service->quantity) ? (int)$service->quantity : 0;
+		if ($qty <= 0) return 0.0;
+		$final = service_final_price($service->price, isset($service->discount) ? $service->discount : 0);
+		return round($final / $qty, 6);
+	}
+}
+
+if(!function_exists("custom_total_price")){
+	// Total da quantidade personalizada, com piso de R$ 0,01.
+	function custom_total_price($service, $quantity){
+		$quantity = (int)$quantity;
+		if ($quantity <= 0) return 0.01;
+		$total = round(custom_unit_price($service) * $quantity, 2);
+		return ($total > 0) ? $total : 0.01;
+	}
+}
+
+if(!function_exists("validate_custom_quantity")){
+	// Valida a quantidade digitada: inteiro dentro de [min, max].
+	// Retorna ['valid'=>bool, 'quantity'=>int|null, 'min'=>, 'max'=>,
+	//          'unit'=>float, 'total'=>float, 'message'=>string].
+	function validate_custom_quantity($service, $group_services, $raw){
+		$bounds = custom_quantity_bounds($service, $group_services);
+		$min = $bounds[0]; $max = $bounds[1];
+		$unit  = custom_unit_price($service);
+		$empty = array('valid' => false, 'quantity' => null, 'min' => $min, 'max' => $max, 'unit' => $unit, 'total' => 0.0, 'message' => '');
+		if ($service === null || empty($service)) {
+			$empty['message'] = 'Serviço não encontrado.';
+			return $empty;
+		}
+		$raw = trim((string)$raw);
+		if ($raw === '' || !preg_match('/^\d+$/', $raw)) {
+			$empty['message'] = 'Digite uma quantidade válida (somente números).';
+			return $empty;
+		}
+		$qty = (int)$raw;
+		if ($qty < $min) {
+			$empty['message'] = 'Quantidade mínima para este serviço: ' . number_format($min, 0, ',', '.') . '.';
+			return $empty;
+		}
+		if ($qty > $max) {
+			$empty['message'] = 'Quantidade máxima para este serviço: ' . number_format($max, 0, ',', '.') . '.';
+			return $empty;
+		}
+		return array(
+			'valid'    => true,
+			'quantity' => $qty,
+			'min'      => $min,
+			'max'      => $max,
+			'unit'     => $unit,
+			'total'    => custom_total_price($service, $qty),
+			'message'  => '',
+		);
+	}
+}
+
 
 /**
  *

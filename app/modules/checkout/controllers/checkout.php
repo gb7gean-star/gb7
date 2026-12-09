@@ -42,21 +42,56 @@ class checkout extends MX_Controller {
 	}
 
 public function index() {
-    $id = post('item_id'); 
+    $id = post('item_id');
     $quantity = post('quantity');
 
-    if (!$id) { 
+    if (!$id) {
         $id = $_GET['ser_id'] ?? null;
+    }
+    // Quantidade personalizada (vitrine ou digitada): vem por POST do
+    // sheet ou por GET (?qty=). Validada no servidor; inválida cai
+    // no modo de pacote fixo.
+    $custom_raw = post('custom_quantity');
+    if ($custom_raw === null || $custom_raw === '') {
+        $custom_raw = $_GET['qty'] ?? null;
     }
 
     $item = $this->model->get_service_detail_by($id);
     $items = $this->model->get_services_by_category($id);
     $video_tutorial  = $this->model->get("video_tutorial, sncate_id", $this->tb_categories, ['id' => $item->cate_id]);
-    
+
     $social_network_icon  = $this->model->get("image", $this->tb_social_network, ['id' => $video_tutorial->sncate_id]);
-    
+
     if (empty($item)) {
         redirect(cn());
+    }
+
+    // Serviço-base da quantidade personalizada: o pacote de menor
+    // quantidade do grupo (mesmo api_service_id do fornecedor).
+    $base_service = $item;
+    if (!empty($items)) {
+        foreach ($items as $svc) {
+            if ((int)$svc->quantity > 0 && (int)$svc->quantity < (int)$base_service->quantity) {
+                $base_service = $svc;
+            }
+        }
+    }
+    $custom_bounds = custom_quantity_bounds($base_service, $items);
+    $custom_data = array(
+        'quantity' => null,
+        'min'      => $custom_bounds[0],
+        'max'      => $custom_bounds[1],
+        'unit'     => custom_unit_price($base_service),
+        'total'    => 0.0,
+        'base_ids' => $base_service->ids,
+    );
+    if ($custom_raw !== null && $custom_raw !== '') {
+        $custom_check = validate_custom_quantity($base_service, $items, $custom_raw);
+        if ($custom_check['valid']) {
+            $custom_data['quantity'] = $custom_check['quantity'];
+            $custom_data['total']    = $custom_check['total'];
+            $custom_data['unit']     = $custom_check['unit'];
+        }
     }
 
     $json_products = [];
@@ -78,6 +113,7 @@ public function index() {
         "video_tutorial"       => $video_tutorial->video_tutorial,
         "social_network_icon"       => $social_network_icon->image,
         "json_products" => $data['json_products'], // Passar os dados para a view
+        "custom"               => $custom_data,
     );
 
     $this->template->set_layout('user');
@@ -156,7 +192,7 @@ public function myorders() {
 			));
 		}
 
-		$item = $this->model->get('id, ids, price, discount', $this->tb_services, ['ids' => $ids, 'status' => 1]);
+		$item = $this->model->get('id, ids, price, discount, quantity, min, max', $this->tb_services, ['ids' => $ids, 'status' => 1]);
 		if (empty($item)) {
 			ms(array(
 				"status"  => "error",
@@ -164,11 +200,39 @@ public function myorders() {
 			));
 		}
 
+		/*----------  Quantidade personalizada (validada no servidor)  ----------
+		   O total é recalculado aqui a partir do serviço-base; o valor que
+		   vem do navegador nunca é confiado. Sem quantidade personalizada,
+		   o fluxo de pacote fixo continua exatamente como antes. */
+		$custom_quantity = null;
+		$custom_total    = 0.0;
+		$custom_raw      = post('custom_quantity');
+		if ($custom_raw !== null && trim((string)$custom_raw) !== '') {
+			$group_services = $this->model->get_services_by_category($item->id);
+			$base_service = $item;
+			if (!empty($group_services)) {
+				foreach ($group_services as $svc) {
+					if ((int)$svc->quantity > 0 && (int)$svc->quantity < (int)$base_service->quantity) {
+						$base_service = $svc;
+					}
+				}
+			}
+			$custom_check = validate_custom_quantity($base_service, $group_services, $custom_raw);
+			if (!$custom_check['valid']) {
+				ms(array(
+					"status"  => "error",
+					"message" => $custom_check['message']
+				));
+			}
+			$custom_quantity = $custom_check['quantity'];
+			$custom_total    = $custom_check['total'];
+		}
+
 		/*----------  Cupom de desconto: validado no servidor  ----------*/
 		$coupon_code     = strtoupper(trim((string)post("coupon_code")));
 		$coupon_discount = 0;
 		if ($coupon_code !== '') {
-			$base_price   = service_final_price($item->price, $item->discount);
+			$base_price   = ($custom_quantity !== null) ? $custom_total : service_final_price($item->price, $item->discount);
 			$coupon_check = validate_coupon($coupon_code, $base_price);
 			if (!$coupon_check['valid']) {
 				ms(array(
@@ -202,14 +266,25 @@ public function myorders() {
 				"message" => lang('this_payment_is_not_active_please_choose_another_payment_or_contact_us_for_more_detail')
 			));
 		}
-		
+
+		/* Quantidade personalizada só é suportada pelo Mercado Pago (Pix),
+		   o único método ativo; os demais recalculam o preço do pacote
+		   fixo e cobrariam o valor errado. */
+		if ($custom_quantity !== null && $payment_method !== 'mercadopago') {
+			ms(array(
+				"status"  => "error",
+				"message" => "Quantidade personalizada disponível apenas com pagamento via Pix."
+			));
+		}
+
 		$data = array(
 			"module"             => get_class($this),
 			'link'               => $link,
 			'email'              => $email,
 			'whatsapp'           => $whatsapp,
 			'item_ids'           => $item->ids,
-			'price'              => service_final_price($item->price, $item->discount) - $coupon_discount,
+			'price'              => ($custom_quantity !== null ? $custom_total : service_final_price($item->price, $item->discount)) - $coupon_discount,
+			'custom_quantity'    => $custom_quantity,
 			'coupon_code'        => $coupon_code,
 			'coupon_discount'    => $coupon_discount,
 			'payment_method'     => $payment_method,
@@ -223,14 +298,36 @@ public function myorders() {
 	public function ajax_apply_coupon(){
 		$code     = post("code");
 		$item_ids = post("item_ids");
-		$item = $this->model->get('id, ids, price, discount', $this->tb_services, ['ids' => $item_ids, 'status' => 1]);
+		$item = $this->model->get('id, ids, price, discount, quantity, min, max', $this->tb_services, ['ids' => $item_ids, 'status' => 1]);
 		if (empty($item)) {
 			ms(array(
 				"status"  => "error",
 				"message" => "Serviço não encontrado."
 			));
 		}
+		// Quantidade personalizada ativa: o desconto do cupom incide
+		// sobre o total personalizado, não sobre o pacote fixo.
 		$base_price = service_final_price($item->price, $item->discount);
+		$custom_raw = post("custom_quantity");
+		if ($custom_raw !== null && trim((string)$custom_raw) !== '') {
+			$group_services = $this->model->get_services_by_category($item->id);
+			$base_service = $item;
+			if (!empty($group_services)) {
+				foreach ($group_services as $svc) {
+					if ((int)$svc->quantity > 0 && (int)$svc->quantity < (int)$base_service->quantity) {
+						$base_service = $svc;
+					}
+				}
+			}
+			$custom_check = validate_custom_quantity($base_service, $group_services, $custom_raw);
+			if (!$custom_check['valid']) {
+				ms(array(
+					"status"  => "error",
+					"message" => $custom_check['message']
+				));
+			}
+			$base_price = $custom_check['total'];
+		}
 		$result = validate_coupon($code, $base_price);
 		if (!$result['valid']) {
 			ms(array(
@@ -247,6 +344,49 @@ public function myorders() {
 			"discount" => $result['discount'],
 			"final"    => $result['final'],
 			"base"     => $base_price,
+		));
+	}
+
+	/*----------  Preço da quantidade personalizada (AJAX)  ----------
+	   O checkout pede o total validado ao servidor ao digitar a
+	   quantidade; o valor exibido no resumo e no Pix vem daqui
+	   (e é recalculado de novo no process). */
+	public function ajax_custom_price(){
+		$item_ids   = post("item_ids");
+		$custom_raw = post("custom_quantity");
+		$item = $this->model->get('id, ids, price, discount, quantity, min, max', $this->tb_services, ['ids' => $item_ids, 'status' => 1]);
+		if (empty($item)) {
+			ms(array(
+				"status"  => "error",
+				"message" => "Serviço não encontrado."
+			));
+		}
+		$group_services = $this->model->get_services_by_category($item->id);
+		$base_service = $item;
+		if (!empty($group_services)) {
+			foreach ($group_services as $svc) {
+				if ((int)$svc->quantity > 0 && (int)$svc->quantity < (int)$base_service->quantity) {
+					$base_service = $svc;
+				}
+			}
+		}
+		$check = validate_custom_quantity($base_service, $group_services, $custom_raw);
+		if (!$check['valid']) {
+			ms(array(
+				"status"   => "error",
+				"message"  => $check['message'],
+				"min"      => $check['min'],
+				"max"      => $check['max'],
+				"unit"     => $check['unit'],
+			));
+		}
+		ms(array(
+			"status"   => "success",
+			"quantity" => $check['quantity'],
+			"unit"     => $check['unit'],
+			"total"    => $check['total'],
+			"min"      => $check['min'],
+			"max"      => $check['max'],
 		));
 	}
 

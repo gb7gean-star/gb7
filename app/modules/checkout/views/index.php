@@ -276,6 +276,7 @@ i.fa-brands.icon-social {
                               <input type="checkbox" class="custom-control-input" name="agree" checked>
                               <input type="hidden" id="item_ids"  name="item_ids" value="<?php echo strip_tags($item->ids)?>">
                               <input type="hidden" id="coupon_code" name="coupon_code" value="">
+<input type="hidden" id="custom_quantity" name="custom_quantity" value="<?php echo isset($custom['quantity']) && $custom['quantity'] !== null ? (int)$custom['quantity'] : ''; ?>">
                               <span class="custom-control-label">Concordo com os <a href="#" onclick="$('#Terms').modal('show');" style="font-size: 15px;color: #2563EB;">termos de uso</a></span>
                               </label>
                            </div>
@@ -295,7 +296,7 @@ i.fa-brands.icon-social {
                            <div class="">
                               <div class="quantity">
                                  <span class="rotate"  id="quantity"><?php if ($item->type == 'default') { echo number_format(strip_tags($item->quantity), 0, ',', '.'); } elseif ($item->type == 'package1') { echo 'Pacote'; } elseif ($item->type == 'package2') { echo 'Combo+'; } ?></span>
-                                 <p style="font-weight: 500;font-size: 15px;margin-top: 0.5rem;display: flex;align-items: center;"><i  class="fa-brands icon-social <?= isset($social_network_icon) ? $social_network_icon : '' ?>"></i><?php echo strip_tags($item->name)?></p>
+                                 <p style="font-weight: 500;font-size: 15px;margin-top: 0.5rem;display: flex;align-items: center;"><i  class="fa-brands icon-social <?= isset($social_network_icon) ? $social_network_icon : '' ?>"></i><?php echo (isset($custom['quantity']) && $custom['quantity'] !== null) ? strip_tags(sg_short_name($item->name)) : strip_tags($item->name); ?></p>
                                  <?php if (!empty($item->desc)): ?>
                                  <style>.desc i {color: #63E6BE;margin-right: 0.30rem;} </style>
                                  <div class="desc" style="margin-top: 0.5rem;width: 100%;">
@@ -341,6 +342,15 @@ i.fa-brands.icon-social {
                                     </div>
                                     <input type="hidden" id="json-products" value='<?= isset($json_products) ? $json_products : '' ?>'>
                                  </div>
+                              </div>
+                              <div class="sg-custom-qty" id="custom-qty-block" data-min="<?php echo (int)$custom['min']; ?>" data-max="<?php echo (int)$custom['max']; ?>" data-unit="<?php echo number_format((float)$custom['unit'], 6, '.', ''); ?>" data-base-ids="<?php echo strip_tags($custom['base_ids']); ?>" data-active="<?php echo (isset($custom['quantity']) && $custom['quantity'] !== null) ? '1' : '0'; ?>" data-qty="<?php echo (isset($custom['quantity']) && $custom['quantity'] !== null) ? (int)$custom['quantity'] : ''; ?>">
+                                 <label class="sg-custom-qty__label" for="custom-qty-input">Quantidade personalizada</label>
+                                 <div class="sg-custom-qty__row">
+                                    <input type="number" id="custom-qty-input" class="form-control sg-custom-qty__input" inputmode="numeric" min="<?php echo (int)$custom['min']; ?>" max="<?php echo (int)$custom['max']; ?>" step="1" placeholder="Ex: 250" value="<?php echo (isset($custom['quantity']) && $custom['quantity'] !== null) ? (int)$custom['quantity'] : ''; ?>">
+                                    <span class="sg-custom-qty__total" id="custom-qty-total"><?php echo (isset($custom['quantity']) && $custom['quantity'] !== null) ? 'R$ ' . number_format((float)$custom['total'], 2, ',', '.') : ''; ?></span>
+                                 </div>
+                                 <p class="sg-custom-qty__hint">Digite qualquer quantidade de <?php echo number_format((int)$custom['min'], 0, ',', '.'); ?> a <?php echo number_format((int)$custom['max'], 0, ',', '.'); ?> &mdash; o pre&ccedil;o &eacute; proporcional: R$ <?php echo number_format((float)$custom['unit'], 4, ',', '.'); ?> por unidade.</p>
+                                 <p class="sg-custom-qty__error" id="custom-qty-error" style="display:none;"></p>
                               </div>
                               <?php endif; ?>
                               <div class="sg-coupon">

@@ -6,7 +6,7 @@
                 <div>Pedido Criado em: </div>
             </div>
             <div class="order-service" style="color: #fff;">
-                Serviço: <?= $order->service_name ?> <!-- Nome do serviço -->
+                Serviço: <?= sg_short_name($order->service_name) ?> <!-- Nome do serviço -->
             </div>
             <div class="" style="display: flex; gap: 5px;">
                 <div class="order-service"><i class="fa-solid fa-calendar-days"></i><?= $order->changed ?></div>

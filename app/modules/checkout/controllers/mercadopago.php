@@ -53,7 +53,7 @@ class mercadopago extends MX_Controller
         $whatsapp = $order_details["whatsapp"];
         $link = $order_details["link"];
         $item = $this->model->get(
-            "id, price, discount, name, quantity",
+            "id, price, discount, name, quantity, cate_id, min, max",
             $this->tb_services,
             ["ids" => $item_ids, "status" => 1]
         );
@@ -71,6 +71,28 @@ class mercadopago extends MX_Controller
             " - " .
             $email;
         $amount = service_final_price($item->price, $item->discount);
+        // Quantidade personalizada: o total é recalculado no servidor a
+        // partir do serviço-base do grupo; o preço do pacote fixo não é
+        // usado. Se a quantidade for inválida, nenhum Pix é gerado.
+        $custom_quantity = isset($order_details["custom_quantity"]) ? $order_details["custom_quantity"] : null;
+        if ($custom_quantity !== null && trim((string)$custom_quantity) !== '') {
+            $group_services = $this->model->fetch("id, price, discount, quantity, min, max", $this->tb_services, ['cate_id' => $item->cate_id, 'status' => 1]);
+            $base_service = $item;
+            if (!empty($group_services)) {
+                foreach ($group_services as $svc) {
+                    if ((int)$svc->quantity > 0 && (int)$svc->quantity < (int)$base_service->quantity) {
+                        $base_service = $svc;
+                    }
+                }
+            }
+            $custom_check = validate_custom_quantity($base_service, $group_services, $custom_quantity);
+            if (!$custom_check['valid']) {
+                return false;
+            }
+            $custom_quantity = $custom_check['quantity'];
+            $amount = $custom_check['total'];
+            $description = "Order " . $item->name . " (" . $custom_quantity . ") - ServiceID #" . $item->id . " - " . $email;
+        }
         // Cupom de desconto: revalidado no servidor aqui também — o total
         // que veio do navegador nunca é confiado.
         $coupon_code     = isset($order_details["coupon_code"]) ? strtoupper(trim((string)$order_details["coupon_code"])) : "";
@@ -213,7 +235,7 @@ class mercadopago extends MX_Controller
                 $user_id = $user->id;
             }
 
-            $product_details = ["item_ids" => $item_ids, "link" => $link, "coupon_code" => $coupon_code, "coupon_discount" => $coupon_discount];
+            $product_details = ["item_ids" => $item_ids, "link" => $link, "coupon_code" => $coupon_code, "coupon_discount" => $coupon_discount, "custom_quantity" => $custom_quantity];
             $json_order_details = json_encode($product_details);
 
             $idsgenerated = ids();

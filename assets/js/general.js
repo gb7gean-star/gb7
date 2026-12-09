@@ -796,6 +796,10 @@ $(document).ready(function() {
     // Cupom de desconto: estado do cupom aplicado (validado no servidor).
     var appliedCoupon = null; // {code, type, value}
 
+    // Quantidade personalizada: estado (preço validado no servidor via AJAX).
+    var customQty = null; // {quantity, total, unit}
+    var customTimer = null;
+
     function formatBRL(value) {
         return 'R$ ' + parseFloat(value).toFixed(2).replace('.', ',');
     }
@@ -813,8 +817,9 @@ $(document).ready(function() {
     }
 
     // Atualiza o total exibido (e a linha de desconto) para o pacote atual.
+    // Com quantidade personalizada ativa, a base é o total personalizado.
     function updateCouponTotal(selectedPackage) {
-        var basePrice = selectedPackage ? parseFloat(selectedPackage.price) : 0;
+        var basePrice = customQty ? parseFloat(customQty.total) : (selectedPackage ? parseFloat(selectedPackage.price) : 0);
         if (!appliedCoupon) {
             $priceDisplay.text(formatBRL(basePrice));
             $('#coupon-discount-row').hide();
@@ -834,7 +839,77 @@ $(document).ready(function() {
         return current || jsonProducts[0];
     }
 
+    // ---------- Quantidade personalizada (checkout) ----------
+    function customBlock() { return $('#custom-qty-block'); }
+    function customInput() { return $('#custom-qty-input'); }
+    function showCustomError(msg) {
+        var $e = $('#custom-qty-error');
+        if ($e.length) { $e.text(msg).show(); }
+    }
+    function hideCustomError() {
+        var $e = $('#custom-qty-error');
+        if ($e.length) $e.hide();
+    }
+    function clearCustomQty() {
+        customQty = null;
+        $('#custom_quantity').val('');
+        var $ci = customInput();
+        if ($ci.length) $ci.val('');
+        $('#custom-qty-total').text('');
+        hideCustomError();
+    }
+    function customSliderPosition(qty) {
+        if (numPackages < 2) return 0;
+        var minQ = jsonProducts[0].quantity, maxQ = jsonProducts[numPackages - 1].quantity;
+        if (maxQ <= minQ) return 0;
+        var pct = ((qty - minQ) / (maxQ - minQ)) * 100;
+        return Math.max(0, Math.min(100, pct));
+    }
+    // Aplica o total validado pelo servidor (nunca o valor digitado).
+    function applyCustomQty(data) {
+        customQty = {quantity: parseInt(data.quantity, 10), total: parseFloat(data.total), unit: parseFloat(data.unit)};
+        $('#custom_quantity').val(customQty.quantity);
+        var $ci = customInput();
+        if ($ci.length) $ci.val(customQty.quantity);
+        var baseIds = customBlock().data('base-ids');
+        if (baseIds) $itemIds.val(baseIds);
+        $quantityDisplay.text(String(customQty.quantity).replace(/\B(?=(\d{3})+(?!\d))/g, "."));
+        $('#custom-qty-total').text(formatBRL(customQty.total));
+        var pct = customSliderPosition(customQty.quantity);
+        $sliderFill.css('width', pct + '%');
+        $sliderThumb.css('left', pct + '%');
+        $('.tg-qty__opt').removeClass('is-active');
+        hideCustomError();
+        updateCouponTotal(currentPackage());
+    }
+    function fetchCustomQty(raw) {
+        var value = String(raw).trim();
+        if (value === '') {
+            clearCustomQty();
+            updateSliderByQuantity(currentPackage().quantity);
+            return;
+        }
+        if (!/^\d+$/.test(value)) {
+            showCustomError('Digite uma quantidade válida (somente números).');
+            return;
+        }
+        $.post(PATH + '/checkout/ajax_custom_price', {token: token, item_ids: $itemIds.val(), custom_quantity: value}, function(_result) {
+            if (is_json(_result)) _result = JSON.parse(_result);
+            if (_result && _result.status === 'success') {
+                applyCustomQty(_result);
+            } else {
+                customQty = null;
+                $('#custom_quantity').val('');
+                showCustomError((_result && _result.message) ? _result.message : 'Quantidade inválida.');
+            }
+        }, 'json').fail(function() {
+            showCustomError('Não foi possível calcular o preço agora. Tente novamente.');
+        });
+    }
+
     function updateSliderByQuantity(quantity) {
+        // Escolher um pacote fixo desativa a quantidade personalizada.
+        clearCustomQty();
         const productIndex = jsonProducts.findIndex(product => product.quantity == quantity);
         
         if (productIndex === -1) return;
@@ -882,6 +957,42 @@ $(document).ready(function() {
         if (!isNaN(qty)) updateSliderByQuantity(qty);
     });
 
+    // Quantidade personalizada: digitar recalcula o total no servidor.
+    $(document).on('input', '#custom-qty-input', function() {
+        var raw = $(this).val();
+        clearTimeout(customTimer);
+        if (String(raw).trim() === '') {
+            clearCustomQty();
+            updateSliderByQuantity(currentPackage().quantity);
+            return;
+        }
+        customTimer = setTimeout(function() { fetchCustomQty(raw); }, 450);
+    });
+    $(document).on('change', '#custom-qty-input', function() {
+        clearTimeout(customTimer);
+        fetchCustomQty($(this).val());
+    });
+    // Se veio da vitrine com quantidade personalizada, ativa o modo.
+    // (Lê data-qty do bloco: o init do slider limpa o campo antes.)
+    if (customBlock().length && String(customBlock().data('active')) === '1') {
+        var initQty = customBlock().data('qty');
+        if (initQty) fetchCustomQty(initQty);
+    }
+    // Guarda: não deixa finalizar com quantidade personalizada inválida
+    // (o servidor valida de novo no process e recusaria do mesmo jeito).
+    $(document).on('click', '#btn-submit-order', function(e) {
+        var $ci = customInput();
+        if (!$ci.length) return;
+        var raw = String($ci.val()).trim();
+        if (raw === '') return;
+        var min = parseInt(customBlock().data('min'), 10), max = parseInt(customBlock().data('max'), 10);
+        if (!/^\d+$/.test(raw) || parseInt(raw, 10) < min || parseInt(raw, 10) > max) {
+            e.preventDefault();
+            showCustomError('Quantidade inválida: digite de ' + min.toLocaleString('pt-BR') + ' a ' + max.toLocaleString('pt-BR') + '.');
+            $ci.focus();
+        }
+    });
+
     // Cupom de desconto: aplicar / remover.
     function showCouponMessage(text, ok) {
         var $msg = $('#coupon-message');
@@ -894,7 +1005,7 @@ $(document).ready(function() {
         var $btn = $(this);
         if (!code) { showCouponMessage('Digite o código do cupom.', false); return; }
         $btn.prop('disabled', true).text('Aplicando...');
-        $.post(PATH + '/checkout/ajax_apply_coupon', {code: code, item_ids: $itemIds.val(), token: token}, function(_result) {
+        $.post(PATH + '/checkout/ajax_apply_coupon', {code: code, item_ids: $itemIds.val(), token: token, custom_quantity: customQty ? customQty.quantity : ''}, function(_result) {
             $btn.prop('disabled', false).text('Aplicar');
             if (is_json(_result)) _result = JSON.parse(_result);
             if (_result && _result.status === 'success') {

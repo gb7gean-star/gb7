@@ -113,6 +113,30 @@ class orders extends MX_Controller {
 			log_message('error', 'save_order: serviço não encontrado ou inativo: ' . $item_ids);
 			return false;
 		}
+		// Quantidade personalizada: a transação (order_details) traz a
+		// quantidade validada no process()/create_payment. Revalida-se
+		// aqui por segurança; se inválida, cai no pacote fixo.
+		// charge = total personalizado antes do cupom (o valor pago
+		// $amount já vem com o cupom descontado).
+		$order_quantity = (int)$service->quantity;
+		$order_charge   = $service->price;
+		$custom_quantity = isset($order_details->custom_quantity) ? $order_details->custom_quantity : null;
+		if ($custom_quantity !== null && trim((string)$custom_quantity) !== '') {
+			$group_services = $this->model->fetch("id, price, discount, quantity, min, max", $this->tb_services, ['cate_id' => $service->cate_id, 'status' => 1]);
+			$base_service = $service;
+			if (!empty($group_services)) {
+				foreach ($group_services as $svc) {
+					if ((int)$svc->quantity > 0 && (int)$svc->quantity < (int)$base_service->quantity) {
+						$base_service = $svc;
+					}
+				}
+			}
+			$custom_check = validate_custom_quantity($base_service, $group_services, $custom_quantity);
+			if ($custom_check['valid']) {
+				$order_quantity = $custom_check['quantity'];
+				$order_charge   = round($amount + $coupon_discount, 2);
+			}
+		}
 		// orders.id não tem auto_increment: usar MAX(id)+1
 		$max_order_row = $this->db->select("MAX(id) as max_id")->from($this->tb_order)->get()->row();
 		$next_order_id = (!empty($max_order_row) && $max_order_row->max_id !== null) ? ((int)$max_order_row->max_id + 1) : 1;
@@ -124,8 +148,8 @@ class orders extends MX_Controller {
 			"service_id" 		=> $service->id,
 			"service_type" 		=> $service->type,
 			"link" 	        	=> $link,
-			"quantity" 	    	=> $service->quantity,
-			"charge" 	    	=> $service->price,
+			"quantity" 	    	=> $order_quantity,
+			"charge" 	    	=> $order_charge,
 			"coupon_code" 	=> ($coupon_code !== '') ? $coupon_code : null,
 			"coupon_discount" => ($coupon_discount > 0) ? $coupon_discount : null,
 			"api_provider_id"  	=> $service->api_provider_id,
@@ -178,7 +202,7 @@ class orders extends MX_Controller {
 				"{{customer_email}}"      => $email,
 	            "{{order_id}}"            => $order_id,
 	            "{{amount}}"              => $amount,
-	            "{{package_name}}"        => $service->quantity . $service->name,
+	            "{{package_name}}"        => $order_quantity . $service->name,
 	            "{{manage_orders_link}}"  => cn('client'),
 			);
 			$template = [ 'subject' => $subject, 'message' => $message, 'merge_fields' => $merge_fields];
@@ -198,7 +222,7 @@ class orders extends MX_Controller {
 		// Notificação no Telegram do admin (não trava o pedido se falhar:
 		// telegram_notify() retorna false em silêncio sem token/chat ID
 		// configurados ou se o envio falhar).
-		$package_name = $service->quantity . ' ' . $service->name;
+		$package_name = $order_quantity . ' ' . $service->name;
 		telegram_notify("🛒 Novo pedido #" . $order_id . " — R$ " . number_format((float)$amount, 2, ',', '.') . " — " . $package_name . " — cliente " . $email);
 
 		return true;
