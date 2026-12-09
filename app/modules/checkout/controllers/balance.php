@@ -180,9 +180,11 @@ class balance extends MX_Controller {
 		$ok = $order->save_order((object)array('transaction_id' => $external_reference));
 		if (!$ok || $this->db->trans_status() === FALSE) {
 			$this->db->trans_rollback();
+			// TEMPORARIO (diagnostico): expor o motivo real da falha.
+			$db_err = $this->db->error();
 			ms(array(
 				'status'  => 'error',
-				'message' => 'Não foi possível criar o pedido com saldo. Tente de novo.',
+				'message' => 'Não foi possível criar o pedido com saldo. Tente de novo. [debug ok=' . var_export($ok, true) . ' trans_status=' . var_export($this->db->trans_status(), true) . ' db_errno=' . (isset($db_err['code']) ? $db_err['code'] : '?') . ' db_error=' . (isset($db_err['message']) ? $db_err['message'] : '?') . ']',
 			));
 		}
 		$this->db->trans_commit();
