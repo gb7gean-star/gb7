@@ -50,6 +50,44 @@
 <div class="row">
   <div class="col-md-12">
     <div class="card">
+      <div class="card-header"><h3 class="card-title">Ajustar saldo</h3></div>
+      <div class="card-body">
+        <p class="text-muted">Saldo atual: <strong><?php echo affiliate_brl($affiliate->balance); ?></strong></p>
+        <form class="form actionForm" action="<?php echo cn($module . '/ajax_adjust_balance/' . (int)$affiliate->id); ?>" data-redirect="<?php echo cn($module . '/view/' . (int)$affiliate->id); ?>" method="POST">
+          <div class="row">
+            <div class="col-md-3">
+              <div class="form-group">
+                <label class="form-label">Valor (R$) <span class="form-required">*</span></label>
+                <input type="text" name="balance_amount" class="form-control" placeholder="Ex: 10,00" required>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group">
+                <label class="form-label">Ação <span class="form-required">*</span></label>
+                <select name="balance_action" class="form-control">
+                  <option value="add">Adicionar ao saldo</option>
+                  <option value="remove">Remover do saldo</option>
+                </select>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="form-group">
+                <label class="form-label">Motivo / observação (opcional)</label>
+                <input type="text" name="balance_reason" class="form-control" placeholder="Ex: bônus de indicação" maxlength="120">
+              </div>
+            </div>
+          </div>
+          <small class="text-muted d-block" style="margin-bottom:12px;">Remover não pode deixar o saldo negativo: se o valor for maior que o saldo atual, nada é alterado. O ajuste fica registrado no extrato do afiliado como "Ajuste manual do admin".</small>
+          <button type="submit" class="btn btn-primary">Aplicar ajuste</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-md-12">
+    <div class="card">
       <div class="card-header"><h3 class="card-title">Compras indicadas</h3></div>
       <div class="table-responsive">
         <table class="table table-hover table-bordered table-vcenter card-table">

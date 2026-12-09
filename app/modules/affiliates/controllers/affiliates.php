@@ -100,4 +100,13 @@ class affiliates extends MX_Controller {
 			'message' => $new === 1 ? 'Afiliado ativado.' : 'Afiliado desativado.',
 		));
 	}
+
+	public function ajax_adjust_balance($id = ''){
+		// Só admin/suporte chegam aqui (o construtor bloqueia o resto).
+		$result = $this->model->adjust_balance((int)$id, post('balance_action'), post('balance_amount'), post('balance_reason'));
+		ms(array(
+			'status'  => $result['status'],
+			'message' => $result['message'],
+		));
+	}
 }
