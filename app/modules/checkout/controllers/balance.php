@@ -133,6 +133,15 @@ class balance extends MX_Controller {
 		$json_order_details = json_encode($product_details);
 		$idsgenerated = ids();
 
+		// Criar o objeto do pedido ANTES de abrir a transação: o
+		// construtor MX_Controller executa um DELETE de limpeza de
+		// sessões com SQL inválido (INTERVAL com byte 0x07) que falha
+		// sempre; fora da transação é inofensivo, mas dentro dela
+		// marcaria trans_status=FALSE e o save_order() falharia.
+		// (O arquivo MX/Controller.php não pode ser alterado.)
+		require_once 'orders.php';
+		$order = new orders();
+
 		$this->db->trans_begin();
 
 		// Debitar o saldo com guarda (só debita se o saldo cobrir).
@@ -140,8 +149,6 @@ class balance extends MX_Controller {
 			'UPDATE ' . $this->tb_users . ' SET balance = balance - ? WHERE id = ? AND balance >= ?',
 			array($amount, $uid, $amount)
 		);
-		// TEMPORARIO (diagnostico): registrar cada passo.
-		$diag_debit = 'affected=' . $this->db->affected_rows() . ' err=' . json_encode($this->db->error());
 		if ($this->db->affected_rows() !== 1) {
 			$this->db->trans_rollback();
 			ms(array(
@@ -157,7 +164,6 @@ class balance extends MX_Controller {
 			'description'    => 'Compra com saldo — ' . $item->name,
 			'created'        => NOW,
 		));
-		$diag_ledger = 'err=' . json_encode($this->db->error());
 
 		// Transação (status 0) para o save_order() processar.
 		$max_tx_row = $this->db->select('MAX(id) as max_id')->from($this->tb_transaction_logs)->get()->row();
@@ -175,23 +181,16 @@ class balance extends MX_Controller {
 			'status'         => 0,
 			'created'        => NOW,
 		));
-		// TEMPORARIO (diagnostico).
-		$diag_tx = 'next_id=' . $next_tx_id . ' err=' . json_encode($this->db->error());
-		$tx_check = $this->db->select('id, status')->from($this->tb_transaction_logs)->where('transaction_id', $external_reference)->get()->row();
-		$diag_tx .= ' found=' . (!empty($tx_check) ? ('id=' . $tx_check->id . ' status=' . $tx_check->status) : 'NADA');
 
 		// Criar o pedido (marca a transação como status=1 e, se houver
 		// afiliado, credita a comissão — tudo na mesma transação).
-		require_once 'orders.php';
-		$order = new orders();
+		// ($order já foi instanciado antes do trans_begin — ver acima.)
 		$ok = $order->save_order((object)array('transaction_id' => $external_reference));
 		if (!$ok || $this->db->trans_status() === FALSE) {
 			$this->db->trans_rollback();
-			// TEMPORARIO (diagnostico): expor o motivo real da falha.
-			$db_err = $this->db->error();
 			ms(array(
 				'status'  => 'error',
-				'message' => 'Não foi possível criar o pedido com saldo. Tente de novo. [debug ok=' . var_export($ok, true) . ' trans_status=' . var_export($this->db->trans_status(), true) . ' db_errno=' . (isset($db_err['code']) ? $db_err['code'] : '?') . ' db_error=' . (isset($db_err['message']) ? $db_err['message'] : '?') . ' | debit: ' . $diag_debit . ' | ledger: ' . $diag_ledger . ' | tx: ' . $diag_tx . ' | bail=' . (isset($GLOBALS['aff_bail']) ? $GLOBALS['aff_bail'] : '?') . ' | ' . (isset($GLOBALS['aff_dbg']) ? $GLOBALS['aff_dbg'] : '?') . ']',
+				'message' => 'Não foi possível criar o pedido com saldo. Tente de novo.',
 			));
 		}
 		$this->db->trans_commit();

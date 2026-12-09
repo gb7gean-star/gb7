@@ -47,14 +47,12 @@ class orders extends MX_Controller {
 		)->row();
 		if (empty($transaction) || (int)$transaction->status !== 0) {
 			$this->db->trans_rollback();
-			$GLOBALS['aff_bail'] = 'tx_not_found';
 			log_message('error', 'save_order: transação não encontrada ou já processada: ' . $transaction_id);
 			return false;
 		}
         $user10               = $this->model->get('email', $this->tb_users, ['id' => $transaction->uid]);
 		if (empty($user10)) {
 			$this->db->trans_rollback();
-			$GLOBALS['aff_bail'] = 'user_not_found';
 			log_message('error', 'save_order: usuário não encontrado (uid ' . $transaction->uid . ')');
 			return false;
 		}
@@ -112,7 +110,6 @@ class orders extends MX_Controller {
 		$service = $this->model->get('*', $this->tb_services, ['ids' => $item_ids, 'status' => 1]);
 		if (empty($service)) {
 			$this->db->trans_rollback();
-			$GLOBALS['aff_bail'] = 'service_not_found';
 			log_message('error', 'save_order: serviço não encontrado ou inativo: ' . $item_ids);
 			return false;
 		}
@@ -198,10 +195,8 @@ class orders extends MX_Controller {
 		// contadores + transação status=1) ANTES das notificações
 		// (e-mail/Telegram), que são efeitos externos e não devem
 		// segurar a trava da linha.
-		$GLOBALS['aff_dbg'] = 'queries=' . count($this->db->queries) . ' all=' . json_encode($this->db->queries);
 		if ($this->db->trans_status() === FALSE) {
 			$this->db->trans_rollback();
-			$GLOBALS['aff_bail'] = 'trans_failed';
 			log_message('error', 'save_order: falha ao confirmar o pedido para a transação: ' . $transaction_id);
 			return false;
 		}
