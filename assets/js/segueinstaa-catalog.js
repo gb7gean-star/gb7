@@ -152,24 +152,37 @@
        Um clique simples continua abrindo o checkout — só o clique
        que fecha um arrastar é suprimido. Toque (celular) usa a
        rolagem nativa (touch-action: pan-x no CSS). */
-    var dragging = false, dragMoved = false, dragStartX = 0, dragStartLeft = 0;
+    var dragging = false, dragMoved = false, dragStartX = 0, dragStartLeft = 0, captureId = null;
     rail.addEventListener('pointerdown', function (e) {
       if (e.pointerType !== 'mouse' || e.button !== 0) return;
-      dragging = true; dragMoved = false;
+      dragging = true; dragMoved = false; captureId = null;
       dragStartX = e.clientX; dragStartLeft = rail.scrollLeft;
       rail.classList.add('is-dragging');
-      try { rail.setPointerCapture(e.pointerId); } catch (err) {}
+      /* Sem setPointerCapture aqui: capturar no pointerdown retargeta
+         o clique para o trilho e o botão "Comprar agora" nunca recebe
+         o clique (só teclado funcionava). A captura só entra quando
+         o arrastar de fato começa (ver pointermove). */
     });
     rail.addEventListener('pointermove', function (e) {
       if (!dragging || e.pointerType !== 'mouse') return;
       var dx = e.clientX - dragStartX;
-      if (Math.abs(dx) > 5) dragMoved = true;
+      if (Math.abs(dx) > 5) {
+        dragMoved = true;
+        if (captureId === null) {
+          captureId = e.pointerId;
+          try { rail.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+      }
       if (dragMoved) rail.scrollLeft = dragStartLeft - dx;
     });
     function endDrag() {
       if (!dragging) return;
       dragging = false;
       rail.classList.remove('is-dragging');
+      if (captureId !== null) {
+        try { rail.releasePointerCapture(captureId); } catch (err) {}
+        captureId = null;
+      }
       if (dragMoved) {
         // O clique que fecha o arrastar chega logo depois; se não
         // chegar (soltou fora do trilho), limpa o sinalizador.

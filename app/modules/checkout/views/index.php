@@ -295,7 +295,7 @@ i.fa-brands.icon-social {
                         <div class="card-body product-info card-toast" data-card-toast-text="<?php echo (!empty($item->discount)) ? strip_tags($item->discount).'% de Desconto' : 'Aumente a quantidade para desconto'; ?>">
                            <div class="">
                               <div class="quantity">
-                                 <span class="rotate"  id="quantity"><?php if ($item->type == 'default') { echo number_format(strip_tags($item->quantity), 0, ',', '.'); } elseif ($item->type == 'package1') { echo 'Pacote'; } elseif ($item->type == 'package2') { echo 'Combo+'; } ?></span>
+                                 <span class="rotate"  id="quantity"><?php if (isset($custom['quantity']) && $custom['quantity'] !== null) { echo number_format((int)$custom['quantity'], 0, ',', '.'); } elseif ($item->type == 'default') { echo number_format(strip_tags($item->quantity), 0, ',', '.'); } elseif ($item->type == 'package1') { echo 'Pacote'; } elseif ($item->type == 'package2') { echo 'Combo+'; } ?></span>
                                  <p style="font-weight: 500;font-size: 15px;margin-top: 0.5rem;display: flex;align-items: center;"><i  class="fa-brands icon-social <?= isset($social_network_icon) ? $social_network_icon : '' ?>"></i><?php echo (isset($custom['quantity']) && $custom['quantity'] !== null) ? strip_tags(sg_short_name($item->name)) : strip_tags($item->name); ?></p>
                                  <?php if (!empty($item->desc)): ?>
                                  <style>.desc i {color: #63E6BE;margin-right: 0.30rem;} </style>
@@ -327,13 +327,15 @@ i.fa-brands.icon-social {
                                  <?php foreach ($sg_qty_list as $sg_q): ?>
                                  <button type="button" class="tg-qty__opt" data-qty="<?php echo $sg_q; ?>"><span class="tg-qty__num"><?php echo number_format($sg_q, 0, ',', '.'); ?></span><?php if (isset($sg_qty_price[$sg_q])) { ?><small class="tg-qty__price">R$ <?php echo number_format($sg_qty_price[$sg_q], 2, ',', '.'); ?></small><?php } ?></button>
                                  <?php endforeach; ?>
+                                 <button type="button" class="tg-qty__opt tg-qty__opt--custom<?php echo (isset($custom['quantity']) && $custom['quantity'] !== null) ? ' is-active' : ''; ?>" id="custom-qty-card" title="Quantidade personalizada — tocar para editar" style="<?php echo (isset($custom['quantity']) && $custom['quantity'] !== null) ? '' : 'display:none;'; ?>"><span class="tg-qty__num" id="custom-qty-card-num"><?php echo (isset($custom['quantity']) && $custom['quantity'] !== null) ? number_format((int)$custom['quantity'], 0, ',', '.') : ''; ?></span><small class="tg-qty__price" id="custom-qty-card-price"><?php echo (isset($custom['quantity']) && $custom['quantity'] !== null) ? 'R$ ' . number_format((float)$custom['total'], 2, ',', '.') : ''; ?></small></button>
                               </div>
                               <?php endif; ?>
+                              <?php $sg_custom_pct = 0; if (isset($custom['quantity']) && $custom['quantity'] !== null && !empty($sg_qty_list) && count($sg_qty_list) > 1 && end($sg_qty_list) > $sg_qty_list[0]) { $sg_custom_pct = max(0, min(100, ((int)$custom['quantity'] - $sg_qty_list[0]) / (end($sg_qty_list) - $sg_qty_list[0]) * 100)); } ?>
                               <div id="slider-body" class="slider-body">
                                  <div class="slider-container">
                                     <div class="slider-track">
-                                       <div class="slider-fill" style="width: 0%;"></div>
-                                       <div class="slider-thumb" style="left: 0%;"><i class="fa-solid fa-bolt fa-shake"></i></div>
+                                       <div class="slider-fill" style="width: <?php echo $sg_custom_pct; ?>%;"></div>
+                                       <div class="slider-thumb" style="left: <?php echo $sg_custom_pct; ?>%;"><i class="fa-solid fa-bolt fa-shake"></i></div>
                                     </div>
                                     <div class="slider-labels">
                                        <span>Min</span>

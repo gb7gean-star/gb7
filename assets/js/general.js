@@ -790,7 +790,7 @@ $(document).ready(function() {
     const $priceDisplay = $('#price');
     const $cardToast = $('.card-body.product-info.card-toast');
 
-    const numPackages = jsonPackages.length;
+    const numPackages = jsonProducts.length;
 
     // Cupom de desconto: estado do cupom aplicado (validado no servidor).
     var appliedCoupon = null; // {code, type, value}
@@ -800,7 +800,7 @@ $(document).ready(function() {
     var customTimer = null;
 
     function formatBRL(value) {
-        return 'R$ ' + parseFloat(value).toFixed(2).replace('.', ',');
+        return 'R$ ' + parseFloat(value).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ".");
     }
 
     function couponDiscountFor(basePrice) {
@@ -856,6 +856,19 @@ $(document).ready(function() {
         if ($ci.length) $ci.val('');
         $('#custom-qty-total').text('');
         hideCustomError();
+        renderCustomCard();
+    }
+    // Card da quantidade escolhida: um único card no estilo dos botões
+    // de pacote (número grande + preço embaixo), atualizado a cada
+    // mudança da quantidade personalizada. Some quando um pacote fixo
+    // é escolhido (clearCustomQty) e reaparece ao digitar/arrastar.
+    function renderCustomCard() {
+        var $card = $('#custom-qty-card');
+        if (!$card.length) return;
+        if (!customQty) { $card.hide(); return; }
+        $('#custom-qty-card-num').text(String(customQty.quantity).replace(/\B(?=(\d{3})+(?!\d))/g, "."));
+        $('#custom-qty-card-price').text(formatBRL(customQty.total));
+        $card.show().addClass('is-active');
     }
     // Escala do slider: linear sobre a quantidade, do menor ao maior
     // pacote do grupo (os pacotes são espaçados de 200 em 200, então
@@ -897,6 +910,7 @@ $(document).ready(function() {
         $sliderFill.css('width', pct + '%');
         $sliderThumb.css('left', pct + '%');
         $('.tg-qty__opt').removeClass('is-active');
+        renderCustomCard();
         hideCustomError();
         updateCouponTotal(currentPackage());
     }
@@ -918,6 +932,7 @@ $(document).ready(function() {
             } else {
                 customQty = null;
                 $('#custom_quantity').val('');
+                renderCustomCard();
                 showCustomError((_result && _result.message) ? _result.message : 'Quantidade inválida.');
             }
         }, 'json').fail(function() {
@@ -989,6 +1004,11 @@ $(document).ready(function() {
     $(document).on('change', '#custom-qty-input', function() {
         clearTimeout(customTimer);
         fetchCustomQty($(this).val());
+    });
+    // Tocar no card da quantidade personalizada volta ao campo para editar.
+    $(document).on('click', '#custom-qty-card', function() {
+        var $ci = customInput();
+        if ($ci.length) $ci.focus();
     });
     // Se veio da vitrine com quantidade personalizada, ativa o modo.
     // (Lê data-qty do bloco: o init do slider limpa o campo antes.)
@@ -1127,6 +1147,7 @@ $(document).ready(function() {
         $sliderFill.css('width', (percentage * 100) + '%');
         $sliderThumb.css('left', (percentage * 100) + '%');
         $('.tg-qty__opt').removeClass('is-active');
+        renderCustomCard();
         hideCustomError();
         updateCouponTotal(currentPackage());
     };
