@@ -11,10 +11,10 @@
     <div class="row justify-content-md-center">
 
       <div class="col-md-10">
-        <div class="client-header text-white">
+        <div class="client-header">
           <div class="title">
             <h1 class="title-name">Programa de Afiliados</h1>
-            <p style="opacity:.9; margin-top:6px;">Divulgue seu link e ganhe <?php echo number_format((float)affiliate_commission_percent(), 0, ',', '.'); ?>% de cada compra feita por ele. O valor cai no seu saldo e você usa para comprar serviços aqui no site.</p>
+            <p style="opacity:.9; margin-top:6px; color:#64748B;">Divulgue seu link e ganhe <?php echo number_format((float)affiliate_commission_percent(), 0, ',', '.'); ?>% de cada compra feita por ele. O valor cai no seu saldo e você usa para comprar serviços aqui no site.</p>
           </div>
         </div>
       </div>

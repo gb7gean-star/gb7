@@ -72,6 +72,12 @@
       <?php echo Modules::run("blocks/sidebar");?>
       <div class="layout-main d-flex flex-column flex-fill max-w-full">
         <main class="app-content">
+          <?php $admin_notice = $this->session->flashdata('admin_notice'); if (!empty($admin_notice)) { ?>
+          <div class="alert alert-danger alert-dismissible" style="margin:16px 16px 0;">
+            <button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>
+            <?php echo strip_tags($admin_notice); ?>
+          </div>
+          <?php } ?>
           <?php
             $array_allow = array('user_block_ip', 'user_logs', 'user_mail_logs', 'services', 'category', 'users', 'faqs', 'order', 'transactions');
             if (in_array(segment(1), $array_allow) || in_array(segment(2), $array_allow)) {

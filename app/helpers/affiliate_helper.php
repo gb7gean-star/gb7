@@ -62,6 +62,20 @@ if (!function_exists('affiliate_brl')) {
 	}
 }
 
+if (!function_exists('affiliate_click_count')) {
+	/**
+	 * Contagem de cliques de UM afiliado — fonte única usada pelo painel
+	 * do cliente e pelo admin (lista e detalhe). Conta linhas de
+	 * affiliate_clicks do afiliado; os dois lados sempre mostram o mesmo
+	 * número para o mesmo afiliado.
+	 */
+	function affiliate_click_count($affiliate_id){
+		$CI = &get_instance();
+		return (int)$CI->db->where('affiliate_id', (int)$affiliate_id)
+			->count_all_results(AFFILIATE_CLICKS);
+	}
+}
+
 if (!function_exists('affiliate_is_valid')) {
 	/**
 	 * O id é de um usuário afiliado ativo? (0 = não)

@@ -254,6 +254,10 @@ section.faq .faq-item .card-title{ color:var(--sg-ink); font-family:var(--sg-fon
 section.faq .faq-item .bg-question{ color:var(--sg-blue)!important; }
 section.client{ background:linear-gradient(180deg,#EFF6FF 0%,#F8FAFC 100%)!important; }
 section.client:before{ display:none!important; }
+/* Cabeçalho das páginas do cliente (Afiliados, Meus pedidos): fundo claro,
+   então título e subtítulo precisam ser escuros — nunca texto branco aqui. */
+section.client .client-header .title-name{ color:var(--sg-ink); }
+section.client .client-header p{ color:var(--sg-muted); }
 section.contact .contact_form .btn-submit,
 section.client .client_form .btn-submit{
   background:var(--sg-blue)!important;

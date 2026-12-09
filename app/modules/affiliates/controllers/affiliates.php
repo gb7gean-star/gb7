@@ -18,7 +18,8 @@ class affiliates extends MX_Controller {
 		$this->load->model('affiliates_model', 'model');
 
 		if (!get_role('admin') && !get_role('supporter')) {
-			redirect(cn('admin'));
+			$this->session->set_flashdata('admin_notice', 'Acesso restrito: esta área é só para administradores.');
+			redirect(cn('statistics'));
 		}
 	}
 
@@ -88,7 +89,12 @@ class affiliates extends MX_Controller {
 			));
 		}
 		$new = ((int)$aff->is_affiliate === 1) ? 0 : 1;
-		$this->db->update(USERS, array('is_affiliate' => $new, 'changed' => NOW), array('id' => (int)$id));
+		$update = array('is_affiliate' => $new, 'changed' => NOW);
+		if ($new === 1) {
+			// (Re)ativação: registra quando virou afiliado.
+			$update['affiliate_since'] = NOW;
+		}
+		$this->db->update(USERS, $update, array('id' => (int)$id));
 		ms(array(
 			'status'  => 'success',
 			'message' => $new === 1 ? 'Afiliado ativado.' : 'Afiliado desativado.',

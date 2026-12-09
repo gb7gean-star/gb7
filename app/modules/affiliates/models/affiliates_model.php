@@ -31,11 +31,14 @@ class affiliates_model extends MY_Model {
 
 	function get_affiliate($id){
 		$id = (int)$id;
-		$user = $this->db->select('u.*, 
-			(SELECT COUNT(*) FROM ' . AFFILIATE_CLICKS . ' c WHERE c.affiliate_id = u.id) AS clicks,
+		$user = $this->db->select('u.*,
 			(SELECT COUNT(*) FROM ' . AFFILIATE_REFERRALS . ' r WHERE r.affiliate_id = u.id AND r.status = \'approved\') AS orders_count,
 			(SELECT COALESCE(SUM(r2.commission), 0) FROM ' . AFFILIATE_REFERRALS . ' r2 WHERE r2.affiliate_id = u.id AND r2.status = \'approved\') AS earned')
 			->from(USERS . ' u')->where('u.id', $id)->get()->row();
+		if (!empty($user)) {
+			// Mesma fonte do painel do cliente (affiliate_click_count).
+			$user->clicks = affiliate_click_count($id);
+		}
 		return $user;
 	}
 

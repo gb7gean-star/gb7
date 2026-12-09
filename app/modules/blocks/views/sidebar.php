@@ -147,6 +147,7 @@
         </a>
       </li>
 
+      <?php if (get_role('admin') || get_role('supporter')) { ?>
       <li class="nav-item">
         <a class="nav-link <?php if(segment(1) == 'affiliates') echo "active"; else echo ""; ?>" href="<?php echo cn('affiliates'); ?>" data-toggle="tooltip" data-placement="right" title="Afiliados">
           <span class="nav-icon">
@@ -157,6 +158,7 @@
           </span>
         </a>
       </li>
+      <?php } ?>
 
       <li class="nav-item">
         <a class="nav-link <?php if(segment(1) == 'gb7store') echo "active"; else echo ""; ?>" href="<?php echo cn('gb7store'); ?>" data-toggle="tooltip" data-placement="right" title="GB7 STORE - Loja de produtos digitais">

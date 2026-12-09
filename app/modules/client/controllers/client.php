@@ -161,6 +161,7 @@ class client extends MX_Controller {
 			'total_orders' => 0,
 			'total_spent'  => 0,
 			'is_affiliate' => 1,
+			'affiliate_since' => NOW,
 			'balance'      => 0,
 			'status'       => 1,
 			'history_ip'   => get_client_ip(),
@@ -183,7 +184,7 @@ class client extends MX_Controller {
 		if (!affiliate_enabled()) {
 			ms(array('status' => 'error', 'message' => 'O programa de afiliados está desativado.'));
 		}
-		$this->db->update($this->tb_users, array('is_affiliate' => 1, 'changed' => NOW), array('id' => $uid));
+		$this->db->update($this->tb_users, array('is_affiliate' => 1, 'affiliate_since' => NOW, 'changed' => NOW), array('id' => $uid));
 		ms(array('status' => 'success', 'message' => 'Você agora é afiliado! Divulgue seu link.'));
 	}
 

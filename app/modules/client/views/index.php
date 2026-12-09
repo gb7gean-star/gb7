@@ -12,7 +12,7 @@
     <div class="row justify-content-md-center">
 
       <div class="col-md-8">
-        <div class="client-header text-white">
+        <div class="client-header">
           <div class="title">
             <h1 class="title-name"><?php echo lang("manage_your_orders"); ?></h1>
           </div>

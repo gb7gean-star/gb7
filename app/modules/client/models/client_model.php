@@ -79,7 +79,7 @@ class client_model extends MY_Model {
 			->from($this->tb_users)->where('id', $uid)->get()->row();
 		if (empty($user)) return false;
 
-		$clicks = (int)$this->db->where('affiliate_id', $uid)->count_all_results(AFFILIATE_CLICKS);
+		$clicks = affiliate_click_count($uid);
 
 		$this->db->select('r.*, o.status as order_status, o.quantity, o.charge, o.created as order_created, s.name as service_name, u.email as buyer_email');
 		$this->db->from(AFFILIATE_REFERRALS.' r');

@@ -41,7 +41,7 @@
         <p><strong>Link:</strong> <code><?php echo strip_tags(affiliate_link((int)$affiliate->id)); ?></code></p>
         <p><strong>Status:</strong> <?php echo ((int)$affiliate->is_affiliate === 1) ? '<span class="badge badge-success">Ativo</span>' : '<span class="badge badge-danger">Inativo</span>'; ?>
         <a href="<?php echo cn($module . '/ajax_toggle/' . (int)$affiliate->id); ?>" class="btn btn-sm btn-secondary ajaxChangeStatus" style="margin-left:10px;">Ativar/Desativar</a></p>
-        <p><strong>Desde:</strong> <?php echo !empty($affiliate->created) ? date('d/m/Y H:i', strtotime($affiliate->created)) : '-'; ?></p>
+        <p><strong>Desde:</strong> <?php echo !empty($affiliate->affiliate_since) ? date('d/m/Y H:i', strtotime($affiliate->affiliate_since)) : '-'; ?> <small class="text-muted">(data em que virou afiliado)</small></p>
       </div>
     </div>
   </div>

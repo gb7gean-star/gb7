@@ -63,7 +63,7 @@
         <a href="#" data-toggle="dropdown" class="nav-link d-flex align-items-center py-0 px-lg-0 px-2 text-color ml-2">
           <span class="ml-2 d-none d-lg-block leading-none">
             <span><?php echo lang('Hi'); ?> <?php echo get_field(USERS, ["id" => session('uid')], 'first_name'); ?>! </span>
-            <span class="text-muted d-block mt-1 text-h6"><?php echo lang('Administrator'); ?></span>
+            <span class="text-muted d-block mt-1 text-h6"><?php echo get_role('admin') ? lang('Administrator') : (get_role('supporter') ? 'Suporte' : 'Cliente'); ?></span>
           </span>
           <span class="avatar admin-profile"></span>
         </a>
