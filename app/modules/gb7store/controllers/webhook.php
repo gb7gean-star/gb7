@@ -72,9 +72,11 @@ class webhook extends MX_Controller
         if ($chat_id === null) {
             return;
         }
+        $user_id = isset($message['from']['id']) ? (int)$message['from']['id'] : 0;
         $text = isset($message['text']) ? trim((string)$message['text']) : '';
 
         if ($text === '/start' || $text === '') {
+            $this->model->clear_bot_state($user_id);
             $tg->send_message(
                 $chat_id,
                 "👋 Olá! Bem-vindo(a) à GB7 STORE!\n\nAqui você compra produtos digitais e recebe na hora após a confirmação do pagamento via Pix. Escolha uma opção abaixo:",
@@ -83,11 +85,104 @@ class webhook extends MX_Controller
             return;
         }
 
+        // Fluxo de compra: o bot está aguardando o e-mail para gerar o Pix.
+        $state = $this->model->get_bot_state($user_id);
+        if (!empty($state) && $state->state === 'awaiting_email') {
+            $this->process_email($tg, $chat_id, $user_id, $text, $state);
+            return;
+        }
+
         $tg->send_message(
             $chat_id,
             "Escolha uma opção no menu abaixo:",
             Gb7store_telegram::main_menu_keyboard()
         );
+    }
+
+    /**
+     * Recebe o e-mail do comprador e gera o Pix.
+     * O Mercado Pago exige o e-mail do pagador (sem ele, 400 payer_cannot_be_nil).
+     */
+    private function process_email($tg, $chat_id, $user_id, $text, $state)
+    {
+        $email = trim((string)$text);
+        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            $tg->send_message($chat_id, "❌ Esse e-mail não parece válido. Digite um e-mail válido para gerar o Pix (ex.: voce@email.com).", Gb7store_telegram::back_menu_keyboard());
+            return;
+        }
+
+        $order = $this->model->get_order((int)$state->order_id);
+        if (empty($order) || $order->status !== 'pending' || !empty($order->mp_payment_id)) {
+            $this->model->clear_bot_state($user_id);
+            $tg->send_message($chat_id, "❌ Pedido expirado ou inválido. Escolha o produto novamente no catálogo.", Gb7store_telegram::back_menu_keyboard());
+            return;
+        }
+
+        $product = $this->model->get_product((int)$order->product_id);
+        if (empty($product)) {
+            $this->model->clear_bot_state($user_id);
+            $tg->send_message($chat_id, "❌ Produto não encontrado. Escolha novamente no catálogo.", Gb7store_telegram::back_menu_keyboard());
+            return;
+        }
+
+        $mp = new Gb7store_mp(
+            $this->model->mp_access_token(),
+            trim((string)$this->model->get_setting('mp_webhook_secret', ''))
+        );
+        if (!$mp->has_token()) {
+            $this->model->log('purchase_error', 'Compra sem Access Token do Mercado Pago configurado', null);
+            $tg->send_message($chat_id, "❌ Pagamento indisponível no momento. Tente novamente mais tarde.", Gb7store_telegram::back_menu_keyboard());
+            return;
+        }
+
+        $payment = $mp->create_pix_payment(
+            (float)$order->amount,
+            'GB7 STORE — ' . $product->name . ' (pedido #' . $order->id . ')',
+            $order->mp_external_reference,
+            cn('checkout/gb7store/mercadopago'),
+            $email
+        );
+
+        if (empty($payment)) {
+            $this->model->log('purchase_error', 'Pedido #' . $order->id . ': falha ao criar Pix — ' . $mp->last_error, null);
+            $tg->send_message($chat_id, "❌ Não foi possível gerar o Pix agora (" . $mp->last_error . "). Tente novamente em instantes.", Gb7store_telegram::back_menu_keyboard());
+            return;
+        }
+
+        $tx = isset($payment->point_of_interaction->transaction_data)
+            ? $payment->point_of_interaction->transaction_data : null;
+        $copia_cola = (!empty($tx->qr_code)) ? (string)$tx->qr_code : '';
+        $qr_base64 = (!empty($tx->qr_code_base64)) ? (string)$tx->qr_code_base64 : '';
+
+        if ($copia_cola === '') {
+            $this->model->log('purchase_error', 'Pedido #' . $order->id . ': MP não devolveu QR Code Pix', null);
+            $tg->send_message($chat_id, "❌ Não foi possível gerar o Pix agora. Tente novamente em instantes.", Gb7store_telegram::back_menu_keyboard());
+            return;
+        }
+
+        $this->model->update_order($order->id, array(
+            'mp_payment_id' => (string)$payment->id,
+            'pix_qr_code'   => $qr_base64,
+            'pix_copia_cola' => $copia_cola,
+        ));
+        $this->model->clear_bot_state($user_id);
+
+        $text_out = "🧾 Pedido #" . $order->id . " — " . $product->name . "\n"
+            . "💰 Valor: R$ " . number_format((float)$order->amount, 2, ',', '.') . "\n\n"
+            . "Escaneie o QR Code ou copie o código Pix abaixo:\n\n"
+            . $copia_cola . "\n\n"
+            . "⏰ O Pix expira em alguns minutos. Assim que o pagamento for confirmado, o produto é enviado aqui mesmo, automaticamente.";
+
+        if ($qr_base64 !== '') {
+            $tmp = tempnam(sys_get_temp_dir(), 'gb7qr_');
+            file_put_contents($tmp, base64_decode($qr_base64));
+            $tg->send_photo($chat_id, $tmp, $text_out);
+            @unlink($tmp);
+        } else {
+            $tg->send_message($chat_id, $text_out, Gb7store_telegram::back_menu_keyboard());
+        }
+
+        $this->model->log('purchase', 'Pedido #' . $order->id . ' — Pix gerado (R$ ' . number_format((float)$order->amount, 2, ',', '.') . ')', null);
     }
 
     private function handle_callback($tg, $callback)
@@ -102,6 +197,13 @@ class webhook extends MX_Controller
         }
 
         $tg->answer_callback($callback_id);
+
+        // Navegar pelo menu abandona o passo do e-mail (pedido sem Pix é cancelado).
+        if ($data !== '' && strpos($data, 'buy_') !== 0) {
+            $telegram_user_id = isset($callback['from']['id']) ? (int)$callback['from']['id'] : 0;
+            $this->model->clear_bot_state($telegram_user_id);
+            $this->model->cancel_unpaid_pending_orders($telegram_user_id);
+        }
 
         if ($data === 'menu') {
             $tg->send_message(
@@ -207,6 +309,10 @@ class webhook extends MX_Controller
         $tg->send_message($chat_id, implode("\n", $lines), Gb7store_telegram::back_menu_keyboard());
     }
 
+    /**
+     * Inicia a compra: cria o pedido e pede o e-mail do comprador.
+     * O Pix só é gerado depois do e-mail (o Mercado Pago exige payer.email).
+     */
     private function start_purchase($tg, $chat_id, $callback, $product_ids)
     {
         $product = $this->model->get_product($product_ids);
@@ -219,18 +325,11 @@ class webhook extends MX_Controller
             return;
         }
 
-        $mp = new Gb7store_mp(
-            $this->model->mp_access_token(),
-            trim((string)$this->model->get_setting('mp_webhook_secret', ''))
-        );
-        if (!$mp->has_token()) {
-            $this->model->log('purchase_error', 'Compra sem Access Token do Mercado Pago configurado', null);
-            $tg->send_message($chat_id, "❌ Pagamento indisponível no momento. Tente novamente mais tarde.", Gb7store_telegram::back_menu_keyboard());
-            return;
-        }
-
         $telegram_user_id = isset($callback['from']['id']) ? (int)$callback['from']['id'] : 0;
         $telegram_username = isset($callback['from']['username']) ? (string)$callback['from']['username'] : null;
+
+        // Cancela compras anteriores abandonadas (sem Pix gerado).
+        $this->model->cancel_unpaid_pending_orders($telegram_user_id);
 
         $order_id = $this->model->create_order(array(
             'telegram_user_id' => $telegram_user_id,
@@ -240,55 +339,17 @@ class webhook extends MX_Controller
         ));
         $external_reference = 'gb7store_' . $this->model->get_order($order_id)->ids;
         $this->model->update_order($order_id, array('mp_external_reference' => $external_reference));
+        $this->model->set_bot_state($telegram_user_id, 'awaiting_email', $order_id, $product->ids);
 
-        $payment = $mp->create_pix_payment(
-            (float)$product->price,
-            'GB7 STORE — ' . $product->name . ' (pedido #' . $order_id . ')',
-            $external_reference,
-            cn('checkout/gb7store/mercadopago')
+        $tg->send_message(
+            $chat_id,
+            "🛒 Pedido #" . $order_id . " — " . $product->name . "\n"
+            . "💰 Valor: R$ " . number_format((float)$product->price, 2, ',', '.') . "\n\n"
+            . "Para gerar o Pix, digite seu e-mail:",
+            Gb7store_telegram::back_menu_keyboard()
         );
 
-        if (empty($payment)) {
-            $this->model->log('purchase_error', 'Pedido #' . $order_id . ': falha ao criar Pix — ' . $mp->last_error, null);
-            $this->model->update_order($order_id, array('status' => 'cancelled'));
-            $tg->send_message($chat_id, "❌ Não foi possível gerar o Pix agora. Tente novamente em instantes.", Gb7store_telegram::back_menu_keyboard());
-            return;
-        }
-
-        $tx = isset($payment->point_of_interaction->transaction_data)
-            ? $payment->point_of_interaction->transaction_data : null;
-        $copia_cola = (!empty($tx->qr_code)) ? (string)$tx->qr_code : '';
-        $qr_base64 = (!empty($tx->qr_code_base64)) ? (string)$tx->qr_code_base64 : '';
-
-        if ($copia_cola === '') {
-            $this->model->log('purchase_error', 'Pedido #' . $order_id . ': MP não devolveu QR Code Pix', null);
-            $this->model->update_order($order_id, array('status' => 'cancelled'));
-            $tg->send_message($chat_id, "❌ Não foi possível gerar o Pix agora. Tente novamente em instantes.", Gb7store_telegram::back_menu_keyboard());
-            return;
-        }
-
-        $this->model->update_order($order_id, array(
-            'mp_payment_id' => (string)$payment->id,
-            'pix_qr_code'   => $qr_base64,
-            'pix_copia_cola' => $copia_cola,
-        ));
-
-        $text = "🧾 Pedido #" . $order_id . " — " . $product->name . "\n"
-            . "💰 Valor: R$ " . number_format((float)$product->price, 2, ',', '.') . "\n\n"
-            . "Escaneie o QR Code ou copie o código Pix abaixo:\n\n"
-            . $copia_cola . "\n\n"
-            . "⏰ O Pix expira em alguns minutos. Assim que o pagamento for confirmado, o produto é enviado aqui mesmo, automaticamente.";
-
-        if ($qr_base64 !== '') {
-            $tmp = tempnam(sys_get_temp_dir(), 'gb7qr_');
-            file_put_contents($tmp, base64_decode($qr_base64));
-            $tg->send_photo($chat_id, $tmp, $text);
-            @unlink($tmp);
-        } else {
-            $tg->send_message($chat_id, $text, Gb7store_telegram::back_menu_keyboard());
-        }
-
-        $this->model->log('purchase', 'Pedido #' . $order_id . ' criado — Pix gerado (R$ ' . number_format((float)$product->price, 2, ',', '.') . ')', null);
+        $this->model->log('purchase', 'Pedido #' . $order_id . ' criado — aguardando e-mail do comprador', null);
     }
 
     /* ================= MERCADO PAGO ================= */

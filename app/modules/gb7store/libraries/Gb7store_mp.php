@@ -30,14 +30,21 @@ class Gb7store_mp
 
     /**
      * Cria uma cobrança Pix.
+     * O Mercado Pago exige o e-mail do pagador (payer.email) — sem ele a
+     * API devolve 400 "payer_cannot_be_nil". O bot pede o e-mail ao
+     * comprador antes de gerar o Pix.
      * Retorna o objeto do pagamento (stdClass) ou null em caso de erro
      * (detalhe em $this->last_error, sem o token).
      */
-    public function create_pix_payment($amount, $description, $external_reference, $notification_url)
+    public function create_pix_payment($amount, $description, $external_reference, $notification_url, $payer_email = '')
     {
         $this->last_error = '';
         if ($this->access_token === '') {
             $this->last_error = 'Access Token do Mercado Pago vazio';
+            return null;
+        }
+        if (trim($payer_email) === '' || filter_var(trim($payer_email), FILTER_VALIDATE_EMAIL) === false) {
+            $this->last_error = 'E-mail do pagador inválido';
             return null;
         }
 
@@ -54,6 +61,7 @@ class Gb7store_mp
                 'external_reference' => $external_reference,
                 'notification_url'   => $notification_url,
                 'description'        => $description,
+                'payer'              => array('email' => trim($payer_email)),
             )),
             CURLOPT_HTTPHEADER => array(
                 'Content-Type: application/json',

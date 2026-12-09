@@ -16,6 +16,48 @@ class gb7store_model extends MY_Model
     public $tb_orders   = 'gb7store_orders';
     public $tb_settings = 'gb7store_settings';
     public $tb_logs     = 'gb7store_logs';
+    public $tb_bot_state = 'gb7store_bot_state';
+
+    /* ---------------- Estado do bot (fluxo de compra) ---------------- */
+
+    /** Estado por usuário do Telegram (ex.: aguardando e-mail). */
+    public function get_bot_state($telegram_user_id)
+    {
+        return $this->get('*', $this->tb_bot_state, array('telegram_user_id' => (int)$telegram_user_id));
+    }
+
+    public function set_bot_state($telegram_user_id, $state, $order_id = null, $product_ids = null)
+    {
+        $data = array(
+            'telegram_user_id' => (int)$telegram_user_id,
+            'state'            => $state,
+            'order_id'         => ($order_id === null) ? null : (int)$order_id,
+            'product_ids'      => $product_ids,
+            'updated'          => NOW,
+        );
+        $existing = $this->get_bot_state($telegram_user_id);
+        if (empty($existing)) {
+            $this->db->insert($this->tb_bot_state, $data);
+        } else {
+            $this->db->update($this->tb_bot_state, $data, array('telegram_user_id' => (int)$telegram_user_id));
+        }
+    }
+
+    public function clear_bot_state($telegram_user_id)
+    {
+        $this->db->delete($this->tb_bot_state, array('telegram_user_id' => (int)$telegram_user_id));
+    }
+
+    /** Cancela pedidos pendentes sem Pix de um usuário (compra abandonada). */
+    public function cancel_unpaid_pending_orders($telegram_user_id)
+    {
+        $this->db->set('status', 'cancelled');
+        $this->db->set('changed', NOW);
+        $this->db->where('telegram_user_id', (int)$telegram_user_id);
+        $this->db->where('status', 'pending');
+        $this->db->where('mp_payment_id IS NULL', null, false);
+        $this->db->update($this->tb_orders);
+    }
 
     /* ---------------- Configurações ---------------- */
 
