@@ -42,6 +42,8 @@ class checkout extends MX_Controller {
 	}
 
 public function index() {
+    // Link de afiliado (?ref=<id>): registra o clique e o cookie.
+    affiliate_capture_ref();
     $id = post('item_id');
     $quantity = post('quantity');
 
@@ -107,6 +109,18 @@ public function index() {
     
     $data['json_products'] = json_encode($json_products);
 
+    // Saldo do usuário logado (para a opção "Pagar com saldo").
+    $logged_uid   = (int)session('uid');
+    $is_logged_in = false;
+    $user_balance = 0.0;
+    if ($logged_uid > 0) {
+        $logged_user = $this->model->get('id, balance, email', $this->tb_users, ['id' => $logged_uid]);
+        if (!empty($logged_user)) {
+            $is_logged_in = true;
+            $user_balance = (float)$logged_user->balance;
+        }
+    }
+
     $data = array(
         "module"               => get_class($this),
         "item"                 => $item,
@@ -114,6 +128,8 @@ public function index() {
         "social_network_icon"       => $social_network_icon->image,
         "json_products" => $data['json_products'], // Passar os dados para a view
         "custom"               => $custom_data,
+        "is_logged_in"         => $is_logged_in,
+        "user_balance"         => $user_balance,
     );
 
     $this->template->set_layout('user');
@@ -267,10 +283,11 @@ public function myorders() {
 			));
 		}
 
-		/* Quantidade personalizada só é suportada pelo Mercado Pago (Pix),
-		   o único método ativo; os demais recalculam o preço do pacote
-		   fixo e cobrariam o valor errado. */
-		if ($custom_quantity !== null && $payment_method !== 'mercadopago') {
+		/* Quantidade personalizada só é suportada pelo Mercado Pago (Pix)
+		   e pelo pagamento com saldo, os únicos que recalculam o total
+		   personalizado no servidor; os demais recalculam o preço do
+		   pacote fixo e cobrariam o valor errado. */
+		if ($custom_quantity !== null && !in_array($payment_method, array('mercadopago', 'balance'))) {
 			ms(array(
 				"status"  => "error",
 				"message" => "Quantidade personalizada disponível apenas com pagamento via Pix."

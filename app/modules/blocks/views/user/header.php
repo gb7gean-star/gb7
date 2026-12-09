@@ -45,6 +45,10 @@
                 <a class="nav-link js-scroll-trigger" href="<?php echo cn('faq'); ?>"><?php echo lang('FAQ'); ?></a>
               </li>
 
+              <li class="nav-item <?php echo (segment(1) == 'client' && segment(2) == 'afiliados') ? "active": ""?>">
+                <a class="nav-link js-scroll-trigger" href="<?php echo cn('client/afiliados'); ?>">Afiliados</a>
+              </li>
+
               <li class="nav-item <?php echo (segment(1) == 'contact') ? "active" : ""?>">
                 <a class="nav-link js-scroll-trigger" href="<?php echo cn('contact'); ?>"><?php echo lang('Contact'); ?></a>
               </li>

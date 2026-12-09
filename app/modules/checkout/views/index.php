@@ -264,8 +264,18 @@ i.fa-brands.icon-social {
                                     if (!empty($exists_payment_methods)) {
                                       foreach ($exists_payment_methods as $key => $row) {
                                         if (get_option("is_active_".$row)) {
+                                          // "Pagar com saldo" só aparece para o usuário
+                                          // logado que tem saldo (o servidor valida
+                                          // de novo no process()).
+                                          if ($row === 'balance' && (empty($is_logged_in) || empty($user_balance) || (float)$user_balance <= 0)) {
+                                            continue;
+                                          }
+                                          $method_label = lang(get_option("is_name_".$row));
+                                          if ($row === 'balance') {
+                                            $method_label .= ' (' . affiliate_brl($user_balance) . ' disponível)';
+                                          }
                                     ?>
-                                 <option value="<?php echo $row; ?>" data-data='{"image": "<?php echo BASE; ?>assets/images/payments/<?php echo $row; ?>.png"}'><?php echo lang(get_option("is_name_".$row)); ?></option>
+                                 <option value="<?php echo $row; ?>" data-data='{"image": "<?php echo BASE; ?>assets/images/payments/<?php echo $row; ?>.png"}'><?php echo strip_tags($method_label); ?></option>
                                  <?php }}}else{ ?>
                                  <option value="empty" data-data='{"image": "<?php echo BASE; ?>assets/images/payments/empty.png"}'><?php echo lang('empty'); ?></option>
                                  <?php } ?>

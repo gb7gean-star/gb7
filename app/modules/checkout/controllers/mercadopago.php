@@ -235,7 +235,11 @@ class mercadopago extends MX_Controller
                 $user_id = $user->id;
             }
 
-            $product_details = ["item_ids" => $item_ids, "link" => $link, "coupon_code" => $coupon_code, "coupon_discount" => $coupon_discount, "custom_quantity" => $custom_quantity];
+            // Afiliado desta compra (cookie ?ref=): vai no order_details
+            // e a comissão é creditada no save_order, quando o pagamento
+            // for aprovado. Self-referral já é bloqueado no helper.
+            $affiliate_id = affiliate_resolve_for_buyer($email, $user_id);
+            $product_details = ["item_ids" => $item_ids, "link" => $link, "coupon_code" => $coupon_code, "coupon_discount" => $coupon_discount, "custom_quantity" => $custom_quantity, "affiliate_id" => $affiliate_id];
             $json_order_details = json_encode($product_details);
 
             $idsgenerated = ids();

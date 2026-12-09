@@ -169,6 +169,18 @@ class orders extends MX_Controller {
 			increment_coupon_uses($coupon_code);
 		}
 
+		// Comissão do afiliado (10% do valor pago, configurável no admin):
+		// creditada 1x, dentro da mesma transação de banco do pedido e
+		// sob a trava FOR UPDATE da transação. Webhook duplicado não
+		// credita 2x (a transação já processada retorna antes; e a
+		// indicação tem UNIQUE por transaction_id como 2ª trava).
+		// Self-referral também é bloqueado aqui (afiliado comprando
+		// pelo próprio link não ganha).
+		$affiliate_id = isset($order_details->affiliate_id) ? (int)$order_details->affiliate_id : 0;
+		if ($affiliate_id > 0) {
+			affiliate_credit_for_order($affiliate_id, $transaction_id, $order_id, $user_id, (float)$amount);
+		}
+
 		/*----------  Insert to Transaction table  ----------*/
 	
 		

@@ -20,6 +20,13 @@ if (!function_exists('telegram_notify')) {
 			return false;
 		}
 
+		// Supressão para testes: o controlador temporário de teste define
+		// esta constante antes de simular aprovações, para que nenhuma
+		// notificação de teste chegue ao Telegram do Gean.
+		if (defined('SUPPRESS_TELEGRAM_NOTIFY') && SUPPRESS_TELEGRAM_NOTIFY) {
+			return false;
+		}
+
 		$token   = trim((string)get_option('telegram_bot_token', ''));
 		$chat_id = trim((string)get_option('telegram_chat_id', ''));
 

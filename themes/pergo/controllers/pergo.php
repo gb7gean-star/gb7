@@ -13,6 +13,8 @@ class pergo extends MX_Controller {
 	}
 
 	 public function index(){
+        // Link de afiliado (?ref=<id>): registra o clique e o cookie.
+        affiliate_capture_ref();
         // Obtendo a lista de redes sociais com suas categorias
         $categories = $this->model->get_category_lists(true);
         if (!empty($categories)) {

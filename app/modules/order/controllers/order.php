@@ -124,9 +124,15 @@ class order extends MX_Controller {
 			"changed" 		=> NOW,
 		);
 
-		$check_item = $this->model->get("ids, charge, uid, quantity, status", $this->tb_order, "ids = '{$ids}'");
+		$check_item = $this->model->get("id, ids, charge, uid, quantity, status", $this->tb_order, "ids = '{$ids}'");
 		if(!empty($check_item)){
 			$this->db->update($this->tb_order, $data, array("ids" => $check_item->ids));
+
+			// Estorno da comissão do afiliado se o pedido foi
+			// cancelado/estornado (só na virada para esse status).
+			if (in_array($status, array('canceled', 'refunded')) && !in_array($check_item->status, array('canceled', 'refunded'))) {
+				affiliate_reverse_for_order((int)$check_item->id);
+			}
 			
 			ms(array(
 				"status"  => "success",

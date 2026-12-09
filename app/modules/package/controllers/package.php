@@ -25,6 +25,8 @@ class package extends MX_Controller {
 
 public function index($cate_url_slug = ""){
     $cate_url_slug = addslashes(trim($cate_url_slug));
+    // Link de afiliado (?ref=<id>): registra o clique e o cookie.
+    affiliate_capture_ref();
     if (get_role('admin')) {
         $exists_cate = $this->model->get('id, ids, name, url_slug, page_title, meta_keywords, meta_description, image, desc', $this->tb_social_network, ['url_slug' => $cate_url_slug]);
     } else {

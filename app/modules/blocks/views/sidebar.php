@@ -148,6 +148,17 @@
       </li>
 
       <li class="nav-item">
+        <a class="nav-link <?php if(segment(1) == 'affiliates') echo "active"; else echo ""; ?>" href="<?php echo cn('affiliates'); ?>" data-toggle="tooltip" data-placement="right" title="Afiliados">
+          <span class="nav-icon">
+            <i class="icon fe fe-users"></i>
+          </span>
+          <span class="nav-text">
+            Afiliados
+          </span>
+        </a>
+      </li>
+
+      <li class="nav-item">
         <a class="nav-link <?php if(segment(1) == 'gb7store') echo "active"; else echo ""; ?>" href="<?php echo cn('gb7store'); ?>" data-toggle="tooltip" data-placement="right" title="GB7 STORE - Loja de produtos digitais">
           <span class="nav-icon">
             <i class="icon fe fe-shopping-bag"></i>
