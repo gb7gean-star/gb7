@@ -198,7 +198,7 @@ class orders extends MX_Controller {
 		// contadores + transação status=1) ANTES das notificações
 		// (e-mail/Telegram), que são efeitos externos e não devem
 		// segurar a trava da linha.
-		$GLOBALS['aff_dbg'] = 'queries=' . count($this->db->queries) . ' tail=' . json_encode(array_slice($this->db->queries, -5));
+		$GLOBALS['aff_dbg'] = 'queries=' . count($this->db->queries) . ' all=' . json_encode($this->db->queries);
 		if ($this->db->trans_status() === FALSE) {
 			$this->db->trans_rollback();
 			$GLOBALS['aff_bail'] = 'trans_failed';
