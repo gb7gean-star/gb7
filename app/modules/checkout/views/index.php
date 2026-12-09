@@ -255,14 +255,19 @@ i.fa-brands.icon-social {
                            </script>
                            <?php
                               $exists_payment_methods = get_payments_method();
-                              // Métodos visíveis no checkout, nas mesmas regras
-                              // de sempre: só os ativos; o saldo só aparece
-                              // para o usuário logado com saldo > 0.
+                              // O cartão "Saldo de afiliado" aparece sempre
+                              // que o programa estiver ativo e o método
+                              // estiver ligado — mesmo deslogado ou com
+                              // saldo 0. Só o USO do saldo exige login e
+                              // saldo > 0 (ver $sg_balance_eligible e o
+                              // bloqueio em balance.php); o cartão em si é
+                              // só vitrine e mostra o aviso certo ao clicar.
+                              $sg_balance_eligible = !empty($is_logged_in) && !empty($user_balance) && (float)$user_balance > 0;
                               $sg_pay_methods = array();
                               if (!empty($exists_payment_methods)) {
                                 foreach ($exists_payment_methods as $row) {
                                   if (!get_option("is_active_".$row)) continue;
-                                  if ($row === 'balance' && (empty($is_logged_in) || empty($user_balance) || (float)$user_balance <= 0)) continue;
+                                  if ($row === 'balance' && !affiliate_enabled()) continue;
                                   $sg_pay_methods[] = $row;
                                 }
                               }
@@ -270,7 +275,19 @@ i.fa-brands.icon-social {
                               // a página; o saldo só é usado se a pessoa
                               // clicar nele. (Não depender da ordem do
                               // diretório em get_payments_method().)
-                              $sg_default_method = in_array('mercadopago', $sg_pay_methods) ? 'mercadopago' : (isset($sg_pay_methods[0]) ? $sg_pay_methods[0] : 'empty');
+                              // O fallback nunca é o saldo inelegível: se o
+                              // Pix não estiver na lista, usa o primeiro
+                              // método que dá para pagar.
+                              $sg_default_method = 'empty';
+                              if (in_array('mercadopago', $sg_pay_methods)) {
+                                $sg_default_method = 'mercadopago';
+                              } else {
+                                foreach ($sg_pay_methods as $sg_m) {
+                                  if ($sg_m === 'balance' && !$sg_balance_eligible) continue;
+                                  $sg_default_method = $sg_m;
+                                  break;
+                                }
+                              }
                               $sg_has_balance = in_array('balance', $sg_pay_methods);
                               $sg_initial_total = (isset($custom['quantity']) && $custom['quantity'] !== null) ? (float)$custom['total'] : service_final_price($item->price, $item->discount);
                               ?>
@@ -282,19 +299,44 @@ i.fa-brands.icon-social {
                                  <?php foreach ($sg_pay_methods as $row):
                                     $method_label = lang(get_option("is_name_".$row));
                                     $method_sub = ($row === 'balance') ? 'Pague com seu saldo de afiliado' : 'Aprovação rápida • QR Code';
+                                    $method_eligible = '1';
+                                    $method_state = 'ok';
+                                    if ($row === 'balance') {
+                                      if ($sg_balance_eligible) {
+                                        $method_label .= ' (' . affiliate_brl($user_balance) . ' disponível)';
+                                      } elseif (!empty($is_logged_in)) {
+                                        $method_eligible = '0';
+                                        $method_state = 'empty';
+                                        $method_sub = 'Saldo: ' . affiliate_brl($user_balance);
+                                      } else {
+                                        $method_eligible = '0';
+                                        $method_state = 'login';
+                                        $method_sub = 'Faça login para pagar com saldo';
+                                      }
+                                    }
                                  ?>
-                                 <button type="button" class="sg-pay__card<?php echo ($row === $sg_default_method) ? ' is-active' : ''; ?>" data-method="<?php echo $row; ?>">
+                                 <button type="button" class="sg-pay__card<?php echo ($row === $sg_default_method) ? ' is-active' : ''; ?>" data-method="<?php echo $row; ?>" data-eligible="<?php echo $method_eligible; ?>" data-state="<?php echo $method_state; ?>">
                                     <img src="<?php echo BASE; ?>assets/images/payments/<?php echo $row; ?>.png" alt="<?php echo strip_tags($method_label); ?>">
-                                    <span class="sg-pay__text"><span class="sg-pay__label"><?php echo strip_tags($method_label); ?><?php if ($row === 'balance') { echo ' (' . affiliate_brl($user_balance) . ' disponível)'; } ?></span><span class="sg-pay__sub"><?php echo $method_sub; ?></span></span>
+                                    <span class="sg-pay__text"><span class="sg-pay__label"><?php echo strip_tags($method_label); ?></span><span class="sg-pay__sub"><?php echo $method_sub; ?></span></span>
                                     <span class="sg-pay__radio"></span>
                                  </button>
                                  <?php endforeach; ?>
                               </div>
                               <?php if ($sg_has_balance): ?>
                               <div class="sg-pay__info" id="sg-balance-info" data-balance="<?php echo number_format((float)$user_balance, 2, '.', ''); ?>" style="display:none;">
-                                 <p style="margin:0;">Seu saldo: <strong id="sg-balance-value"><?php echo affiliate_brl($user_balance); ?></strong></p>
-                                 <p style="margin:4px 0 0;">Total do pedido: <strong id="sg-balance-total"><?php echo affiliate_brl($sg_initial_total); ?></strong></p>
-                                 <p id="sg-balance-warn" style="display:none;margin:6px 0 0;color:#DC2626;font-weight:600;">Saldo insuficiente para este pedido.</p>
+                                 <div id="sg-balance-eligible">
+                                    <p style="margin:0;">Seu saldo: <strong id="sg-balance-value"><?php echo affiliate_brl($user_balance); ?></strong></p>
+                                    <p style="margin:4px 0 0;">Total do pedido: <strong id="sg-balance-total"><?php echo affiliate_brl($sg_initial_total); ?></strong></p>
+                                    <p id="sg-balance-warn" style="display:none;margin:6px 0 0;color:#DC2626;font-weight:600;">Saldo insuficiente para este pedido.</p>
+                                 </div>
+                                 <div id="sg-balance-empty" style="display:none;">
+                                    <p style="margin:0;">Seu saldo: <strong><?php echo affiliate_brl($user_balance); ?></strong></p>
+                                    <p style="margin:6px 0 0;color:#DC2626;font-weight:600;">Saldo insuficiente para este pedido.</p>
+                                 </div>
+                                 <div id="sg-balance-login" style="display:none;">
+                                    <p style="margin:0;">Entre na sua conta para pagar com saldo.</p>
+                                    <p style="margin:6px 0 0;"><a href="<?php echo cn('client/afiliados'); ?>" style="color:#2563EB;font-weight:600;">Entrar / criar conta de afiliado</a></p>
+                                 </div>
                               </div>
                               <?php endif; ?>
                               <?php endif; ?>
@@ -325,17 +367,41 @@ i.fa-brands.icon-social {
                                  var warn = document.getElementById('sg-balance-warn');
                                  if (warn) warn.style.display = (balance < total) ? '' : 'none';
                               }
+                              function sgPayShowBalanceNote(state){
+                                 var box = document.getElementById('sg-balance-info');
+                                 if (!box) return;
+                                 var el = document.getElementById('sg-balance-eligible');
+                                 var em = document.getElementById('sg-balance-empty');
+                                 var lo = document.getElementById('sg-balance-login');
+                                 if (el) el.style.display = (state === 'ok') ? '' : 'none';
+                                 if (em) em.style.display = (state === 'empty') ? '' : 'none';
+                                 if (lo) lo.style.display = (state === 'login') ? '' : 'none';
+                                 box.style.display = '';
+                              }
                               function sgPaySelect(method){
                                  var cards = document.querySelectorAll('.sg-pay__card');
                                  cards.forEach(function(c){ c.classList.toggle('is-active', c.getAttribute('data-method') === method); });
                                  var sel = document.getElementById('select-payments');
                                  if (sel) sel.value = method;
                                  var box = document.getElementById('sg-balance-info');
-                                 if (box) box.style.display = (method === 'balance') ? '' : 'none';
-                                 if (method === 'balance') sgPayUpdateBalanceBox();
+                                 if (box) {
+                                    if (method === 'balance') { sgPayShowBalanceNote('ok'); sgPayUpdateBalanceBox(); }
+                                    else box.style.display = 'none';
+                                 }
                               }
                               document.querySelectorAll('.sg-pay__card').forEach(function(card){
-                                 card.addEventListener('click', function(){ sgPaySelect(card.getAttribute('data-method')); });
+                                 card.addEventListener('click', function(){
+                                    var method = card.getAttribute('data-method');
+                                    if (method === 'balance' && card.getAttribute('data-eligible') === '0') {
+                                       // Cartão visível mas não selecionável
+                                       // (deslogado ou saldo 0): só mostra o
+                                       // aviso, sem trocar o método — o Pix
+                                       // continua selecionado.
+                                       sgPayShowBalanceNote(card.getAttribute('data-state'));
+                                       return;
+                                    }
+                                    sgPaySelect(method);
+                                 });
                               });
                               // O total muda com cupom/quantidade personalizada:
                               // reavaliar o saldo quando o total na tela mudar.
