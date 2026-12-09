@@ -669,7 +669,7 @@ class gb7store_model extends MY_Model
                 return array('ok' => false, 'message' => 'Estoque dinâmico esgotado — cadastre mais links/códigos');
             }
             $claimed_item_id = (int)$item->id;
-            $text = "✅ Pagamento aprovado!\n\n📦 " . $product_name . "\n\n🔗 Seu link de download:\n" . $item->content . "\n\nObrigado pela compra! 🙏";
+            $text = "✅ Pagamento aprovado!\n\n📦 " . $product_name . "\n\n" . $item->content . "\n\nObrigado pela compra! 🙏";
             $result = $tg->send_message($chat_id, $text);
         } else {
             $content = !empty($order->product_content) ? $order->product_content : '';
