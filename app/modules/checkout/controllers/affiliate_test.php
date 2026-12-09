@@ -60,6 +60,65 @@ class affiliate_test extends MX_Controller {
 			return;
 		}
 
+		if ($action === 'balance_sim') {
+			// Reproduz o fluxo de pagamento com saldo (transacao externa +
+			// save_order aninhado) e devolve o diagnostico: o que falhou.
+			$uid = (int)$this->input->get('uid');
+			$amount = 0.07;
+			$ref = 'BAL-sim-' . time() . '-' . $uid;
+			if (!defined('SUPPRESS_TELEGRAM_NOTIFY')) {
+				define('SUPPRESS_TELEGRAM_NOTIFY', true);
+			}
+			$this->db->trans_begin();
+			$this->db->query(
+				'UPDATE ' . USERS . ' SET balance = balance - ? WHERE id = ? AND balance >= ?',
+				array($amount, $uid, $amount)
+			);
+			$debit = $this->db->affected_rows();
+			$this->db->insert(AFFILIATE_LEDGER, array(
+				'uid' => $uid, 'type' => 'debit', 'amount' => -$amount,
+				'transaction_id' => $ref, 'description' => 'sim', 'created' => NOW,
+			));
+			$ledger_err = $this->db->error();
+			$max_tx = $this->db->select('MAX(id) as max_id')->from(TRANSACTION_LOGS)->get()->row();
+			$txid = (!empty($max_tx) && $max_tx->max_id !== null) ? ((int)$max_tx->max_id + 1) : 1;
+			$details = json_encode(array(
+				'item_ids' => '34c012e47b7c5d9d3264e4493181d5fe',
+				'link' => 'https://www.instagram.com/salsichonildo/',
+				'coupon_code' => '', 'coupon_discount' => 0,
+				'custom_quantity' => null, 'affiliate_id' => 0,
+			));
+			$this->db->insert(TRANSACTION_LOGS, array(
+				'id' => $txid, 'ids' => ids(), 'uid' => $uid, 'order_id' => null,
+				'type' => 'balance', 'transaction_id' => $ref, 'transaction_fee' => null,
+				'order_details' => $details, 'amount' => $amount, 'status' => 0, 'created' => NOW,
+			));
+			$tx_err = $this->db->error();
+			require_once 'orders.php';
+			$order = new orders();
+			$ok = $order->save_order((object)array('transaction_id' => $ref));
+			$status_after_save = $this->db->trans_status();
+			$err_after_save = $this->db->error();
+			if (!$ok || $status_after_save === FALSE) {
+				$this->db->trans_rollback();
+				$committed = false;
+			} else {
+				$this->db->trans_commit();
+				$committed = true;
+			}
+			echo json_encode(array(
+				'ok' => (bool)$ok,
+				'trans_status_after_save' => $status_after_save,
+				'committed' => $committed,
+				'debit_affected' => $debit,
+				'ledger_err' => $ledger_err,
+				'tx_err' => $tx_err,
+				'err_after_save' => $err_after_save,
+				'ref' => $ref,
+			));
+			return;
+		}
+
 		if ($action === 'reverse') {
 			$order_id = (int)$this->input->get('order');
 			$result = affiliate_reverse_for_order($order_id);
