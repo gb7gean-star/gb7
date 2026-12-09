@@ -32,13 +32,27 @@ class orders extends MX_Controller {
 		}
 	   //	$order_detail       = $data_order->order_details;
 	   	$transaction_id     = $data_order->transaction_id;
-	   	$transaction        = $this->model->get('*', $this->tb_transaction_logs, ['transaction_id' => $transaction_id, 'status' => 0]);
-		if (empty($transaction)) {
+
+		// Proteção contra webhooks duplicados (corrida): a linha da
+		// transação é travada (FOR UPDATE) dentro de uma transação de
+		// banco. Duas notificações do mesmo pagamento chegando juntas:
+		// a primeira trava a linha, cria o pedido e marca status=1; a
+		// segunda espera a trava, vê status=1 e retorna false sem criar
+		// pedido. Sem a trava, as duas liam status=0 antes de qualquer
+		// escrita e criavam 2 pedidos (bug do pedido #3/#4).
+		$this->db->trans_begin();
+		$transaction        = $this->db->query(
+			"SELECT * FROM " . $this->tb_transaction_logs . " WHERE transaction_id = ? FOR UPDATE",
+			array($transaction_id)
+		)->row();
+		if (empty($transaction) || (int)$transaction->status !== 0) {
+			$this->db->trans_rollback();
 			log_message('error', 'save_order: transação não encontrada ou já processada: ' . $transaction_id);
 			return false;
 		}
         $user10               = $this->model->get('email', $this->tb_users, ['id' => $transaction->uid]);
 		if (empty($user10)) {
+			$this->db->trans_rollback();
 			log_message('error', 'save_order: usuário não encontrado (uid ' . $transaction->uid . ')');
 			return false;
 		}
@@ -95,6 +109,7 @@ class orders extends MX_Controller {
 		// insert new order
 		$service = $this->model->get('*', $this->tb_services, ['ids' => $item_ids, 'status' => 1]);
 		if (empty($service)) {
+			$this->db->trans_rollback();
 			log_message('error', 'save_order: serviço não encontrado ou inativo: ' . $item_ids);
 			return false;
 		}
@@ -139,6 +154,17 @@ class orders extends MX_Controller {
 		    "order_id" 	        => $order_id,
 			);
 			$this->db->update($this->tb_transaction_logs, $data_transaction,  ['transaction_id' => $transaction_id]);
+
+		// Fim da seção crítica: confirma a transação de banco (pedido +
+		// contadores + transação status=1) ANTES das notificações
+		// (e-mail/Telegram), que são efeitos externos e não devem
+		// segurar a trava da linha.
+		if ($this->db->trans_status() === FALSE) {
+			$this->db->trans_rollback();
+			log_message('error', 'save_order: falha ao confirmar o pedido para a transação: ' . $transaction_id);
+			return false;
+		}
+		$this->db->trans_commit();
 		
 		
 		//$transaction_log_id = $this->db->insert_id();

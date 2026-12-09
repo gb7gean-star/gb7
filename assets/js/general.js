@@ -72,7 +72,11 @@ function General(){
 
     this.checkout = function(){
         $(document).on("submit", ".actionCheckoutForm", function(){
-            $(".actionCheckoutForm .btn-submit").addClass('btn-loading');
+            // Trava contra duplo clique/Enter: sem ela, 2 submits criavam
+            // 2 pagamentos Pix (e 2 transações) no checkout/process.
+            if ($(this).data('submitting')) { return false; }
+            $(this).data('submitting', true);
+            $(".actionCheckoutForm .btn-submit").addClass('btn-loading').prop('disabled', true);
             $(".checkout-wrap .card .slider-body").addClass('d-none');
             alertMessage.hide();
             event.preventDefault();
@@ -91,7 +95,8 @@ function General(){
                             $(".alert-message").addClass('d-none');
                             $(".alert-message .content").html('');
                         }
-                        $(".actionCheckoutForm .btn-submit").removeClass('btn-loading');
+                        $(".actionCheckoutForm .btn-submit").removeClass('btn-loading').prop('disabled', false);
+                        _that.data('submitting', false);
                         $(".checkout-wrap .card .slider-body").removeClass('d-none');
                     }, 1500)
                 }else{
