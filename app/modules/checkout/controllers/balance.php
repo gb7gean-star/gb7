@@ -140,6 +140,8 @@ class balance extends MX_Controller {
 			'UPDATE ' . $this->tb_users . ' SET balance = balance - ? WHERE id = ? AND balance >= ?',
 			array($amount, $uid, $amount)
 		);
+		// TEMPORARIO (diagnostico): registrar cada passo.
+		$diag_debit = 'affected=' . $this->db->affected_rows() . ' err=' . json_encode($this->db->error());
 		if ($this->db->affected_rows() !== 1) {
 			$this->db->trans_rollback();
 			ms(array(
@@ -155,6 +157,7 @@ class balance extends MX_Controller {
 			'description'    => 'Compra com saldo — ' . $item->name,
 			'created'        => NOW,
 		));
+		$diag_ledger = 'err=' . json_encode($this->db->error());
 
 		// Transação (status 0) para o save_order() processar.
 		$max_tx_row = $this->db->select('MAX(id) as max_id')->from($this->tb_transaction_logs)->get()->row();
@@ -172,6 +175,10 @@ class balance extends MX_Controller {
 			'status'         => 0,
 			'created'        => NOW,
 		));
+		// TEMPORARIO (diagnostico).
+		$diag_tx = 'next_id=' . $next_tx_id . ' err=' . json_encode($this->db->error());
+		$tx_check = $this->db->select('id, status')->from($this->tb_transaction_logs)->where('transaction_id', $external_reference)->get()->row();
+		$diag_tx .= ' found=' . (!empty($tx_check) ? ('id=' . $tx_check->id . ' status=' . $tx_check->status) : 'NADA');
 
 		// Criar o pedido (marca a transação como status=1 e, se houver
 		// afiliado, credita a comissão — tudo na mesma transação).
@@ -184,7 +191,7 @@ class balance extends MX_Controller {
 			$db_err = $this->db->error();
 			ms(array(
 				'status'  => 'error',
-				'message' => 'Não foi possível criar o pedido com saldo. Tente de novo. [debug ok=' . var_export($ok, true) . ' trans_status=' . var_export($this->db->trans_status(), true) . ' db_errno=' . (isset($db_err['code']) ? $db_err['code'] : '?') . ' db_error=' . (isset($db_err['message']) ? $db_err['message'] : '?') . ']',
+				'message' => 'Não foi possível criar o pedido com saldo. Tente de novo. [debug ok=' . var_export($ok, true) . ' trans_status=' . var_export($this->db->trans_status(), true) . ' db_errno=' . (isset($db_err['code']) ? $db_err['code'] : '?') . ' db_error=' . (isset($db_err['message']) ? $db_err['message'] : '?') . ' | debit: ' . $diag_debit . ' | ledger: ' . $diag_ledger . ' | tx: ' . $diag_tx . ']',
 			));
 		}
 		$this->db->trans_commit();
