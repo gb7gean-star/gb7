@@ -41,6 +41,8 @@
               <th>Preço</th>
               <th>Estoque</th>
               <th>Arquivo</th>
+              <th>Capa</th>
+              <th>Variações</th>
               <th>Status</th>
               <th class="text-center">Ações</th>
             </tr>
@@ -57,6 +59,8 @@
               <td>R$ <?php echo number_format((float)$row->price, 2, ',', '.'); ?></td>
               <td><?php echo ($row->stock === null) ? 'Ilimitado' : (int)$row->stock; ?></td>
               <td><?php echo (!empty($row->has_file)) ? 'Sim' : '—'; ?></td>
+              <td><?php echo (!empty($row->has_cover)) ? 'Sim' : '—'; ?></td>
+              <td><?php echo (!empty($row->variations_count)) ? (int)$row->variations_count : '—'; ?></td>
               <td>
                 <?php if ((int)$row->status === 1) { ?>
                   <span class="badge badge-info">Ativo</span>

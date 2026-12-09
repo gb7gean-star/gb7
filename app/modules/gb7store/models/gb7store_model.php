@@ -13,6 +13,7 @@ class gb7store_model extends MY_Model
 {
     public $tb_products = 'gb7store_products';
     public $tb_files    = 'gb7store_files';
+    public $tb_variations = 'gb7store_variations';
     public $tb_orders   = 'gb7store_orders';
     public $tb_settings = 'gb7store_settings';
     public $tb_logs     = 'gb7store_logs';
@@ -128,13 +129,24 @@ class gb7store_model extends MY_Model
 
     public function get_products($active_only = false)
     {
-        $this->db->select('p.*, (SELECT COUNT(*) FROM ' . $this->tb_files . ' f WHERE f.product_id = p.id) AS has_file');
+        $this->db->select('p.*, (SELECT COUNT(*) FROM ' . $this->tb_files . ' f WHERE f.product_id = p.id AND f.kind = \'file\') AS has_file, (SELECT COUNT(*) FROM ' . $this->tb_files . ' f WHERE f.product_id = p.id AND f.kind = \'cover\') AS has_cover, (SELECT COUNT(*) FROM ' . $this->tb_variations . ' v WHERE v.product_id = p.id) AS variations_count');
         $this->db->from($this->tb_products . ' p');
         if ($active_only) {
             $this->db->where('p.status', 1);
         }
         $this->db->order_by('p.created', 'DESC');
         return $this->db->get()->result();
+    }
+
+    /** Primeiro produto ativo (menor id) — o bot trabalha com produto único. */
+    public function get_first_active_product()
+    {
+        $this->db->select('*');
+        $this->db->from($this->tb_products);
+        $this->db->where('status', 1);
+        $this->db->order_by('id', 'ASC');
+        $this->db->limit(1);
+        return $this->db->get()->row();
     }
 
     public function get_product($id_or_ids)
@@ -149,11 +161,13 @@ class gb7store_model extends MY_Model
         return $this->db->get()->row();
     }
 
+    /** Arquivo digital do produto (kind='file'). A capa nunca é entregue. */
     public function get_product_file($product_id)
     {
         $this->db->select('*');
         $this->db->from($this->tb_files);
         $this->db->where('product_id', (int)$product_id);
+        $this->db->where('kind', 'file');
         $this->db->order_by('id', 'DESC');
         $this->db->limit(1);
         return $this->db->get()->row();
@@ -161,9 +175,10 @@ class gb7store_model extends MY_Model
 
     public function save_product_file($product_id, $original_name, $mime, $size, $data)
     {
-        $this->db->delete($this->tb_files, array('product_id' => (int)$product_id));
+        $this->db->delete($this->tb_files, array('product_id' => (int)$product_id, 'kind' => 'file'));
         $this->db->insert($this->tb_files, array(
             'product_id'    => (int)$product_id,
+            'kind'          => 'file',
             'original_name' => $original_name,
             'mime'          => $mime,
             'size'          => (int)$size,
@@ -171,6 +186,87 @@ class gb7store_model extends MY_Model
             'created'       => NOW,
         ));
         return $this->db->insert_id();
+    }
+
+    /** Capa do produto (kind='cover', uma por produto). */
+    public function get_product_cover($product_id)
+    {
+        $this->db->select('*');
+        $this->db->from($this->tb_files);
+        $this->db->where('product_id', (int)$product_id);
+        $this->db->where('kind', 'cover');
+        $this->db->order_by('id', 'DESC');
+        $this->db->limit(1);
+        return $this->db->get()->row();
+    }
+
+    public function save_product_cover($product_id, $original_name, $mime, $size, $data)
+    {
+        $this->db->delete($this->tb_files, array('product_id' => (int)$product_id, 'kind' => 'cover'));
+        $this->db->insert($this->tb_files, array(
+            'product_id'    => (int)$product_id,
+            'kind'          => 'cover',
+            'original_name' => $original_name,
+            'mime'          => $mime,
+            'size'          => (int)$size,
+            'data'          => $data,
+            'created'       => NOW,
+        ));
+        return $this->db->insert_id();
+    }
+
+    public function delete_product_cover($product_id)
+    {
+        $this->db->delete($this->tb_files, array('product_id' => (int)$product_id, 'kind' => 'cover'));
+        return $this->db->affected_rows();
+    }
+
+    /* ---------------- Variações ---------------- */
+
+    /** Variações de um produto, na ordem cadastrada. Máximo 4 por produto. */
+    public function get_variations($product_id, $active_only = false)
+    {
+        $this->db->select('*');
+        $this->db->from($this->tb_variations);
+        $this->db->where('product_id', (int)$product_id);
+        if ($active_only) {
+            $this->db->where('status', 1);
+        }
+        $this->db->order_by('sort_order', 'ASC');
+        $this->db->order_by('id', 'ASC');
+        return $this->db->get()->result();
+    }
+
+    public function get_variation($variation_id)
+    {
+        $this->db->select('*');
+        $this->db->from($this->tb_variations);
+        $this->db->where('id', (int)$variation_id);
+        return $this->db->get()->row();
+    }
+
+    /**
+     * Substitui as variações do produto. $rows = array de
+     * array('name'=>, 'price'=>, 'stock'=>null|int, 'status'=>0|1).
+     * Corta silenciosamente em 4 (o controller já valida e recusa a 5ª).
+     */
+    public function save_variations($product_id, $rows)
+    {
+        $rows = array_slice((array)$rows, 0, 4);
+        $this->db->delete($this->tb_variations, array('product_id' => (int)$product_id));
+        $order = 0;
+        foreach ($rows as $r) {
+            $this->db->insert($this->tb_variations, array(
+                'product_id' => (int)$product_id,
+                'name'       => trim((string)$r['name']),
+                'price'      => (float)$r['price'],
+                'stock'      => ($r['stock'] === null) ? null : max(0, (int)$r['stock']),
+                'status'     => ((int)$r['status'] === 1) ? 1 : 0,
+                'sort_order' => $order++,
+                'created'    => NOW,
+            ));
+        }
+        return true;
     }
 
     /* ---------------- Pedidos ---------------- */
@@ -263,9 +359,24 @@ class gb7store_model extends MY_Model
         return $stats;
     }
 
-    /** Baixa o estoque de forma atômica. Retorna false se não há estoque. */
-    public function decrement_stock($product_id)
+    /**
+     * Baixa o estoque de forma atômica. Retorna false se não há estoque.
+     * Com variação: baixa o estoque da variação quando ela tem controle
+     * de estoque; senão, baixa o estoque do produto (como antes).
+     */
+    public function decrement_stock($product_id, $variation_id = null)
     {
+        if (!empty($variation_id)) {
+            $var = $this->get_variation($variation_id);
+            if (!empty($var) && $var->stock !== null) {
+                $this->db->set('stock', 'stock - 1', false);
+                $this->db->where('id', (int)$variation_id);
+                $this->db->where('stock >', 0);
+                $this->db->update($this->tb_variations);
+                return $this->db->affected_rows() > 0;
+            }
+            // Variação sem controle de estoque: cai para o estoque do produto.
+        }
         $product = $this->get_product($product_id);
         if (empty($product) || $product->stock === null) {
             return true; // estoque ilimitado
@@ -275,6 +386,26 @@ class gb7store_model extends MY_Model
         $this->db->where('stock >', 0);
         $this->db->update($this->tb_products);
         return $this->db->affected_rows() > 0;
+    }
+
+    /**
+     * Cancela um pedido pendente do próprio usuário, de forma atômica.
+     * Só cancela se ainda estiver pendente (pedido pago/aprovado não
+     * pode ser cancelado por aqui). Retorna true se cancelou.
+     */
+    public function cancel_order($order_id, $telegram_user_id)
+    {
+        $this->db->set('status', 'cancelled');
+        $this->db->set('changed', NOW);
+        $this->db->where('id', (int)$order_id);
+        $this->db->where('telegram_user_id', (int)$telegram_user_id);
+        $this->db->where('status', 'pending');
+        $this->db->update($this->tb_orders);
+        if ($this->db->affected_rows() > 0) {
+            $this->log('purchase', 'Pedido #' . (int)$order_id . ' cancelado pelo comprador no bot', null);
+            return true;
+        }
+        return false;
     }
 
     /* ---------------- Entrega ---------------- */

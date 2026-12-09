@@ -79,6 +79,46 @@
                 </div>
               </div>
               <div class="col-md-12">
+                <div class="form-group">
+                  <label>Imagem de capa do produto (JPG ou PNG — máx. 5 MB)</label>
+                  <input type="file" class="form-control square" name="cover_image" accept=".jpg,.jpeg,.png">
+                  <?php if (!empty($cover)) { ?>
+                  <small class="text-muted">Capa atual: <strong><?php echo strip_tags($cover->original_name); ?></strong> (<?php echo number_format((int)$cover->size / 1024, 0, ',', '.'); ?> KB). Envie outra imagem para trocar.</small>
+                  <div class="form-check mt-1">
+                    <input type="checkbox" class="form-check-input" name="remove_cover" value="1" id="gb7-remove-cover">
+                    <label class="form-check-label" for="gb7-remove-cover">Remover a capa atual</label>
+                  </div>
+                  <?php } else { ?>
+                  <small class="text-muted">A capa aparece no bot do Telegram junto com o produto. A imagem é guardada como está, sem redimensionar — use a capa no tamanho de anúncio do GGMax.</small>
+                  <?php } ?>
+                </div>
+              </div>
+              <div class="col-md-12">
+                <div class="form-group">
+                  <label>Variações do produto (no máximo 4)</label>
+                  <small class="text-muted d-block mb-2">Ex.: LEVEL 15 AO 20, LEVEL 21 AO 30 — cada variação tem o próprio preço e estoque. Deixe as linhas em branco para não usar.</small>
+                  <?php for ($vi = 0; $vi < 4; $vi++) { $v = isset($variations[$vi]) ? $variations[$vi] : null; ?>
+                  <div class="row mb-2">
+                    <div class="col-md-5 col-sm-12">
+                      <input type="text" class="form-control square" name="var_name[]" placeholder="Nome da variação <?php echo $vi + 1; ?>" value="<?php echo ($v !== null) ? strip_tags($v->name) : ''; ?>">
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                      <input type="text" class="form-control square" name="var_price[]" placeholder="Preço (R$)" value="<?php echo ($v !== null) ? number_format((float)$v->price, 2, ',', '.') : ''; ?>">
+                    </div>
+                    <div class="col-md-2 col-sm-6">
+                      <input type="number" min="0" class="form-control square" name="var_stock[]" placeholder="Estoque" value="<?php echo ($v !== null && $v->stock !== null) ? (int)$v->stock : ''; ?>">
+                    </div>
+                    <div class="col-md-2 col-sm-12">
+                      <select name="var_active[]" class="form-control square">
+                        <option value="1" <?php echo ($v === null || (int)$v->status === 1) ? 'selected' : ''; ?>>Ativa</option>
+                        <option value="0" <?php echo ($v !== null && (int)$v->status !== 1) ? 'selected' : ''; ?>>Inativa</option>
+                      </select>
+                    </div>
+                  </div>
+                  <?php } ?>
+                </div>
+              </div>
+              <div class="col-md-12">
                 <button type="submit" class="btn btn-primary btn-min-width mr-1 mb-1">Salvar produto</button>
                 <a href="<?php echo cn('gb7store/products'); ?>" class="btn btn-outline-secondary btn-min-width mb-1">Cancelar</a>
               </div>

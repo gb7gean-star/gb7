@@ -77,11 +77,7 @@ class webhook extends MX_Controller
 
         if ($text === '/start' || $text === '') {
             $this->model->clear_bot_state($user_id);
-            $tg->send_message(
-                $chat_id,
-                "👋 Olá! Bem-vindo(a) à GB7 STORE!\n\nAqui você compra produtos digitais e recebe na hora após a confirmação do pagamento via Pix. Escolha uma opção abaixo:",
-                Gb7store_telegram::main_menu_keyboard()
-            );
+            $this->send_product($tg, $chat_id);
             return;
         }
 
@@ -92,11 +88,64 @@ class webhook extends MX_Controller
             return;
         }
 
-        $tg->send_message(
-            $chat_id,
-            "Escolha uma opção no menu abaixo:",
-            Gb7store_telegram::main_menu_keyboard()
+        $this->send_product($tg, $chat_id);
+    }
+
+    /**
+     * Mostra o produto único direto (sem catálogo). Com capa, envia a
+     * foto com a legenda; sem capa, envia a mensagem de texto.
+     * Sem produto ativo: avisa e oferece o suporte.
+     */
+    private function send_product($tg, $chat_id)
+    {
+        $product = $this->model->get_first_active_product();
+        if (empty($product)) {
+            $tg->send_message(
+                $chat_id,
+                "👋 Olá! Bem-vindo(a) à GB7 STORE!\n\nNenhum produto disponível no momento. Volte em breve ou fale com o suporte:",
+                Gb7store_telegram::main_menu_keyboard()
+            );
+            return;
+        }
+
+        $lines = array(
+            "👋 Olá! Bem-vindo(a) à GB7 STORE!",
+            "",
+            "📦 " . $product->name . " — R$ " . number_format((float)$product->price, 2, ',', '.'),
         );
+        if (!empty($product->description)) {
+            $lines[] = $product->description;
+        }
+        $variations = $this->model->get_variations((int)$product->id, true);
+        if (!empty($variations)) {
+            $min = null;
+            foreach ($variations as $v) {
+                if ($min === null || (float)$v->price < $min) {
+                    $min = (float)$v->price;
+                }
+            }
+            $lines[] = "";
+            $lines[] = "💰 Opções a partir de R$ " . number_format($min, 2, ',', '.') . " — escolha na hora de comprar.";
+        }
+        $lines[] = "";
+        $lines[] = "✅ Compra automática: pague no Pix e receba o produto na hora, aqui mesmo no Telegram.";
+        $caption = implode("\n", $lines);
+        $keyboard = Gb7store_telegram::product_keyboard($product);
+
+        $cover = $this->model->get_product_cover((int)$product->id);
+        if (!empty($cover)) {
+            // Legenda de foto do Telegram: no máximo 1024 caracteres.
+            if (mb_strlen($caption, 'UTF-8') > 1000) {
+                $caption = mb_substr($caption, 0, 1000, 'UTF-8');
+            }
+            $tmp = tempnam(sys_get_temp_dir(), 'gb7cover_');
+            file_put_contents($tmp, $cover->data);
+            $tg->send_photo($chat_id, $tmp, $caption, $keyboard, $cover->mime, $cover->original_name);
+            @unlink($tmp);
+            return;
+        }
+
+        $tg->send_message($chat_id, $caption, $keyboard);
     }
 
     /**
@@ -114,16 +163,17 @@ class webhook extends MX_Controller
         $order = $this->model->get_order((int)$state->order_id);
         if (empty($order) || $order->status !== 'pending' || !empty($order->mp_payment_id)) {
             $this->model->clear_bot_state($user_id);
-            $tg->send_message($chat_id, "❌ Pedido expirado ou inválido. Escolha o produto novamente no catálogo.", Gb7store_telegram::back_menu_keyboard());
+            $tg->send_message($chat_id, "❌ Pedido expirado ou inválido. Volte ao menu e escolha o produto novamente.", Gb7store_telegram::back_menu_keyboard());
             return;
         }
 
         $product = $this->model->get_product((int)$order->product_id);
         if (empty($product)) {
             $this->model->clear_bot_state($user_id);
-            $tg->send_message($chat_id, "❌ Produto não encontrado. Escolha novamente no catálogo.", Gb7store_telegram::back_menu_keyboard());
+            $tg->send_message($chat_id, "❌ Produto não encontrado. Volte ao menu e escolha o produto novamente.", Gb7store_telegram::back_menu_keyboard());
             return;
         }
+        $display_name = $product->name . (!empty($order->variation_name) ? ' — ' . $order->variation_name : '');
 
         $mp = new Gb7store_mp(
             $this->model->mp_access_token(),
@@ -137,7 +187,7 @@ class webhook extends MX_Controller
 
         $payment = $mp->create_pix_payment(
             (float)$order->amount,
-            'GB7 STORE — ' . $product->name . ' (pedido #' . $order->id . ')',
+            'GB7 STORE — ' . $display_name . ' (pedido #' . $order->id . ')',
             $order->mp_external_reference,
             cn('checkout/gb7store/mercadopago'),
             $email
@@ -167,19 +217,20 @@ class webhook extends MX_Controller
         ));
         $this->model->clear_bot_state($user_id);
 
-        $text_out = "🧾 Pedido #" . $order->id . " — " . $product->name . "\n"
+        $text_out = "🧾 Pedido #" . $order->id . " — " . $display_name . "\n"
             . "💰 Valor: R$ " . number_format((float)$order->amount, 2, ',', '.') . "\n\n"
             . "Escaneie o QR Code ou copie o código Pix abaixo:\n\n"
             . $copia_cola . "\n\n"
             . "⏰ O Pix expira em alguns minutos. Assim que o pagamento for confirmado, o produto é enviado aqui mesmo, automaticamente.";
 
+        $pix_keyboard = Gb7store_telegram::pix_keyboard((int)$order->id);
         if ($qr_base64 !== '') {
             $tmp = tempnam(sys_get_temp_dir(), 'gb7qr_');
             file_put_contents($tmp, base64_decode($qr_base64));
-            $tg->send_photo($chat_id, $tmp, $text_out);
+            $tg->send_photo($chat_id, $tmp, $text_out, $pix_keyboard);
             @unlink($tmp);
         } else {
-            $tg->send_message($chat_id, $text_out, Gb7store_telegram::back_menu_keyboard());
+            $tg->send_message($chat_id, $text_out, $pix_keyboard);
         }
 
         $this->model->log('purchase', 'Pedido #' . $order->id . ' — Pix gerado (R$ ' . number_format((float)$order->amount, 2, ',', '.') . ')', null);
@@ -206,16 +257,7 @@ class webhook extends MX_Controller
         }
 
         if ($data === 'menu') {
-            $tg->send_message(
-                $chat_id,
-                "🏠 Menu principal — GB7 STORE\n\nEscolha uma opção:",
-                Gb7store_telegram::main_menu_keyboard()
-            );
-            return;
-        }
-
-        if ($data === 'catalog') {
-            $this->send_catalog($tg, $chat_id);
+            $this->send_product($tg, $chat_id);
             return;
         }
 
@@ -241,40 +283,58 @@ class webhook extends MX_Controller
             $this->start_purchase($tg, $chat_id, $callback, $ids);
             return;
         }
-    }
 
-    private function send_catalog($tg, $chat_id)
-    {
-        $products = $this->model->get_products(true);
-        $available = array();
-        foreach ($products as $p) {
-            if ($p->stock !== null && (int)$p->stock <= 0) {
-                continue;
-            }
-            $available[] = $p;
-        }
-
-        if (empty($available)) {
-            $tg->send_message($chat_id, "🛍️ Catálogo GB7 STORE\n\nNenhum produto disponível no momento. Volte em breve!", Gb7store_telegram::back_menu_keyboard());
+        if (strpos($data, 'var_') === 0) {
+            $variation_id = (int)substr($data, 4);
+            $this->start_purchase_variation($tg, $chat_id, $callback, $variation_id);
             return;
         }
 
-        $lines = array("🛍️ Catálogo GB7 STORE\n");
-        $keyboard = array();
-        foreach ($available as $p) {
-            $lines[] = "📦 " . $p->name . " — R$ " . number_format((float)$p->price, 2, ',', '.');
-            if (!empty($p->description)) {
-                $lines[] = "   " . $p->description;
-            }
-            $lines[] = "";
-            $keyboard[] = array(array(
-                'text' => '🛒 Comprar ' . $p->name . ' — R$ ' . number_format((float)$p->price, 2, ',', '.'),
-                'callback_data' => 'buy_' . $p->ids,
-            ));
+        if (strpos($data, 'cancel_order_') === 0) {
+            $order_id = (int)substr($data, 13);
+            $this->handle_cancel_order($tg, $chat_id, $callback, $order_id);
+            return;
         }
-        $keyboard[] = array(array('text' => '⬅️ Voltar ao menu', 'callback_data' => 'menu'));
+    }
 
-        $tg->send_message($chat_id, implode("\n", $lines), array('inline_keyboard' => $keyboard));
+    /**
+     * Cancela um pedido pendente pelo botão "Cancelar pedido" da mensagem
+     * do Pix. Só o dono do pedido pode cancelar. Se o pagamento já foi
+     * aprovado no Mercado Pago, não cancela — o produto está a caminho.
+     */
+    private function handle_cancel_order($tg, $chat_id, $callback, $order_id)
+    {
+        $telegram_user_id = isset($callback['from']['id']) ? (int)$callback['from']['id'] : 0;
+        $order = $this->model->get_order($order_id);
+        if (empty($order) || (int)$order->telegram_user_id !== $telegram_user_id) {
+            $tg->send_message($chat_id, "❌ Pedido não encontrado.", Gb7store_telegram::back_menu_keyboard());
+            return;
+        }
+        if ($order->status !== 'pending') {
+            $tg->send_message($chat_id, "Esse pedido já foi processado e não pode mais ser cancelado.", Gb7store_telegram::back_menu_keyboard());
+            return;
+        }
+
+        // Pagamento já aprovado no MP? Não cancela: a entrega está a caminho.
+        if (!empty($order->mp_payment_id)) {
+            $mp = new Gb7store_mp(
+                $this->model->mp_access_token(),
+                trim((string)$this->model->get_setting('mp_webhook_secret', ''))
+            );
+            $payment = $mp->has_token() ? $mp->get_payment((string)$order->mp_payment_id) : null;
+            if (!empty($payment) && $payment->status === 'approved') {
+                $tg->send_message($chat_id, "✅ O pagamento deste pedido já foi confirmado! O produto está sendo enviado.", Gb7store_telegram::back_menu_keyboard());
+                return;
+            }
+        }
+
+        if ($this->model->cancel_order($order_id, $telegram_user_id)) {
+            $this->model->clear_bot_state($telegram_user_id);
+            $tg->send_message($chat_id, "❌ Pedido #" . $order_id . " cancelado.");
+            $this->send_product($tg, $chat_id);
+        } else {
+            $tg->send_message($chat_id, "Não foi possível cancelar este pedido. Ele pode já ter sido processado.", Gb7store_telegram::back_menu_keyboard());
+        }
     }
 
     private function send_my_orders($tg, $chat_id, $callback)
@@ -289,7 +349,7 @@ class webhook extends MX_Controller
         $orders = $this->db->get()->result();
 
         if (empty($orders)) {
-            $tg->send_message($chat_id, "📦 Minhas compras\n\nVocê ainda não tem compras. Veja o catálogo e escolha um produto!", Gb7store_telegram::back_menu_keyboard());
+            $tg->send_message($chat_id, "📦 Minhas compras\n\nVocê ainda não tem compras. Volte ao menu e garanta o produto!", Gb7store_telegram::back_menu_keyboard());
             return;
         }
 
@@ -302,7 +362,11 @@ class webhook extends MX_Controller
         $lines = array("📦 Minhas compras\n");
         foreach ($orders as $o) {
             $status = isset($labels[$o->status]) ? $labels[$o->status] : $o->status;
-            $lines[] = "#" . $o->id . " — " . (!empty($o->product_name) ? $o->product_name : 'Produto') . " — R$ " . number_format((float)$o->amount, 2, ',', '.');
+            $name = !empty($o->product_name) ? $o->product_name : 'Produto';
+            if (!empty($o->variation_name)) {
+                $name .= ' — ' . $o->variation_name;
+            }
+            $lines[] = "#" . $o->id . " — " . $name . " — R$ " . number_format((float)$o->amount, 2, ',', '.');
             $lines[] = "   " . $status . " • " . date('d/m/Y H:i', strtotime($o->created));
             $lines[] = "";
         }
@@ -310,7 +374,8 @@ class webhook extends MX_Controller
     }
 
     /**
-     * Inicia a compra: cria o pedido e pede o e-mail do comprador.
+     * Inicia a compra: com variações ativas, mostra primeiro as opções
+     * (nome — preço); sem variações, cria o pedido com o preço do produto.
      * O Pix só é gerado depois do e-mail (o Mercado Pago exige payer.email).
      */
     private function start_purchase($tg, $chat_id, $callback, $product_ids)
@@ -325,26 +390,80 @@ class webhook extends MX_Controller
             return;
         }
 
+        $variations = $this->model->get_variations((int)$product->id, true);
+        if (!empty($variations)) {
+            $lines = array("📦 " . $product->name . "\n", "Escolha uma opção:");
+            $keyboard = array();
+            foreach ($variations as $v) {
+                $lines[] = "• " . $v->name . " — R$ " . number_format((float)$v->price, 2, ',', '.');
+                $keyboard[] = array(array(
+                    'text' => $v->name . " — R$ " . number_format((float)$v->price, 2, ',', '.'),
+                    'callback_data' => 'var_' . (int)$v->id,
+                ));
+            }
+            $keyboard[] = array(array('text' => '⬅️ Voltar ao menu', 'callback_data' => 'menu'));
+            $tg->send_message($chat_id, implode("\n", $lines), array('inline_keyboard' => $keyboard));
+            return;
+        }
+
+        $this->create_purchase_order($tg, $chat_id, $callback, $product, null);
+    }
+
+    /** Compra de uma variação: o pedido usa o preço e o nome da variação. */
+    private function start_purchase_variation($tg, $chat_id, $callback, $variation_id)
+    {
+        $variation = $this->model->get_variation($variation_id);
+        if (empty($variation) || (int)$variation->status !== 1) {
+            $tg->send_message($chat_id, "❌ Opção indisponível no momento.", Gb7store_telegram::back_menu_keyboard());
+            return;
+        }
+        $product = $this->model->get_product((int)$variation->product_id);
+        if (empty($product) || (int)$product->status !== 1) {
+            $tg->send_message($chat_id, "❌ Produto indisponível no momento.", Gb7store_telegram::back_menu_keyboard());
+            return;
+        }
+
+        // Estoque efetivo: o da variação, ou o do produto quando a variação
+        // não tem controle próprio de estoque.
+        $stock = ($variation->stock !== null) ? (int)$variation->stock : (($product->stock === null) ? null : (int)$product->stock);
+        if ($stock !== null && $stock <= 0) {
+            $tg->send_message($chat_id, "❌ Opção esgotada no momento.", Gb7store_telegram::back_menu_keyboard());
+            return;
+        }
+
+        $this->create_purchase_order($tg, $chat_id, $callback, $product, $variation);
+    }
+
+    /** Cria o pedido (produto ou variação) e pede o e-mail do comprador. */
+    private function create_purchase_order($tg, $chat_id, $callback, $product, $variation)
+    {
         $telegram_user_id = isset($callback['from']['id']) ? (int)$callback['from']['id'] : 0;
         $telegram_username = isset($callback['from']['username']) ? (string)$callback['from']['username'] : null;
 
         // Cancela compras anteriores abandonadas (sem Pix gerado).
         $this->model->cancel_unpaid_pending_orders($telegram_user_id);
 
-        $order_id = $this->model->create_order(array(
+        $amount = ($variation !== null) ? (float)$variation->price : (float)$product->price;
+        $display_name = $product->name . (($variation !== null) ? ' — ' . $variation->name : '');
+        $order_data = array(
             'telegram_user_id' => $telegram_user_id,
             'telegram_username' => $telegram_username,
             'product_id' => (int)$product->id,
-            'amount' => (float)$product->price,
-        ));
+            'amount' => $amount,
+        );
+        if ($variation !== null) {
+            $order_data['variation_id'] = (int)$variation->id;
+            $order_data['variation_name'] = $variation->name;
+        }
+        $order_id = $this->model->create_order($order_data);
         $external_reference = 'gb7store_' . $this->model->get_order($order_id)->ids;
         $this->model->update_order($order_id, array('mp_external_reference' => $external_reference));
         $this->model->set_bot_state($telegram_user_id, 'awaiting_email', $order_id, $product->ids);
 
         $tg->send_message(
             $chat_id,
-            "🛒 Pedido #" . $order_id . " — " . $product->name . "\n"
-            . "💰 Valor: R$ " . number_format((float)$product->price, 2, ',', '.') . "\n\n"
+            "🛒 Pedido #" . $order_id . " — " . $display_name . "\n"
+            . "💰 Valor: R$ " . number_format($amount, 2, ',', '.') . "\n\n"
             . "Para gerar o Pix, digite seu e-mail:",
             Gb7store_telegram::back_menu_keyboard()
         );
@@ -463,7 +582,7 @@ class webhook extends MX_Controller
         ));
         $this->model->log('mp_webhook', 'Pedido #' . $order->id . ' aprovado — pagamento ' . $payment->id . ' (R$ ' . number_format($paid, 2, ',', '.') . ')', null);
 
-        if (!$this->model->decrement_stock($order->product_id)) {
+        if (!$this->model->decrement_stock($order->product_id, $order->variation_id)) {
             $this->model->log('mp_webhook', 'Pedido #' . $order->id . ' aprovado mas SEM ESTOQUE — entrega pendente de decisão do admin', null);
             $this->notify_admin('⚠️ GB7 STORE — pedido #' . $order->id . ' pago (R$ ' . number_format($paid, 2, ',', '.') . ') mas o produto está SEM ESTOQUE. Verifique no painel.');
             echo 'OK';

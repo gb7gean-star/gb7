@@ -57,7 +57,7 @@
             <?php foreach ($orders as $o) { ?>
             <tr>
               <td><?php echo (int)$o->id; ?></td>
-              <td><?php echo strip_tags($o->product_name); ?></td>
+              <td><?php echo strip_tags($o->product_name); ?><?php if (!empty($o->variation_name)) { ?><br><small class="text-muted"><?php echo strip_tags($o->variation_name); ?></small><?php } ?></td>
               <td>
                 <?php echo !empty($o->telegram_username) ? '@' . strip_tags($o->telegram_username) : ''; ?>
                 <small class="text-muted">ID <?php echo strip_tags($o->telegram_user_id); ?></small>

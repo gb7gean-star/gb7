@@ -60,16 +60,22 @@ class gb7store extends MX_Controller
     {
         $product = null;
         $file = null;
+        $cover = null;
+        $variations = array();
         if ($ids !== '') {
             $product = $this->model->get_product($ids);
             if (!empty($product)) {
                 $file = $this->model->get_product_file($product->id);
+                $cover = $this->model->get_product_cover($product->id);
+                $variations = $this->model->get_variations($product->id);
             }
         }
         $data = array(
-            'module'  => $this->module,
-            'product' => $product,
-            'file'    => $file,
+            'module'     => $this->module,
+            'product'    => $product,
+            'file'       => $file,
+            'cover'      => $cover,
+            'variations' => $variations,
         );
         $this->template->build('product_update', $data);
     }
@@ -109,6 +115,42 @@ class gb7store extends MX_Controller
         }
         if ($type === 'link' && strpos($content, 'http') !== 0) {
             $fail('O link precisa começar com http:// ou https://');
+            return;
+        }
+
+        // Variações (no máximo 4): linhas com nome preenchido.
+        $var_names = $this->input->post('var_name');
+        $var_prices = $this->input->post('var_price');
+        $var_stocks = $this->input->post('var_stock');
+        $var_actives = $this->input->post('var_active');
+        $variations = array();
+        if (is_array($var_names)) {
+            foreach ($var_names as $i => $vname) {
+                $vname = trim((string)$vname);
+                $vprice_raw = isset($var_prices[$i]) ? str_replace(',', '.', trim((string)$var_prices[$i])) : '';
+                $vstock_raw = isset($var_stocks[$i]) ? trim((string)$var_stocks[$i]) : '';
+                if ($vname === '' && $vprice_raw === '') {
+                    continue; // linha vazia
+                }
+                if ($vname === '') {
+                    $fail('Toda variação precisa de um nome');
+                    return;
+                }
+                $vprice = (float)$vprice_raw;
+                if ($vprice <= 0) {
+                    $fail('A variação "' . $vname . '" precisa de um preço maior que zero');
+                    return;
+                }
+                $variations[] = array(
+                    'name'   => $vname,
+                    'price'  => $vprice,
+                    'stock'  => ($vstock_raw === '') ? null : max(0, (int)$vstock_raw),
+                    'status' => (isset($var_actives[$i]) && (int)$var_actives[$i] === 1) ? 1 : 0,
+                );
+            }
+        }
+        if (count($variations) > 4) {
+            $fail('No máximo 4 variações por produto');
             return;
         }
 
@@ -156,8 +198,73 @@ class gb7store extends MX_Controller
             );
         }
 
+        // Capa do produto (JPG/PNG, até 5 MB, guardada como está).
+        if ((int)$this->input->post('remove_cover') === 1) {
+            $this->model->delete_product_cover($product_id);
+        }
+        if (isset($_FILES['cover_image']) && $_FILES['cover_image']['error'] === UPLOAD_ERR_OK) {
+            $up = $this->handle_cover_upload($_FILES['cover_image']);
+            if (!$up['ok']) {
+                $fail($up['message']);
+                return;
+            }
+            $this->model->save_product_cover(
+                $product_id,
+                $up['original_name'],
+                $up['mime'],
+                $up['size'],
+                $up['data']
+            );
+        }
+
+        // Variações (substitui todas: no máximo 4, já validadas acima).
+        $this->model->save_variations($product_id, $variations);
+
         $this->model->log('product', ($is_new ? 'Produto criado: ' : 'Produto atualizado: ') . $name . ' (R$ ' . number_format($price, 2, ',', '.') . ')', null);
         redirect(cn('gb7store/products?saved=1'));
+    }
+
+    /**
+     * Valida a imagem de capa. JPG/PNG até 5 MB, guardada como está
+     * (sem redimensionar — a capa do GGMax já vem no tamanho certo).
+     */
+    private function handle_cover_upload($file)
+    {
+        $max_size = 5 * 1024 * 1024; // 5 MB
+        $allowed_ext = array('jpg', 'jpeg', 'png');
+        $allowed_mime = array('image/jpeg', 'image/png');
+
+        if ($file['size'] > $max_size) {
+            return array('ok' => false, 'message' => 'A capa passa de 5 MB');
+        }
+        if ($file['size'] <= 0) {
+            return array('ok' => false, 'message' => 'Imagem de capa vazia ou inválida');
+        }
+
+        $original_name = basename((string)$file['name']);
+        $ext = strtolower(pathinfo($original_name, PATHINFO_EXTENSION));
+        if (!in_array($ext, $allowed_ext, true)) {
+            return array('ok' => false, 'message' => 'A capa precisa ser JPG ou PNG');
+        }
+
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mime = $finfo->file($file['tmp_name']);
+        if ($mime === false || !in_array($mime, $allowed_mime, true)) {
+            return array('ok' => false, 'message' => 'A capa precisa ser uma imagem JPG ou PNG válida');
+        }
+
+        $data = file_get_contents($file['tmp_name']);
+        if ($data === false || $data === '') {
+            return array('ok' => false, 'message' => 'Não foi possível ler a imagem de capa enviada');
+        }
+
+        return array(
+            'ok' => true,
+            'original_name' => $original_name,
+            'mime' => $mime,
+            'size' => (int)$file['size'],
+            'data' => $data,
+        );
     }
 
     /**
@@ -234,6 +341,7 @@ class gb7store extends MX_Controller
             ms(array('status' => 'error', 'message' => 'Este produto já tem pedidos — desative-o em vez de excluir'));
         }
         $this->db->delete($this->model->tb_files, array('product_id' => (int)$product->id));
+        $this->db->delete($this->model->tb_variations, array('product_id' => (int)$product->id));
         $this->db->delete($this->model->tb_products, array('id' => (int)$product->id));
         $this->model->log('product', 'Produto excluído: ' . $product->name, null);
         ms(array('status' => 'success', 'ids' => $ids, 'message' => 'Excluído com sucesso'));

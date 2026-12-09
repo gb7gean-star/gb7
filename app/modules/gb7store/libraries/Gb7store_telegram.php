@@ -80,13 +80,16 @@ class Gb7store_telegram
         return $this->api('sendMessage', $params);
     }
 
-    public function send_photo($chat_id, $file_path, $caption = null)
+    public function send_photo($chat_id, $file_path, $caption = null, $reply_markup = null, $mime = 'image/png', $filename = 'photo.png')
     {
         $params = array('chat_id' => $chat_id);
         if ($caption !== null && $caption !== '') {
             $params['caption'] = $caption;
         }
-        $files = array('photo' => new CURLFile($file_path, 'image/png', 'qrcode.png'));
+        if ($reply_markup !== null) {
+            $params['reply_markup'] = $reply_markup;
+        }
+        $files = array('photo' => new CURLFile($file_path, $mime, $filename));
         return $this->api('sendPhoto', $params, $files);
     }
 
@@ -134,14 +137,36 @@ class Gb7store_telegram
         return $this->api('setWebhook', $params);
     }
 
-    /** Teclado inline principal do bot. */
+    /** Teclado inline principal do bot (sem catálogo: produto único). */
     public static function main_menu_keyboard()
     {
         return array(
             'inline_keyboard' => array(
-                array(array('text' => '🛍️ Catálogo', 'callback_data' => 'catalog')),
                 array(array('text' => '📦 Minhas compras', 'callback_data' => 'myorders')),
                 array(array('text' => '💬 Suporte', 'callback_data' => 'support')),
+            ),
+        );
+    }
+
+    /** Teclado do produto único: comprar + minhas compras + suporte. */
+    public static function product_keyboard($product)
+    {
+        return array(
+            'inline_keyboard' => array(
+                array(array('text' => '🛒 Comprar agora', 'callback_data' => 'buy_' . $product->ids)),
+                array(array('text' => '📦 Minhas compras', 'callback_data' => 'myorders')),
+                array(array('text' => '💬 Suporte', 'callback_data' => 'support')),
+            ),
+        );
+    }
+
+    /** Teclado da mensagem do Pix: cancelar o pedido ou voltar ao menu. */
+    public static function pix_keyboard($order_id)
+    {
+        return array(
+            'inline_keyboard' => array(
+                array(array('text' => '❌ Cancelar pedido', 'callback_data' => 'cancel_order_' . (int)$order_id)),
+                array(array('text' => '⬅️ Voltar ao menu', 'callback_data' => 'menu')),
             ),
         );
     }
