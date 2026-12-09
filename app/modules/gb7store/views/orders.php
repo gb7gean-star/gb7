@@ -45,6 +45,7 @@
               <th>#</th>
               <th>Produto</th>
               <th>Comprador (Telegram)</th>
+              <th>Qtd.</th>
               <th>Valor</th>
               <th>Pagamento MP</th>
               <th>Status</th>
@@ -62,6 +63,7 @@
                 <?php echo !empty($o->telegram_username) ? '@' . strip_tags($o->telegram_username) : ''; ?>
                 <small class="text-muted">ID <?php echo strip_tags($o->telegram_user_id); ?></small>
               </td>
+              <td><?php echo isset($o->quantity) ? (int)$o->quantity : 1; ?></td>
               <td>R$ <?php echo number_format((float)$o->amount, 2, ',', '.'); ?></td>
               <td class="text-muted"><?php echo !empty($o->mp_payment_id) ? strip_tags($o->mp_payment_id) : '—'; ?></td>
               <td><?php echo isset($status_labels[$o->status]) ? $status_labels[$o->status] : strip_tags($o->status); ?></td>

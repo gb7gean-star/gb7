@@ -111,11 +111,14 @@ class Gb7store_telegram
         return $this->api('sendDocument', $params, $files);
     }
 
-    public function answer_callback($callback_query_id, $text = null)
+    public function answer_callback($callback_query_id, $text = null, $show_alert = false)
     {
         $params = array('callback_query_id' => $callback_query_id);
         if ($text !== null && $text !== '') {
             $params['text'] = $text;
+        }
+        if ($show_alert) {
+            $params['show_alert'] = true;
         }
         return $this->api('answerCallbackQuery', $params);
     }
@@ -181,6 +184,24 @@ class Gb7store_telegram
         $keyboard[] = array(array('text' => '❌ Cancelar pedido', 'callback_data' => 'cancel_order_' . (int)$order_id));
         $keyboard[] = array(array('text' => '⬅️ Voltar ao menu', 'callback_data' => 'menu'));
         return array('inline_keyboard' => $keyboard);
+    }
+
+    /** Teclado com um botão de copiar por conteúdo (copy_text, limite 256 caracteres). */
+    public static function copy_keyboard($contents)
+    {
+        $contents = is_array($contents) ? array_values($contents) : array($contents);
+        $n = count($contents);
+        $keyboard = array();
+        foreach ($contents as $i => $c) {
+            $c = trim((string)$c);
+            // Nunca truncar o conteúdo para caber: sem botão se passar de 256.
+            if ($c === '' || mb_strlen($c, 'UTF-8') > 256) {
+                continue;
+            }
+            $label = ($n > 1) ? ('📋 Copiar ' . ($i + 1)) : '📋 Copiar';
+            $keyboard[] = array(array('text' => $label, 'copy_text' => array('text' => $c)));
+        }
+        return empty($keyboard) ? null : array('inline_keyboard' => $keyboard);
     }
 
     /** Teclado com botão "Voltar ao menu". */

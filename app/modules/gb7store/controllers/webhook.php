@@ -276,7 +276,9 @@ class webhook extends MX_Controller
         $tg->answer_callback($callback_id);
 
         // Navegar pelo menu abandona o passo do e-mail (pedido sem Pix é cancelado).
-        if ($data !== '' && strpos($data, 'buy_') !== 0) {
+        // Os botões de quantidade (qty_) NÃO abandonam: eles operam sobre
+        // o pedido pendente que a tela de quantidade acabou de criar.
+        if ($data !== '' && strpos($data, 'buy_') !== 0 && strpos($data, 'qty_') !== 0) {
             $telegram_user_id = isset($callback['from']['id']) ? (int)$callback['from']['id'] : 0;
             $this->model->clear_bot_state($telegram_user_id);
             $this->model->cancel_unpaid_pending_orders($telegram_user_id);
@@ -313,6 +315,11 @@ class webhook extends MX_Controller
         if (strpos($data, 'var_') === 0) {
             $variation_id = (int)substr($data, 4);
             $this->start_purchase_variation($tg, $chat_id, $callback, $variation_id);
+            return;
+        }
+
+        if (strpos($data, 'qty_') === 0) {
+            $this->handle_quantity($tg, $chat_id, $callback, $data);
             return;
         }
 
@@ -391,6 +398,9 @@ class webhook extends MX_Controller
             $name = !empty($o->product_name) ? $o->product_name : 'Produto';
             if (!empty($o->variation_name)) {
                 $name .= ' — ' . $o->variation_name;
+            }
+            if (!empty($o->quantity) && (int)$o->quantity > 1) {
+                $name .= ' ×' . (int)$o->quantity;
             }
             $lines[] = "#" . $o->id . " — " . $name . " — R$ " . number_format((float)$o->amount, 2, ',', '.');
             $lines[] = "   " . $status . " • " . date('d/m/Y H:i', strtotime($o->created));
@@ -472,7 +482,11 @@ class webhook extends MX_Controller
         $this->create_purchase_order($tg, $chat_id, $callback, $product, $variation);
     }
 
-    /** Cria o pedido (produto ou variação) e pede o e-mail do comprador. */
+    /**
+     * Cria o pedido (produto ou variação, quantidade 1) e mostra a tela
+     * de quantidade. O Pix só é gerado depois do e-mail (o Mercado Pago
+     * exige payer.email).
+     */
     private function create_purchase_order($tg, $chat_id, $callback, $product, $variation)
     {
         $telegram_user_id = isset($callback['from']['id']) ? (int)$callback['from']['id'] : 0;
@@ -482,12 +496,12 @@ class webhook extends MX_Controller
         $this->model->cancel_unpaid_pending_orders($telegram_user_id);
 
         $amount = ($variation !== null) ? (float)$variation->price : (float)$product->price;
-        $display_name = $product->name . (($variation !== null) ? ' — ' . $variation->name : '');
         $order_data = array(
             'telegram_user_id' => $telegram_user_id,
             'telegram_username' => $telegram_username,
             'product_id' => (int)$product->id,
             'amount' => $amount,
+            'quantity' => 1,
         );
         if ($variation !== null) {
             $order_data['variation_id'] = (int)$variation->id;
@@ -496,17 +510,160 @@ class webhook extends MX_Controller
         $order_id = $this->model->create_order($order_data);
         $external_reference = 'gb7store_' . $this->model->get_order($order_id)->ids;
         $this->model->update_order($order_id, array('mp_external_reference' => $external_reference));
-        $this->model->set_bot_state($telegram_user_id, 'awaiting_email', $order_id, $product->ids);
+        $this->model->set_bot_state($telegram_user_id, 'awaiting_quantity', $order_id, $product->ids);
 
+        $order = $this->model->get_order($order_id);
+        $this->show_quantity_screen($tg, $chat_id, $order);
+
+        $this->model->log('purchase', 'Pedido #' . $order_id . ' criado — aguardando quantidade', null);
+    }
+
+    /** Preço unitário do pedido (variação, senão produto). */
+    private function unit_price_for_order($order)
+    {
+        if (!empty($order->variation_id)) {
+            $var = $this->model->get_variation((int)$order->variation_id);
+            if (!empty($var)) {
+                return (float)$var->price;
+            }
+        }
+        $prod = $this->model->get_product((int)$order->product_id);
+        return !empty($prod) ? (float)$prod->price : 0;
+    }
+
+    /**
+     * Quantidade máxima que dá para comprar: estoque disponível do
+     * escopo (dinâmico tem prioridade; senão numérico). Ilimitado: 10.
+     */
+    private function max_quantity($order)
+    {
+        $st = $this->model->effective_stock((int)$order->product_id, $order->variation_id);
+        if ($st['available'] === null) {
+            return 10;
+        }
+        return (int)$st['available'];
+    }
+
+    /** Texto + teclado da tela de quantidade. */
+    private function quantity_screen($order)
+    {
+        $display_name = $order->product_name . (!empty($order->variation_name) ? ' — ' . $order->variation_name : '');
+        $unit = $this->unit_price_for_order($order);
+        $qty = isset($order->quantity) ? max(1, (int)$order->quantity) : 1;
+        $total = round($unit * $qty, 2);
+        $text = "🛒 " . $display_name . "\n\n"
+            . "💰 Preço unitário: R$ " . number_format($unit, 2, ',', '.') . "\n"
+            . "📦 Quantidade: " . $qty . "\n"
+            . "💵 Total: R$ " . number_format($total, 2, ',', '.') . "\n\n"
+            . "Toque em + ou − para mudar a quantidade:";
+        $keyboard = array('inline_keyboard' => array(
+            array(
+                array('text' => '➖', 'callback_data' => 'qty_dec'),
+                array('text' => '➕', 'callback_data' => 'qty_inc'),
+            ),
+            array(array('text' => '✅ Comprar ' . $qty . ' por R$ ' . number_format($total, 2, ',', '.'), 'callback_data' => 'qty_ok')),
+            array(array('text' => '⬅️ Voltar ao menu', 'callback_data' => 'menu')),
+        ));
+        return array($text, $keyboard);
+    }
+
+    /**
+     * Mostra (ou atualiza) a tela de quantidade. Sem estoque, cancela
+     * o pedido e avisa que esgotou (pode ter acabado entre a escolha
+     * da variação e esta tela).
+     */
+    private function show_quantity_screen($tg, $chat_id, $order, $message_id = null)
+    {
+        $max = $this->max_quantity($order);
+        if ($max < 1) {
+            $this->model->cancel_order((int)$order->id, (int)$order->telegram_user_id);
+            $this->model->clear_bot_state((int)$order->telegram_user_id);
+            $tg->send_message($chat_id, "❌ Opção esgotada no momento.", Gb7store_telegram::back_menu_keyboard());
+            return;
+        }
+        list($text, $keyboard) = $this->quantity_screen($order);
+        if ($message_id !== null) {
+            $tg->edit_message_text($chat_id, $message_id, $text, $keyboard);
+        } else {
+            $tg->send_message($chat_id, $text, $keyboard);
+        }
+    }
+
+    /** Botões + / − / confirmar da tela de quantidade. */
+    private function handle_quantity($tg, $chat_id, $callback, $data)
+    {
+        $telegram_user_id = isset($callback['from']['id']) ? (int)$callback['from']['id'] : 0;
+        $callback_id = isset($callback['id']) ? $callback['id'] : '';
+        $message_id = isset($callback['message']['message_id']) ? $callback['message']['message_id'] : null;
+
+        $state = $this->model->get_bot_state($telegram_user_id);
+        if (empty($state) || $state->state !== 'awaiting_quantity' || empty($state->order_id)) {
+            $tg->answer_callback($callback_id, 'Pedido expirado. Comece novamente.');
+            return;
+        }
+        $order = $this->model->get_order((int)$state->order_id);
+        if (empty($order) || $order->status !== 'pending' || (int)$order->telegram_user_id !== $telegram_user_id) {
+            $tg->answer_callback($callback_id, 'Pedido expirado. Comece novamente.');
+            return;
+        }
+
+        $qty = isset($order->quantity) ? max(1, (int)$order->quantity) : 1;
+        $max = $this->max_quantity($order);
+
+        if ($data === 'qty_inc') {
+            if ($qty >= $max) {
+                $tg->answer_callback($callback_id, 'Só há ' . $max . ' em estoque.', true);
+                return;
+            }
+            $qty++;
+        } elseif ($data === 'qty_dec') {
+            if ($qty <= 1) {
+                $tg->answer_callback($callback_id, 'Quantidade mínima é 1.', true);
+                return;
+            }
+            $qty--;
+        } elseif ($data === 'qty_ok') {
+            $this->ask_email_for_order($tg, $chat_id, $order);
+            if ($message_id !== null) {
+                $display_name = $order->product_name . (!empty($order->variation_name) ? ' — ' . $order->variation_name : '');
+                $tg->edit_message_text(
+                    $chat_id,
+                    $message_id,
+                    "🛒 " . $display_name . "\n📦 Quantidade: " . $qty . "\n💵 Total: R$ " . number_format((float)$order->amount, 2, ',', '.'),
+                    array('inline_keyboard' => array())
+                );
+            }
+            return;
+        } else {
+            return;
+        }
+
+        $unit = $this->unit_price_for_order($order);
+        $this->model->update_order((int)$order->id, array(
+            'quantity' => $qty,
+            'amount'   => round($unit * $qty, 2),
+        ));
+        $order = $this->model->get_order((int)$order->id);
+        $tg->answer_callback($callback_id);
+        $this->show_quantity_screen($tg, $chat_id, $order, $message_id);
+    }
+
+    /** Quantidade confirmada: pede o e-mail para gerar o Pix. */
+    private function ask_email_for_order($tg, $chat_id, $order)
+    {
+        $telegram_user_id = (int)$order->telegram_user_id;
+        $display_name = $order->product_name . (!empty($order->variation_name) ? ' — ' . $order->variation_name : '');
+        $qty = isset($order->quantity) ? max(1, (int)$order->quantity) : 1;
+        $this->model->set_bot_state($telegram_user_id, 'awaiting_email', (int)$order->id, null);
         $tg->send_message(
             $chat_id,
-            "🛒 Pedido #" . $order_id . " — " . $display_name . "\n"
-            . "💰 Valor: R$ " . number_format($amount, 2, ',', '.') . "\n\n"
+            "🛒 Pedido #" . (int)$order->id . " — " . $display_name . "\n"
+            . "📦 Quantidade: " . $qty . "\n"
+            . "💰 Valor: R$ " . number_format((float)$order->amount, 2, ',', '.') . "\n\n"
             . "Para gerar o Pix, digite seu e-mail:",
             Gb7store_telegram::back_menu_keyboard()
         );
-
-        $this->model->log('purchase', 'Pedido #' . $order_id . ' criado — aguardando e-mail do comprador', null);
+        $this->model->log('purchase', 'Pedido #' . (int)$order->id . ' confirmado (' . $qty . ' un.) — aguardando e-mail do comprador', null);
     }
 
     /* ================= MERCADO PAGO ================= */
@@ -613,14 +770,20 @@ class webhook extends MX_Controller
             return;
         }
 
-        // 5) Aprova, baixa estoque e entrega.
-        $this->model->update_order($order->id, array(
-            'status' => 'approved',
-            'mp_payment_id' => (string)$payment->id,
-        ));
+        // 5) Aprova de forma ATÔMICA (idempotência): só quem reivindicar
+        // o pedido pendente continua. O MP dispara a notificação 2x para
+        // o mesmo pagamento; sem o claim, a segunda chamada resetava o
+        // status para 'approved' DEPOIS da primeira entrega e entregava
+        // de novo (foi o que duplicou o pedido #14). Se o claim falhar,
+        // outro processo já está cuidando (ou cuidou) do pedido.
+        if (!$this->model->claim_order_for_approval($order->id, (string)$payment->id)) {
+            echo 'Pedido já processado.';
+            return;
+        }
         $this->model->log('mp_webhook', 'Pedido #' . $order->id . ' aprovado — pagamento ' . $payment->id . ' (R$ ' . number_format($paid, 2, ',', '.') . ')', null);
 
-        if (!$this->model->decrement_stock($order->product_id, $order->variation_id)) {
+        $qty = isset($order->quantity) ? max(1, (int)$order->quantity) : 1;
+        if (!$this->model->decrement_stock($order->product_id, $order->variation_id, $qty)) {
             $this->model->log('mp_webhook', 'Pedido #' . $order->id . ' aprovado mas SEM ESTOQUE — entrega pendente de decisão do admin', null);
             $this->notify_admin('⚠️ GB7 STORE — pedido #' . $order->id . ' pago (R$ ' . number_format($paid, 2, ',', '.') . ') mas o produto está SEM ESTOQUE. Verifique no painel.');
             $this->notify_buyer((int)$order->telegram_user_id, "✅ Pagamento aprovado! Recebemos seu Pix de R$ " . number_format($paid, 2, ',', '.') . " (pedido #" . $order->id . "), mas o produto está sem estoque no momento. Fale com o suporte que a gente resolve.");
@@ -632,8 +795,11 @@ class webhook extends MX_Controller
         if (!$delivery['ok']) {
             $this->notify_admin('⚠️ GB7 STORE — pedido #' . $order->id . ' aprovado mas a entrega falhou: ' . $delivery['message'] . ' Use o reenvio manual no painel.');
             $this->notify_buyer((int)$order->telegram_user_id, "✅ Pagamento aprovado! Recebemos seu Pix de R$ " . number_format($paid, 2, ',', '.') . " (pedido #" . $order->id . "), mas não conseguimos enviar o produto agora. Fale com o suporte que a gente resolve.");
+        } elseif (!empty($delivery['partial'])) {
+            $this->notify_admin('⚠️ GB7 STORE — venda #' . $order->id . ' — entrega PARCIAL: ' . (int)$delivery['delivered_qty'] . ' de ' . (int)$delivery['requested_qty'] . ' itens (o estoque acabou durante a entrega). Verifique no painel.');
+            $this->notify_buyer((int)$order->telegram_user_id, "✅ Pagamento aprovado! Recebemos seu Pix de R$ " . number_format($paid, 2, ',', '.') . " (pedido #" . $order->id . "), mas só conseguimos enviar " . (int)$delivery['delivered_qty'] . " de " . (int)$delivery['requested_qty'] . " itens — o estoque acabou. Fale com o suporte que a gente resolve.");
         } else {
-            $this->notify_admin('✅ GB7 STORE — venda #' . $order->id . ' — R$ ' . number_format($paid, 2, ',', '.') . ' — produto entregue no Telegram.');
+            $this->notify_admin('✅ GB7 STORE — venda #' . $order->id . ($qty > 1 ? ' (' . $qty . ' un.)' : '') . ' — R$ ' . number_format($paid, 2, ',', '.') . ' — produto entregue no Telegram.');
         }
 
         echo 'OK';

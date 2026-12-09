@@ -47,9 +47,15 @@ class gb7store extends MX_Controller
 
     public function products()
     {
+        $products = $this->model->get_products(false);
+        foreach ($products as $p) {
+            // Estoque da lista: soma da disponibilidade das variações
+            // quando o produto tem variações; senão, o do próprio produto.
+            $p->stock_summary = $this->model->get_product_stock_summary((int)$p->id);
+        }
         $data = array(
             'module'   => $this->module,
-            'products' => $this->model->get_products(false),
+            'products' => $products,
             'saved'    => get('saved'),
             'error'    => get('error'),
         );
@@ -62,16 +68,12 @@ class gb7store extends MX_Controller
         $file = null;
         $cover = null;
         $variations = array();
-        $stock_lines_text = '';
-        $stock_available = 0;
         if ($ids !== '') {
             $product = $this->model->get_product($ids);
             if (!empty($product)) {
                 $file = $this->model->get_product_file($product->id);
                 $cover = $this->model->get_product_cover($product->id);
                 $variations = $this->model->get_variations($product->id);
-                $stock_lines_text = implode("\n", $this->model->get_available_stock_lines($product->id, null));
-                $stock_available = $this->model->count_available_stock($product->id, null);
                 foreach ($variations as $v) {
                     $vlines = $this->model->get_available_stock_lines($product->id, (int)$v->id);
                     $v->stock_lines_text = implode("\n", $vlines);
@@ -80,13 +82,11 @@ class gb7store extends MX_Controller
             }
         }
         $data = array(
-            'module'           => $this->module,
-            'product'          => $product,
-            'file'             => $file,
-            'cover'            => $cover,
-            'variations'       => $variations,
-            'stock_lines_text' => $stock_lines_text,
-            'stock_available'  => $stock_available,
+            'module'     => $this->module,
+            'product'    => $product,
+            'file'       => $file,
+            'cover'      => $cover,
+            'variations' => $variations,
         );
         $this->template->build('product_update', $data);
     }
@@ -104,8 +104,6 @@ class gb7store extends MX_Controller
         $type = $this->input->post('type');
         $type = in_array($type, array('file', 'text', 'link'), true) ? $type : 'file';
         $content = trim((string)$this->input->post('content'));
-        $stock_raw = trim((string)$this->input->post('stock'));
-        $stock = ($stock_raw === '') ? null : max(0, (int)$stock_raw);
         $status = (int)$this->input->post('status') === 1 ? 1 : 0;
 
         $fail = function ($msg) {
@@ -166,14 +164,9 @@ class gb7store extends MX_Controller
             return;
         }
 
-        // Estoque dinâmico (um link/código por linha): valida o tamanho.
-        $stock_lines = $this->model->normalize_stock_lines((string)$this->input->post('stock_lines'));
-        foreach ($stock_lines as $line) {
-            if (mb_strlen($line, 'UTF-8') > 2000) {
-                $fail('Cada linha do estoque dinâmico pode ter no máximo 2000 caracteres');
-                return;
-            }
-        }
+        // Estoque dinâmico das variações (um link/código por linha):
+        // valida o tamanho das linhas. O estoque agora fica SÓ nas
+        // variações — não há mais campo de estoque no nível do produto.
         $var_stock_lines_raw = $this->input->post('var_stock_lines');
         $var_stock_lines = array();
         if (is_array($var_stock_lines_raw)) {
@@ -206,7 +199,6 @@ class gb7store extends MX_Controller
             'price'       => $price,
             'type'        => $type,
             'content'     => ($type === 'file') ? null : $content,
-            'stock'       => $stock,
             'status'      => $status,
             'changed'     => NOW,
         );
@@ -259,9 +251,10 @@ class gb7store extends MX_Controller
         // Variações (substitui todas: no máximo 4, já validadas acima).
         $this->model->save_variations($product_id, $variations);
 
-        // Estoque dinâmico: substitui os itens disponíveis pelas linhas
-        // coladas (produto + cada variação, pela posição no formulário).
-        $this->model->save_stock_items($product_id, null, $stock_lines);
+        // Estoque dinâmico das variações: substitui os itens disponíveis
+        // pelas linhas coladas, ligando cada uma à variação certa pela
+        // posição no formulário (save_variations recria as variações
+        // com ids novos).
         $fresh_variations = $this->model->get_variations($product_id);
         foreach ($variations as $idx => $var) {
             $fi = isset($var['form_index']) ? (int)$var['form_index'] : $idx;

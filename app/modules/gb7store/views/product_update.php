@@ -36,7 +36,7 @@
                   <textarea class="form-control square" name="description" rows="2" placeholder="Descreva o produto em poucas palavras"><?php echo (!empty($product->description)) ? strip_tags($product->description) : ''; ?></textarea>
                 </div>
               </div>
-              <div class="col-md-4 col-sm-12">
+              <div class="col-md-8 col-sm-12">
                 <div class="form-group">
                   <label>Tipo de entrega *</label>
                   <select name="type" class="form-control square" id="gb7-type">
@@ -48,24 +48,11 @@
               </div>
               <div class="col-md-4 col-sm-12">
                 <div class="form-group">
-                  <label>Estoque</label>
-                  <input type="number" min="0" class="form-control square" name="stock" placeholder="Vazio = ilimitado" value="<?php echo (isset($product->stock) && $product->stock !== null) ? (int)$product->stock : ''; ?>">
-                </div>
-              </div>
-              <div class="col-md-4 col-sm-12">
-                <div class="form-group">
                   <label>Status</label>
                   <select name="status" class="form-control square">
                     <option value="1" <?php echo (empty($product) || (int)$product->status === 1) ? 'selected' : ''; ?>>Ativo</option>
                     <option value="0" <?php echo (!empty($product) && (int)$product->status !== 1) ? 'selected' : ''; ?>>Inativo</option>
                   </select>
-                </div>
-              </div>
-              <div class="col-md-12">
-                <div class="form-group">
-                  <label>Estoque dinâmico — links/códigos (um por linha)</label>
-                  <textarea class="form-control square" name="stock_lines" rows="4" placeholder="Cole um link/código por linha — cada linha é 1 unidade de estoque"><?php echo strip_tags($stock_lines_text); ?></textarea>
-                  <small class="text-muted">Cada linha é 1 unidade: na compra, o comprador recebe UMA linha e ela sai do estoque. Linhas vazias são ignoradas e linhas iguais valem uma vez só. Só aparecem aqui os itens ainda disponíveis — ao salvar, eles são substituídos pelo que você colar.<?php if (!empty($stock_available)) { ?> <strong><?php echo (int)$stock_available; ?> disponíveis.</strong><?php } ?></small>
                 </div>
               </div>
               <div class="col-md-12" id="gb7-content-group">
@@ -102,8 +89,8 @@
               </div>
               <div class="col-md-12">
                 <div class="form-group">
-                  <label>Variações do produto (no máximo 4)</label>
-                  <small class="text-muted d-block mb-2">Ex.: LEVEL 15 AO 20, LEVEL 21 AO 30 — cada variação tem o próprio preço e estoque. Deixe as linhas em branco para não usar.</small>
+                  <label>Variações do produto (no máximo 4) — o estoque fica só nas variações</label>
+                  <small class="text-muted d-block mb-2">Ex.: LEVEL 15 AO 20, LEVEL 21 AO 30 — cada variação tem o próprio preço e estoque (número ou linhas dinâmicas, um link/código por linha). Deixe as linhas em branco para não usar.</small>
                   <?php for ($vi = 0; $vi < 4; $vi++) { $v = isset($variations[$vi]) ? $variations[$vi] : null; ?>
                   <div class="row mb-2">
                     <div class="col-md-5 col-sm-12">

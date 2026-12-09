@@ -503,6 +503,25 @@ class gb7store_model extends MY_Model
         return $this->db->affected_rows();
     }
 
+    /**
+     * Reivindica ATOMICAMENTE um pedido pendente para aprovação.
+     * Só o primeiro processo que rodar o UPDATE consegue: o WHERE
+     * exige status 'pending', então uma segunda notificação do MP
+     * (o MP dispara 2x para o mesmo pagamento) não afeta nenhuma
+     * linha e retorna false. Sem isso, o handler aprovava de novo
+     * um pedido já entregue e a entrega duplicava (pedido #14).
+     */
+    public function claim_order_for_approval($order_id, $mp_payment_id)
+    {
+        $this->db->set('status', 'approved');
+        $this->db->set('mp_payment_id', (string)$mp_payment_id);
+        $this->db->set('changed', NOW);
+        $this->db->where('id', (int)$order_id);
+        $this->db->where('status', 'pending');
+        $this->db->update($this->tb_orders);
+        return $this->db->affected_rows() > 0;
+    }
+
     public function get_orders($status = '', $limit = 50)
     {
         $this->db->select('o.*, p.name AS product_name');
@@ -553,18 +572,20 @@ class gb7store_model extends MY_Model
      * de estoque; senão, baixa o estoque do produto (como antes).
      * Com estoque dinâmico no escopo, não baixa o numérico: o consumo
      * é a reivindicação do item na entrega (deliver_order).
+     * $quantity baixa N unidades de uma vez (compra com quantidade).
      */
-    public function decrement_stock($product_id, $variation_id = null)
+    public function decrement_stock($product_id, $variation_id = null, $quantity = 1)
     {
+        $quantity = max(1, (int)$quantity);
         if ($this->has_dynamic_stock($product_id, $variation_id)) {
             return true;
         }
         if (!empty($variation_id)) {
             $var = $this->get_variation($variation_id);
             if (!empty($var) && $var->stock !== null) {
-                $this->db->set('stock', 'stock - 1', false);
+                $this->db->set('stock', 'stock - ' . $quantity, false);
                 $this->db->where('id', (int)$variation_id);
-                $this->db->where('stock >', 0);
+                $this->db->where('stock >=', $quantity);
                 $this->db->update($this->tb_variations);
                 return $this->db->affected_rows() > 0;
             }
@@ -574,11 +595,45 @@ class gb7store_model extends MY_Model
         if (empty($product) || $product->stock === null) {
             return true; // estoque ilimitado
         }
-        $this->db->set('stock', 'stock - 1', false);
+        $this->db->set('stock', 'stock - ' . $quantity, false);
         $this->db->where('id', (int)$product_id);
-        $this->db->where('stock >', 0);
+        $this->db->where('stock >=', $quantity);
         $this->db->update($this->tb_products);
         return $this->db->affected_rows() > 0;
+    }
+
+    /**
+     * Resumo de estoque de um produto para a lista do admin: soma a
+     * disponibilidade das variações quando o produto tem variações;
+     * senão, o estoque efetivo do próprio produto (legado).
+     * Retorna array('mode' => 'dynamic'|'numeric'|'unlimited', 'available' => int|null, 'dynamic' => bool).
+     */
+    public function get_product_stock_summary($product_id)
+    {
+        $variations = $this->get_variations((int)$product_id);
+        if (empty($variations)) {
+            $st = $this->effective_stock((int)$product_id, null);
+            return array('mode' => $st['mode'], 'available' => $st['available'], 'dynamic' => $st['mode'] === 'dynamic');
+        }
+        $total = 0;
+        $unlimited = false;
+        $any_dynamic = false;
+        foreach ($variations as $v) {
+            $st = $this->effective_stock((int)$product_id, (int)$v->id);
+            if ($st['mode'] === 'unlimited') {
+                $unlimited = true;
+            } else {
+                $total += (int)$st['available'];
+                if ($st['mode'] === 'dynamic') {
+                    $any_dynamic = true;
+                }
+            }
+        }
+        return array(
+            'mode'      => $unlimited ? 'unlimited' : ($any_dynamic ? 'dynamic' : 'numeric'),
+            'available' => $unlimited ? null : $total,
+            'dynamic'   => $any_dynamic,
+        );
     }
 
     /**
@@ -646,8 +701,9 @@ class gb7store_model extends MY_Model
         $tg = new Gb7store_telegram($token);
         $chat_id = $order->telegram_user_id;
         $product_name = !empty($order->product_name) ? $order->product_name : ('Produto #' . $order->product_id);
+        $qty = isset($order->quantity) ? max(1, (int)$order->quantity) : 1;
         $result = null;
-        $claimed_item_id = null;
+        $claimed_item_ids = array();
 
         if ($order->product_type === 'file') {
             $file = $this->get_product_file($order->product_id);
@@ -661,26 +717,36 @@ class gb7store_model extends MY_Model
             $result = $tg->send_document($chat_id, $tmp, $file->original_name, $file->mime, '✅ Pagamento aprovado! Aqui está o seu produto: ' . $product_name);
             @unlink($tmp);
         } elseif ($order->product_type === 'text' && $this->has_dynamic_stock((int)$order->product_id, $order->variation_id)) {
-            // Estoque dinâmico: entrega UMA linha (o item mais antigo disponível).
-            $item = $this->claim_stock_item((int)$order->product_id, $order->variation_id, (int)$order_id);
-            if (empty($item)) {
+            // Estoque dinâmico: reivindica UMA linha por unidade comprada
+            // (claims atômicos, um por um) e envia TODAS numa só mensagem.
+            $contents = array();
+            for ($i = 0; $i < $qty; $i++) {
+                $item = $this->claim_stock_item((int)$order->product_id, $order->variation_id, (int)$order_id);
+                if (empty($item)) {
+                    break;
+                }
+                $claimed_item_ids[] = (int)$item->id;
+                $contents[] = $item->content;
+            }
+            if (empty($contents)) {
                 $this->revert_delivery_claim($order_id);
                 $this->log('delivery_error', 'Pedido #' . $order_id . ': estoque dinâmico esgotado', null);
                 return array('ok' => false, 'message' => 'Estoque dinâmico esgotado — cadastre mais links/códigos');
             }
-            $claimed_item_id = (int)$item->id;
-            $text = "✅ Pagamento aprovado!\n\n📦 " . $product_name . "\n\n" . $item->content . "\n\nObrigado pela compra! 🙏";
-            $result = $tg->send_message($chat_id, $text);
+            $text = "✅ Pagamento aprovado!\n\n📦 " . $product_name . "\n\n" . implode("\n", $contents) . "\n\nObrigado pela compra! 🙏";
+            $result = $tg->send_message($chat_id, $text, Gb7store_telegram::copy_keyboard($contents));
+            $partial = count($contents) < $qty;
         } else {
             $content = !empty($order->product_content) ? $order->product_content : '';
             $label = ($order->product_type === 'link') ? 'Link de acesso' : 'Seu produto';
             $text = "✅ Pagamento aprovado!\n\n📦 " . $product_name . "\n\n" . $label . ":\n" . $content . "\n\nObrigado pela compra! 🙏";
-            $result = $tg->send_message($chat_id, $text);
+            $result = $tg->send_message($chat_id, $text, Gb7store_telegram::copy_keyboard($content));
+            $partial = false;
         }
 
         if (empty($result['ok'])) {
-            if ($claimed_item_id) {
-                $this->release_stock_item($claimed_item_id);
+            foreach ($claimed_item_ids as $item_id) {
+                $this->release_stock_item($item_id);
             }
             $this->revert_delivery_claim($order_id);
             $err = isset($result['description']) ? $result['description'] : (isset($result['error']) ? $result['error'] : 'erro desconhecido');
@@ -688,8 +754,13 @@ class gb7store_model extends MY_Model
             return array('ok' => false, 'message' => 'Falha ao enviar no Telegram: ' . $err);
         }
 
+        if (!empty($partial)) {
+            $this->log('delivery', 'Pedido #' . $order_id . ' entregue PARCIAL no Telegram (' . $product_name . '): ' . count($claimed_item_ids) . ' de ' . $qty . ' itens — estoque acabou durante a entrega', null);
+            return array('ok' => true, 'message' => 'Produto entregue parcialmente', 'partial' => true, 'delivered_qty' => count($claimed_item_ids), 'requested_qty' => $qty);
+        }
+
         $this->log('delivery', 'Pedido #' . $order_id . ' entregue no Telegram (' . $product_name . ')', null);
-        return array('ok' => true, 'message' => 'Produto entregue');
+        return array('ok' => true, 'message' => 'Produto entregue', 'partial' => false, 'delivered_qty' => $qty, 'requested_qty' => $qty);
     }
 
     private function revert_delivery_claim($order_id)
