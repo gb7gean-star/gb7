@@ -1079,6 +1079,15 @@ if(!function_exists("validate_custom_quantity")){
 }
 
 
+if(!function_exists("sg_short_name")){
+	// Nome do servico sem o '- NNN' do pacote (ex.: 'Seguidores - 100'
+	// vira 'Seguidores'). Usado na vitrine e nos pedidos com
+	// quantidade personalizada, onde a quantidade vem de orders.quantity.
+	function sg_short_name($name){
+		return preg_replace('/\s*-\s*[\d\.]+\s*$/', '', $name);
+	}
+}
+
 /**
  *
  * Currency function
