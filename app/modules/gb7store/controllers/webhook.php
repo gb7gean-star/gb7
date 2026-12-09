@@ -595,6 +595,7 @@ class webhook extends MX_Controller
         if (!$this->model->decrement_stock($order->product_id, $order->variation_id)) {
             $this->model->log('mp_webhook', 'Pedido #' . $order->id . ' aprovado mas SEM ESTOQUE — entrega pendente de decisão do admin', null);
             $this->notify_admin('⚠️ GB7 STORE — pedido #' . $order->id . ' pago (R$ ' . number_format($paid, 2, ',', '.') . ') mas o produto está SEM ESTOQUE. Verifique no painel.');
+            $this->notify_buyer((int)$order->telegram_user_id, "✅ Pagamento aprovado! Recebemos seu Pix de R$ " . number_format($paid, 2, ',', '.') . " (pedido #" . $order->id . "), mas o produto está sem estoque no momento. Fale com o suporte que a gente resolve.");
             echo 'OK';
             return;
         }
@@ -602,11 +603,23 @@ class webhook extends MX_Controller
         $delivery = $this->model->deliver_order($order->id);
         if (!$delivery['ok']) {
             $this->notify_admin('⚠️ GB7 STORE — pedido #' . $order->id . ' aprovado mas a entrega falhou: ' . $delivery['message'] . ' Use o reenvio manual no painel.');
+            $this->notify_buyer((int)$order->telegram_user_id, "✅ Pagamento aprovado! Recebemos seu Pix de R$ " . number_format($paid, 2, ',', '.') . " (pedido #" . $order->id . "), mas não conseguimos enviar o produto agora. Fale com o suporte que a gente resolve.");
         } else {
             $this->notify_admin('✅ GB7 STORE — venda #' . $order->id . ' — R$ ' . number_format($paid, 2, ',', '.') . ' — produto entregue no Telegram.');
         }
 
         echo 'OK';
+    }
+
+    /** Aviso ao comprador (melhor esforço, nunca quebra o webhook). */
+    private function notify_buyer($chat_id, $message)
+    {
+        $token = $this->model->bot_token();
+        if (empty($chat_id) || $token === '') {
+            return;
+        }
+        $tg = new Gb7store_telegram($token);
+        $tg->send_message($chat_id, $message, Gb7store_telegram::back_menu_keyboard());
     }
 
     /** Notificação do admin no chat configurado (melhor esforço, nunca quebra o webhook). */
