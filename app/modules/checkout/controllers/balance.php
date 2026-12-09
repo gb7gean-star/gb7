@@ -191,7 +191,7 @@ class balance extends MX_Controller {
 			$db_err = $this->db->error();
 			ms(array(
 				'status'  => 'error',
-				'message' => 'Não foi possível criar o pedido com saldo. Tente de novo. [debug ok=' . var_export($ok, true) . ' trans_status=' . var_export($this->db->trans_status(), true) . ' db_errno=' . (isset($db_err['code']) ? $db_err['code'] : '?') . ' db_error=' . (isset($db_err['message']) ? $db_err['message'] : '?') . ' | debit: ' . $diag_debit . ' | ledger: ' . $diag_ledger . ' | tx: ' . $diag_tx . ']',
+				'message' => 'Não foi possível criar o pedido com saldo. Tente de novo. [debug ok=' . var_export($ok, true) . ' trans_status=' . var_export($this->db->trans_status(), true) . ' db_errno=' . (isset($db_err['code']) ? $db_err['code'] : '?') . ' db_error=' . (isset($db_err['message']) ? $db_err['message'] : '?') . ' | debit: ' . $diag_debit . ' | ledger: ' . $diag_ledger . ' | tx: ' . $diag_tx . ' | bail=' . (isset($GLOBALS['aff_bail']) ? $GLOBALS['aff_bail'] : '?') . ' | ' . (isset($GLOBALS['aff_dbg']) ? $GLOBALS['aff_dbg'] : '?') . ']',
 			));
 		}
 		$this->db->trans_commit();
