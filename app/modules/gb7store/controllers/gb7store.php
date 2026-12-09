@@ -350,10 +350,10 @@ class gb7store extends MX_Controller
         }
 
         $tg = new Gb7store_telegram($token);
-        $result = $tg->set_webhook(cn('gb7store/webhook/telegram'), $secret);
+        $result = $tg->set_webhook(cn('checkout/gb7store/telegram'), $secret);
 
         if (!empty($result['ok'])) {
-            $this->model->log('settings', 'Webhook do Telegram definido: ' . cn('gb7store/webhook/telegram'), null);
+            $this->model->log('settings', 'Webhook do Telegram definido: ' . cn('checkout/gb7store/telegram'), null);
             ms(array('status' => 'success', 'message' => 'Webhook definido com sucesso! O bot já pode receber mensagens.'));
         }
 

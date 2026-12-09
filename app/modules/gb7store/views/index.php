@@ -17,6 +17,14 @@
 </div>
 <?php } ?>
 
+<div class="mb-3">
+  <a href="<?php echo cn('gb7store'); ?>" class="btn btn-sm btn-primary">Dashboard</a>
+  <a href="<?php echo cn('gb7store/products'); ?>" class="btn btn-sm btn-outline-primary">Produtos</a>
+  <a href="<?php echo cn('gb7store/orders'); ?>" class="btn btn-sm btn-outline-primary">Pedidos</a>
+  <a href="<?php echo cn('gb7store/settings'); ?>" class="btn btn-sm btn-outline-primary">Configurações</a>
+  <a href="<?php echo cn('gb7store/logs'); ?>" class="btn btn-sm btn-outline-primary">Logs</a>
+</div>
+
 <div class="row">
   <div class="col-sm-6 col-lg-3">
     <div class="card">
