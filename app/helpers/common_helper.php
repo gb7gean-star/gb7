@@ -1031,9 +1031,25 @@ if(!function_exists("custom_unit_price")){
 
 if(!function_exists("custom_total_price")){
 	// Total da quantidade personalizada, com piso de R$ 0,01.
-	function custom_total_price($service, $quantity){
+	// Se a quantidade for EXATAMENTE a de um pacote do grupo, o
+	// total é o preço final daquele pacote (com o desconto dele)
+	// — e não o proporcional do pacote-base, que pode ter outro
+	// desconto (ex.: 300 → R$ 8,91 do pacote 300, e não
+	// 300 × R$ 0,0294 = R$ 8,82). Para qualquer outra quantidade,
+	// mantém o proporcional do unitário do pacote-base.
+	// $group_services: linhas do grupo (mesma categoria); se vazio,
+	// cai no proporcional.
+	function custom_total_price($service, $quantity, $group_services = array()){
 		$quantity = (int)$quantity;
 		if ($quantity <= 0) return 0.01;
+		if (is_array($group_services)) {
+			$base_api = isset($service->api_service_id) ? $service->api_service_id : null;
+			foreach ($group_services as $svc) {
+				if ((int)$svc->quantity !== $quantity) continue;
+				if ($base_api !== null && $base_api !== '' && isset($svc->api_service_id) && $svc->api_service_id !== '' && $svc->api_service_id != $base_api) continue;
+				return service_final_price($svc->price, isset($svc->discount) ? $svc->discount : 0);
+			}
+		}
 		$total = round(custom_unit_price($service) * $quantity, 2);
 		return ($total > 0) ? $total : 0.01;
 	}
@@ -1072,7 +1088,7 @@ if(!function_exists("validate_custom_quantity")){
 			'min'      => $min,
 			'max'      => $max,
 			'unit'     => $unit,
-			'total'    => custom_total_price($service, $qty),
+			'total'    => custom_total_price($service, $qty, $group_services),
 			'message'  => '',
 		);
 	}

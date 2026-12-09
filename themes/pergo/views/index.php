@@ -275,8 +275,14 @@ if (!empty($urls_slug)) {
             foreach ($svc_list as $s) { if ((int)$s->quantity > 0 && (int)$s->quantity < (int)$cq_base->quantity) $cq_base = $s; }
             $cq_bounds = custom_quantity_bounds($cq_base, $svc_list);
             $cq_unit = custom_unit_price($cq_base);
+            // Preços finais dos pacotes do grupo (quantidade => preço com o
+            // desconto daquele pacote), para o total ao vivo usar o preço
+            // exato do pacote quando a quantidade digitada for igual a um
+            // pacote (ex.: 300 => R$ 8,91).
+            $cq_pkg_prices = array();
+            foreach ($svc_list as $s) { $cq_pkg_prices[(int)$s->quantity] = service_final_price($s->price, isset($s->discount) ? $s->discount : 0); }
          ?>
-         <form action="<?php echo cn('checkout'); ?>" method="POST" class="tg-custom-qty" data-tg-custom-qty data-min="<?php echo (int)$cq_bounds[0]; ?>" data-max="<?php echo (int)$cq_bounds[1]; ?>" data-unit="<?php echo number_format($cq_unit, 6, '.', ''); ?>">
+         <form action="<?php echo cn('checkout'); ?>" method="POST" class="tg-custom-qty" data-tg-custom-qty data-min="<?php echo (int)$cq_bounds[0]; ?>" data-max="<?php echo (int)$cq_bounds[1]; ?>" data-unit="<?php echo number_format($cq_unit, 6, '.', ''); ?>" data-packages="<?php echo htmlspecialchars(json_encode($cq_pkg_prices), ENT_QUOTES, 'UTF-8'); ?>">
             <input type="hidden" name="<?php echo strip_tags($this->security->get_csrf_token_name()); ?>" value="<?php echo strip_tags($this->security->get_csrf_hash()); ?>">
             <input type="hidden" name="item_id" value="<?php echo strip_tags($cq_base->id); ?>">
             <input type="hidden" name="custom_quantity" value="">

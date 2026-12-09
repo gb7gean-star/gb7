@@ -255,8 +255,13 @@
     var min = parseInt(form.getAttribute('data-min'), 10) || 1;
     var max = parseInt(form.getAttribute('data-max'), 10) || min;
     var unit = parseFloat(form.getAttribute('data-unit')) || 0;
+    // Preços finais dos pacotes do grupo (quantidade -> preço com
+    // o desconto daquele pacote): quantidade exata usa o preço do
+    // pacote; as demais, o proporcional do unitário.
+    var packages = {};
+    try { packages = JSON.parse(form.getAttribute('data-packages') || '{}'); } catch (e) { packages = {}; }
     function fmtBRL(v) {
-      return 'R$ ' + v.toFixed(2).replace('.', ',');
+      return 'R$ ' + v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ".");
     }
     function showError(msg) {
       if (!error) return;
@@ -273,6 +278,11 @@
         return;
       }
       showError('');
+      var exact = packages[String(qty)];
+      if (exact !== undefined && exact !== null) {
+        total.textContent = fmtBRL(Math.max(0.01, parseFloat(exact)));
+        return;
+      }
       total.textContent = fmtBRL(Math.max(0.01, Math.round(unit * qty * 100) / 100));
     }
     input.addEventListener('input', refreshTotal);

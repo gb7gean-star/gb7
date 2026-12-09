@@ -892,10 +892,30 @@ $(document).ready(function() {
         if (!b.length) return 0;
         return parseFloat(b.data('unit')) || 0;
     }
+    // Total ao vivo: se a quantidade for exatamente a de um pacote
+    // do grupo, usa o preço final daquele pacote (com o desconto
+    // dele); senão, o proporcional do unitário. Igual à regra do
+    // servidor (custom_total_price), para a tela nunca divergir
+    // do Pix. jsonProducts traz price = preço final de cada pacote.
     function customLiveTotal(qty) {
+        var exact = null;
+        jsonProducts.forEach(function(p) {
+            if (parseInt(p.quantity, 10) === qty) exact = p;
+        });
+        if (exact) return Math.max(0.01, parseFloat(exact.price) || 0);
         var unit = customUnit();
         if (unit <= 0) return 0;
         return Math.max(0.01, Math.round(unit * qty * 100) / 100);
+    }
+    // Subtítulo do resumo ("serviço - quantidade"): acompanha
+    // sempre a quantidade atual do pedido, personalizada ou de
+    // pacote fixo. O nome curto vem de data-short-name do <p>.
+    function setOrderSubtitle(qty) {
+        var $s = $('#order-subtitle-name');
+        if (!$s.length) return;
+        var shortName = $('#order-subtitle').data('short-name') || '';
+        if (!shortName) return;
+        $s.text(shortName + ' - ' + String(qty).replace(/\B(?=(\d{3})+(?!\d))/g, "."));
     }
     // Aplica a quantidade digitada na hora (cálculo local): número
     // grande, total, card e slider acompanham cada tecla. O servidor
@@ -908,6 +928,7 @@ $(document).ready(function() {
         var baseIds = customBlock().data('base-ids');
         if (baseIds) $itemIds.val(baseIds);
         $quantityDisplay.text(String(qty).replace(/\B(?=(\d{3})+(?!\d))/g, "."));
+        setOrderSubtitle(qty);
         $('#custom-qty-total').text(formatBRL(customQty.total));
         var pct = qtyToSliderPct(qty);
         $sliderFill.css('width', pct + '%');
@@ -937,6 +958,7 @@ $(document).ready(function() {
         var baseIds = customBlock().data('base-ids');
         if (baseIds) $itemIds.val(baseIds);
         $quantityDisplay.text(String(customQty.quantity).replace(/\B(?=(\d{3})+(?!\d))/g, "."));
+        setOrderSubtitle(customQty.quantity);
         $('#custom-qty-total').text(formatBRL(customQty.total));
         var pct = qtyToSliderPct(customQty.quantity);
         $sliderFill.css('width', pct + '%');
@@ -990,6 +1012,7 @@ $(document).ready(function() {
         $sliderThumb.css('left', percentage + '%');
         
         $quantityDisplay.text(quantity.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "."));
+        setOrderSubtitle(quantity);
 
         // Botões de quantidade (estilo TurboGram): marca o ativo
         $('.tg-qty__opt').removeClass('is-active');
@@ -1197,6 +1220,7 @@ $(document).ready(function() {
         var $ci = customInput();
         if ($ci.length) $ci.val(qty);
         $quantityDisplay.text(String(qty).replace(/\B(?=(\d{3})+(?!\d))/g, "."));
+        setOrderSubtitle(qty);
         $('#custom-qty-total').text(formatBRL(customQty.total));
         $sliderFill.css('width', (percentage * 100) + '%');
         $sliderThumb.css('left', (percentage * 100) + '%');
