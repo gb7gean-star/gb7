@@ -31,7 +31,7 @@
           <a href="#" class="card-options-remove" data-toggle="card-remove"><i class="fe fe-x"></i></a>
         </div>
       </div>
-      <div class="table-responsive">
+      <div class="table-responsive sg-table-wrap">
         <table class="table table-hover table-bordered table-vcenter card-table">
           <thead>
             <tr>
@@ -51,7 +51,7 @@
             <?php $i = 0; foreach ($products as $row) { $i++; ?>
             <tr class="tr_<?php echo strip_tags($row->ids); ?>">
               <td><?php echo $i; ?></td>
-              <td>
+              <td class="sg-cell-wrap">
                 <div class="title"><strong><?php echo strip_tags($row->name); ?></strong></div>
                 <?php if (!empty($row->description)) { ?><small class="text-muted"><?php echo strip_tags($row->description); ?></small><?php } ?>
               </td>

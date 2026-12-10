@@ -17,7 +17,7 @@
 </div>
 <?php } ?>
 
-<div class="mb-3">
+<div class="mb-3 sg-tabs">
   <a href="<?php echo cn('gb7store'); ?>" class="btn btn-sm btn-primary">Dashboard</a>
   <a href="<?php echo cn('gb7store/products'); ?>" class="btn btn-sm btn-outline-primary">Produtos</a>
   <a href="<?php echo cn('gb7store/orders'); ?>" class="btn btn-sm btn-outline-primary">Pedidos</a>
@@ -89,9 +89,9 @@
   <div class="col-md-7">
     <div class="card">
       <div class="card-header">
-        <h3 class="card-title">Pedidos recentes</h3>
+        <h3 class="card-title sg-card-title">Pedidos recentes</h3>
       </div>
-      <div class="table-responsive">
+      <div class="table-responsive sg-table-wrap">
         <table class="table table-hover table-vcenter card-table">
           <thead>
             <tr><th>#</th><th>Produto</th><th>Comprador</th><th>Valor</th><th>Status</th><th>Data</th></tr>

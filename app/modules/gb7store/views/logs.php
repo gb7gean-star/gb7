@@ -9,7 +9,7 @@
       <div class="card-header">
         <h3 class="card-title">Eventos registrados (últimos 200)</h3>
       </div>
-      <div class="table-responsive">
+      <div class="table-responsive sg-table-wrap">
         <table class="table table-hover table-vcenter card-table">
           <thead>
             <tr>
@@ -25,8 +25,8 @@
             <tr>
               <td><?php echo (int)$l->id; ?></td>
               <td><span class="badge badge-info"><?php echo strip_tags($l->type); ?></span></td>
-              <td><?php echo strip_tags($l->message); ?></td>
-              <td class="text-muted"><?php echo !empty($l->data) ? strip_tags(substr($l->data, 0, 200)) : '—'; ?></td>
+              <td class="sg-cell-wrap"><?php echo strip_tags($l->message); ?></td>
+              <td class="text-muted sg-cell-wrap"><?php echo !empty($l->data) ? strip_tags(substr($l->data, 0, 200)) : '—'; ?></td>
               <td class="text-muted"><?php echo date('d/m/Y H:i:s', strtotime($l->created)); ?></td>
             </tr>
             <?php } ?>

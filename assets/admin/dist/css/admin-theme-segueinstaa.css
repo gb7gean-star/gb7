@@ -479,3 +479,77 @@ pre, code {
   white-space: nowrap;
 }
 .api-service-empty { padding: 12px; text-align: center; color: var(--sg-muted); }
+
+/* ==========================================================================
+   Abas, filtros e tabelas das páginas novas (SMM BOT / GB7 STORE / Download)
+   No celular (~390px) as abas e os filtros feitos de botões `btn-sm` quebravam
+   em blocos altos e desalinhados, e as tabelas com muitas colunas estouravam
+   o card com a primeira coluna cortada. Estas classes deixam a estrutura
+   uniforme (mesma altura, sem quebra de texto, rolagem contida no card)
+   sem mudar a identidade azul/branca do admin.
+   ========================================================================== */
+
+/* Linha de abas (Bots / Pedidos SMM / Configurações...) e de filtros. */
+.sg-tabs,
+.sg-filters {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.sg-tabs .btn,
+.sg-filters .btn {
+  flex: 0 0 auto;
+  width: auto !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 14px !important;
+  line-height: 1.25 !important;
+}
+/* Select "Todos os bots" ao lado dos filtros. */
+.sg-filters-select { flex: 0 1 240px; min-width: 180px; }
+.sg-filters-select select { width: 100% !important; }
+
+/* Título de card longo (ex.: "Ledger SMM — ..."). */
+.sg-card-title { font-size: 15px !important; line-height: 1.4 !important; margin-bottom: 0 !important; }
+
+/* Tabelas das páginas novas: rolagem horizontal contida no card, colunas com
+   largura mínima sensata, primeira coluna sempre visível no início da rolagem. */
+.sg-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.sg-table-wrap .table { min-width: 880px; margin-bottom: 0; }
+.sg-table-wrap .table th,
+.sg-table-wrap .table td {
+  white-space: nowrap;
+  vertical-align: middle;
+  font-size: 13px;
+  padding: 8px 10px;
+}
+.sg-table-wrap .table td.sg-cell-wrap { white-space: normal; }
+.sg-table-wrap .table .btn { white-space: nowrap; }
+/* Link comprido com reticências (o link completo fica no title). */
+.sg-col-link {
+  display: inline-block;
+  max-width: 230px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+@media (max-width: 767.98px) {
+  .sg-tabs .btn,
+  .sg-filters .btn { font-size: 12px !important; min-height: 32px; padding: 5px 10px !important; }
+  .sg-filters-select { flex: 1 1 100%; min-width: 0; }
+  .sg-page-title { font-size: 20px !important; line-height: 1.3 !important; }
+  .sg-table-wrap .table { min-width: 640px; }
+  .sg-table-wrap .table th,
+  .sg-table-wrap .table td { font-size: 12px; padding: 6px 8px; }
+  .sg-table-wrap .sg-col-link { max-width: 150px; }
+  /* Colunas menos importantes escondidas no celular (voltam no desktop). */
+  .sg-hide-sm { display: none !important; }
+  /* Botões da página Download ocupam a largura toda no celular. */
+  .sg-download-btn { width: 100% !important; }
+}

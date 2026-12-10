@@ -11,6 +11,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  * Segurança:
  * - O ZIP NUNCA inclui: .git, *.sql, *.bak, *.env, *.log, *.pem, *.key,
  *   log_pix.txt, a pasta app/logs, nem arquivos com "credential" no nome.
+ * - As imagens e arquivos enviados (tudo de assets/uploads/ — logos,
+ *   imagens do blog, capas de produto e demais uploads) entram SEMPRE
+ *   no ZIP; nenhuma regra de exclusão se aplica a essa pasta.
  * - O ZIP/SQL é gerado num arquivo temporário fora da pasta pública
  *   (sys_get_temp_dir) e apagado logo após o download — nada fica
  *   acessível por URL.
@@ -107,6 +110,12 @@ class backup extends MX_Controller
     private function zip_skip($rel)
     {
         $lower = strtolower($rel);
+        // Imagens e arquivos enviados entram SEMPRE no ZIP (logos, imagens
+        // do blog, capas de produto e demais uploads) — nenhuma regra
+        // abaixo se aplica a essa pasta.
+        if ($lower === 'assets/uploads' || strpos($lower, 'assets/uploads/') === 0) {
+            return false;
+        }
         // .git e qualquer coisa dentro dele.
         if ($lower === '.git' || strpos($lower, '.git/') === 0) {
             return true;

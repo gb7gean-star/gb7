@@ -3,7 +3,7 @@
 ?>
 
 <div class="page-header">
-  <h1 class="page-title">SMM BOT — Bots do Telegram</h1>
+  <h1 class="page-title sg-page-title">SMM BOT — Bots do Telegram</h1>
 </div>
 
 <?php if (!empty($saved)) { ?>
@@ -13,7 +13,7 @@
 <div class="alert alert-danger"><?php echo strip_tags($error); ?></div>
 <?php } ?>
 
-<div class="mb-3">
+<div class="mb-3 sg-tabs">
   <a href="<?php echo cn('smmbot/bots'); ?>" class="btn btn-sm btn-primary">Bots</a>
   <a href="<?php echo cn('smmbot/orders'); ?>" class="btn btn-sm btn-outline-primary">Pedidos SMM</a>
   <a href="<?php echo cn('gb7store/settings'); ?>" class="btn btn-sm btn-outline-primary">Configurações GB7 STORE</a>
@@ -29,16 +29,16 @@
   <div class="col-md-12">
     <div class="card">
       <div class="card-header">
-        <h3 class="card-title">Bots cadastrados</h3>
+        <h3 class="card-title sg-card-title">Bots cadastrados</h3>
       </div>
-      <div class="table-responsive">
+      <div class="table-responsive sg-table-wrap">
         <table class="table table-hover table-bordered table-vcenter card-table">
           <thead>
             <tr>
               <th>Bot</th>
               <th>Slug / Webhook</th>
               <th>Módulos</th>
-              <th>Token / Secret</th>
+              <th class="sg-hide-sm">Token / Secret</th>
               <th>Status</th>
               <th class="text-center">Ações</th>
             </tr>
@@ -58,7 +58,7 @@
                 <?php echo ((int)$b->module_guest === 1) ? '<span class="badge badge-info">Guest</span> ' : ''; ?>
                 <?php echo ((int)$b->module_smm === 1) ? '<span class="badge badge-primary">SMM</span>' : ''; ?>
               </td>
-              <td>
+              <td class="sg-hide-sm">
                 <small>token: <?php echo strip_tags($b->token_masked); ?><br>
                 secret: <?php echo strip_tags($b->secret_masked); ?></small>
               </td>
@@ -88,7 +88,7 @@
   <div class="col-md-10">
     <div class="card">
       <div class="card-header">
-        <h3 class="card-title">Adicionar / editar bot</h3>
+        <h3 class="card-title sg-card-title">Adicionar / editar bot</h3>
       </div>
       <div class="card-body">
         <form class="form actionForm" action="<?php echo cn("$module/ajax_save_bot"); ?>" data-redirect="<?php echo cn("$module/bots"); ?>" method="POST">

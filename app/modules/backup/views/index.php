@@ -11,18 +11,20 @@
   <div class="col-md-6">
     <div class="card">
       <div class="card-header">
-        <h3 class="card-title">Arquivos do site (ZIP)</h3>
+        <h3 class="card-title sg-card-title">Arquivos do site (ZIP)</h3>
       </div>
       <div class="card-body">
         <p class="text-muted">
-          Baixa um ZIP com todos os arquivos do site (código, tema, imagens enviadas).
+          Baixa um ZIP com todos os arquivos do site (código, tema e todas as
+          imagens enviadas: logos, imagens do blog, capas de produto e demais
+          uploads em <code>assets/uploads/</code>).
           Ficam <strong>fora</strong> do ZIP: pasta <code>.git</code>, logs, e qualquer arquivo
           <code>.sql</code>, <code>.bak</code>, <code>.env</code>, <code>.log</code>, <code>.pem</code> ou <code>.key</code>.
           O arquivo é gerado na hora e não fica salvo no site.
         </p>
         <form action="<?php echo cn('backup/download_files'); ?>" method="POST">
           <input type="hidden" name="token" class="csrf-token-field" value="">
-          <button type="submit" class="btn btn-primary">
+          <button type="submit" class="btn btn-primary sg-download-btn">
             <i class="fe fe-download"></i> Baixar ZIP do site
           </button>
         </form>
@@ -33,7 +35,7 @@
   <div class="col-md-6">
     <div class="card">
       <div class="card-header">
-        <h3 class="card-title">Banco de dados (SQL)</h3>
+        <h3 class="card-title sg-card-title">Banco de dados (SQL)</h3>
       </div>
       <div class="card-body">
         <p class="text-muted">
@@ -43,7 +45,7 @@
         </p>
         <form action="<?php echo cn('backup/download_db'); ?>" method="POST">
           <input type="hidden" name="token" class="csrf-token-field" value="">
-          <button type="submit" class="btn btn-primary">
+          <button type="submit" class="btn btn-primary sg-download-btn">
             <i class="fe fe-download"></i> Baixar banco (SQL)
           </button>
         </form>
