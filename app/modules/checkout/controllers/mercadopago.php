@@ -430,6 +430,21 @@ class mercadopago extends MX_Controller
         $data_order = (object) [
             "transaction_id" => $payment->external_reference,
         ];
+        // SMM BOT: a transação carrega a origem no JSON de order_details.
+        // O note aparece na lista de pedidos do admin (em vermelho) e
+        // identifica o pedido como vindo do Telegram. Pedidos do site não
+        // têm a flag — o fluxo deles não muda.
+        $bot_details = !empty($transaction->order_details) ? json_decode($transaction->order_details) : null;
+        $is_telegram_bot = !empty($bot_details) && isset($bot_details->source) && $bot_details->source === 'telegram_bot';
+        if ($is_telegram_bot) {
+            $bot_username = isset($bot_details->bot_username) && $bot_details->bot_username !== ''
+                ? (string)$bot_details->bot_username
+                : (isset($bot_details->bot_slug) ? (string)$bot_details->bot_slug : '');
+            $buyer = isset($bot_details->telegram_username) && $bot_details->telegram_username !== ''
+                ? '@' . $bot_details->telegram_username
+                : 'tg ' . (isset($bot_details->telegram_user_id) ? $bot_details->telegram_user_id : '?');
+            $data_order->order_note = '[BOT @' . $bot_username . '] ' . $buyer . ' (tg ' . (isset($bot_details->telegram_user_id) ? $bot_details->telegram_user_id : '?') . ')';
+        }
         $order = new orders();
         if ($order->save_order($data_order)) {
             $this->log_pix("Pedido criado para o pagamento {$payment_id} (ref {$payment->external_reference}).");
@@ -443,6 +458,17 @@ class mercadopago extends MX_Controller
             $approved_order_id = !empty($transaction_done->order_id) ? (int)$transaction_done->order_id : 0;
             $approved_amount = !empty($transaction_done->amount) ? $transaction_done->amount : (isset($payment->transaction_amount) ? $payment->transaction_amount : 0);
             telegram_notify("✅ Pagamento aprovado — pedido #" . $approved_order_id . " — R$ " . number_format((float)$approved_amount, 2, ',', '.'));
+            // SMM BOT: avisa o comprador no Telegram e atualiza o ledger
+            // (best-effort, nunca quebra o fluxo do site).
+            if ($is_telegram_bot && $approved_order_id > 0) {
+                try {
+                    require_once APPPATH . 'modules/smmbot/libraries/Smmbot_flow.php';
+                    $smm_flow = new Smmbot_flow();
+                    $smm_flow->handle_payment_approved($payment->external_reference, $approved_order_id);
+                } catch (Throwable $e) {
+                    log_message('error', 'smmbot: falha no gancho de aprovação do cron(): ' . $e->getMessage());
+                }
+            }
             echo "OK";
         } else {
             $this->log_pix("Falha ao criar o pedido para o pagamento {$payment_id} (ref {$payment->external_reference}).");
@@ -493,8 +519,34 @@ class mercadopago extends MX_Controller
 
         require_once "orders.php";
         $order = new orders();
-        if ($order->save_order((object) ["transaction_id" => $payment->external_reference])) {
+        // SMM BOT: mesmo order_note do cron() (origem no pedido do admin).
+        $data_order = (object) ["transaction_id" => $payment->external_reference];
+        $bot_details = !empty($transaction->order_details) ? json_decode($transaction->order_details) : null;
+        $is_telegram_bot = !empty($bot_details) && isset($bot_details->source) && $bot_details->source === 'telegram_bot';
+        if ($is_telegram_bot) {
+            $bot_username = isset($bot_details->bot_username) && $bot_details->bot_username !== ''
+                ? (string)$bot_details->bot_username
+                : (isset($bot_details->bot_slug) ? (string)$bot_details->bot_slug : '');
+            $buyer = isset($bot_details->telegram_username) && $bot_details->telegram_username !== ''
+                ? '@' . $bot_details->telegram_username
+                : 'tg ' . (isset($bot_details->telegram_user_id) ? $bot_details->telegram_user_id : '?');
+            $data_order->order_note = '[BOT @' . $bot_username . '] ' . $buyer . ' (tg ' . (isset($bot_details->telegram_user_id) ? $bot_details->telegram_user_id : '?') . ')';
+        }
+        if ($order->save_order($data_order)) {
             echo "OK — pedido criado para o pagamento " . $payment_id . ".";
+            // SMM BOT: atualiza o ledger e avisa o comprador (idempotente).
+            if ($is_telegram_bot) {
+                try {
+                    require_once APPPATH . 'modules/smmbot/libraries/Smmbot_flow.php';
+                    $done = $this->model->get("*", $this->tb_transaction_logs, [
+                        "transaction_id" => $payment->external_reference,
+                    ]);
+                    $smm_flow = new Smmbot_flow();
+                    $smm_flow->handle_payment_approved($payment->external_reference, !empty($done->order_id) ? (int)$done->order_id : 0);
+                } catch (Throwable $e) {
+                    log_message('error', 'smmbot: falha no gancho de aprovação do reprocess(): ' . $e->getMessage());
+                }
+            }
         } else {
             echo "Falha ao criar o pedido (verifique se o serviço ainda existe e está ativo).";
         }

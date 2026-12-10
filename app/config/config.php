@@ -466,6 +466,10 @@ if (stripos($_SERVER["REQUEST_URI"],'checkout/gb7store/telegram') !== FALSE ) {
 	$config['csrf_protection'] 	= FALSE;
 }
 
+if (stripos($_SERVER["REQUEST_URI"],'checkout/smmbot/telegram') !== FALSE ) {
+	$config['csrf_protection'] 	= FALSE;
+}
+
 if (stripos($_SERVER["REQUEST_URI"],'checkout/gb7store/mercadopago') !== FALSE ) {
 	$config['csrf_protection'] 	= FALSE;
 }

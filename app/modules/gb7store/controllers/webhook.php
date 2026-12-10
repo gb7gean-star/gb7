@@ -3,6 +3,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
 require_once APPPATH . 'modules/gb7store/libraries/Gb7store_telegram.php';
 require_once APPPATH . 'modules/gb7store/libraries/Gb7store_mp.php';
+require_once APPPATH . 'modules/smmbot/libraries/Smmbot_flow.php';
 
 /**
  * GB7 STORE — Webhooks públicos (sem login de admin).
@@ -90,7 +91,14 @@ class webhook extends MX_Controller
 
         if ($text === '/start' || $text === '') {
             $this->model->clear_bot_state($user_id);
+            $this->clear_smm_state($user_id);
             $this->send_product($tg, $chat_id);
+            return;
+        }
+
+        // SMM: o usuário está no meio do fluxo de seguidores/curtidas
+        // neste mesmo bot — delega ao handler compartilhado.
+        if ($this->smm_delegate_message($tg, $user_id, $message)) {
             return;
         }
 
@@ -109,6 +117,68 @@ class webhook extends MX_Controller
     {
         $username = ltrim(trim((string)$this->model->get_setting('bot_username', '')), '@');
         return ($username !== '') ? $username : 'ContasGuestFF_bot';
+    }
+
+    /* ================= SMM (delegação ao handler compartilhado) ================= */
+
+    /** Linha do bot Guest em smm_bots (ou null se o módulo SMM não estiver ativo). */
+    private function smm_bot()
+    {
+        try {
+            if (!isset($this->smmbot_model)) {
+                $this->load->model('smmbot/smmbot_model', 'smmbot_model');
+            }
+            $bot = $this->smmbot_model->get_bot('guest');
+            if (empty($bot) || (int)$bot->status !== 1 || (int)$bot->module_smm !== 1) {
+                return null;
+            }
+            return $bot;
+        } catch (Exception $e) {
+            log_message('error', 'gb7store webhook: falha ao carregar smm_bot: ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    /** Limpa o state SMM do usuário em todos os bots (troca de produto). */
+    private function clear_smm_state($telegram_user_id)
+    {
+        try {
+            if (!isset($this->smmbot_model)) {
+                $this->load->model('smmbot/smmbot_model', 'smmbot_model');
+            }
+            $this->smmbot_model->clear_user_state((int)$telegram_user_id);
+        } catch (Exception $e) {
+            log_message('error', 'gb7store webhook: falha ao limpar state SMM: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Mensagem com state SMM ativo neste bot → delega ao handler SMM.
+     * Retorna true quando delegou (o webhook não continua no fluxo Guest).
+     */
+    private function smm_delegate_message($tg, $telegram_user_id, $message)
+    {
+        $bot = $this->smm_bot();
+        if (empty($bot)) {
+            return false;
+        }
+        $flow = new Smmbot_flow();
+        if (!$flow->has_smm_state($bot, (int)$telegram_user_id)) {
+            return false;
+        }
+        $flow->handle_message($tg, $bot, $message);
+        return true;
+    }
+
+    /** Callback smm_* → delega ao handler SMM. */
+    private function smm_delegate_callback($tg, $callback)
+    {
+        $bot = $this->smm_bot();
+        if (empty($bot)) {
+            return;
+        }
+        $flow = new Smmbot_flow();
+        $flow->handle_callback($tg, $bot, $callback);
     }
 
     /**
@@ -315,12 +385,24 @@ class webhook extends MX_Controller
             $this->model->cancel_unpaid_pending_orders($telegram_user_id);
         }
 
+        // SMM: callbacks smm_* vão para o handler compartilhado (o bot
+        // Guest vende Guest + SMM). A limpeza do estado Guest acima já
+        // aconteceu para eles — trocar de produto abandona o fluxo Guest.
+        if (strpos($data, 'smm_') === 0) {
+            $this->smm_delegate_callback($tg, $callback);
+            return;
+        }
+
         if ($data === 'menu') {
+            $telegram_user_id = isset($callback['from']['id']) ? (int)$callback['from']['id'] : 0;
+            $this->clear_smm_state($telegram_user_id);
             $this->send_product($tg, $chat_id);
             return;
         }
 
         if ($data === 'myorders') {
+            $telegram_user_id = isset($callback['from']['id']) ? (int)$callback['from']['id'] : 0;
+            $this->clear_smm_state($telegram_user_id);
             $this->send_my_orders($tg, $chat_id, $callback);
             return;
         }
@@ -338,12 +420,19 @@ class webhook extends MX_Controller
         }
 
         if (strpos($data, 'buy_') === 0) {
+            // Trocar para a compra Guest abandona o fluxo SMM: sem isso,
+            // a próxima mensagem do usuário (o e-mail) seria desviada
+            // para o handler SMM por causa do state pendente.
+            $telegram_user_id = isset($callback['from']['id']) ? (int)$callback['from']['id'] : 0;
+            $this->clear_smm_state($telegram_user_id);
             $ids = substr($data, 4);
             $this->start_purchase($tg, $chat_id, $callback, $ids);
             return;
         }
 
         if (strpos($data, 'var_') === 0) {
+            $telegram_user_id = isset($callback['from']['id']) ? (int)$callback['from']['id'] : 0;
+            $this->clear_smm_state($telegram_user_id);
             $variation_id = (int)substr($data, 4);
             $this->start_purchase_variation($tg, $chat_id, $callback, $variation_id);
             return;

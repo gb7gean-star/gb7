@@ -36,7 +36,7 @@ class Gb7store_mp
      * Retorna o objeto do pagamento (stdClass) ou null em caso de erro
      * (detalhe em $this->last_error, sem o token).
      */
-    public function create_pix_payment($amount, $description, $external_reference, $notification_url, $payer_email = '')
+    public function create_pix_payment($amount, $description, $external_reference, $notification_url, $payer_email = '', $idempotency_key = null)
     {
         $this->last_error = '';
         if ($this->access_token === '') {
@@ -46,6 +46,13 @@ class Gb7store_mp
         if (trim($payer_email) === '' || filter_var(trim($payer_email), FILTER_VALIDATE_EMAIL) === false) {
             $this->last_error = 'E-mail do pagador inválido';
             return null;
+        }
+
+        // Chave de idempotência determinística (ex.: o bot SMM passa
+        // 'smmbot_<ledger_id>'): um retry não cria um segundo pagamento.
+        // Sem ela, mantém o comportamento atual (uniqid).
+        if ($idempotency_key === null || trim((string)$idempotency_key) === '') {
+            $idempotency_key = uniqid('gb7store_', true);
         }
 
         $ch = curl_init();
@@ -66,7 +73,7 @@ class Gb7store_mp
             CURLOPT_HTTPHEADER => array(
                 'Content-Type: application/json',
                 'Authorization: Bearer ' . $this->access_token,
-                'X-Idempotency-Key: ' . uniqid('gb7store_', true),
+                'X-Idempotency-Key: ' . $idempotency_key,
             ),
         ));
 

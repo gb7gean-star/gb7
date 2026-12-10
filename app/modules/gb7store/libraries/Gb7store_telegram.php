@@ -153,6 +153,7 @@ class Gb7store_telegram
     {
         return array(
             'inline_keyboard' => array(
+                array(array('text' => '🚀 Seguidores, curtidas e views', 'callback_data' => 'smm_menu')),
                 array(array('text' => '📦 Minhas compras', 'callback_data' => 'myorders')),
                 array(array('text' => '💬 Suporte', 'callback_data' => 'support')),
             ),
@@ -165,6 +166,7 @@ class Gb7store_telegram
         return array(
             'inline_keyboard' => array(
                 array(array('text' => '🛒 Comprar agora', 'callback_data' => 'buy_' . $product->ids)),
+                array(array('text' => '🚀 Seguidores, curtidas e views', 'callback_data' => 'smm_menu')),
                 array(array('text' => '📦 Minhas compras', 'callback_data' => 'myorders')),
                 array(array('text' => '💬 Suporte', 'callback_data' => 'support')),
             ),

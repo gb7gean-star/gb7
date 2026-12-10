@@ -83,6 +83,9 @@ $route['checkout/efibank/webhook']                = 'checkout/efibank/webhook';
 $route['checkout/gb7store/telegram']              = 'gb7store/webhook/telegram';
 $route['checkout/gb7store/mercadopago']           = 'gb7store/webhook/mercadopago';
 
+// SMM BOT — webhook por slug (um bot por URL); ver app/modules/smmbot.
+$route['checkout/smmbot/telegram/(:any)']        = 'smmbot/webhook/telegram/$1';
+
 $route['/checkout/success/([a-z0-9]{32})']            = 'checkout/success';
 
 $route['payment/([a-z0-9]{32})']                = 'payment/index';

@@ -171,6 +171,32 @@
         </a>
       </li>
 
+      <?php if (get_role('admin') || get_role('supporter')) { ?>
+      <li class="nav-item">
+        <a class="nav-link <?php if(segment(1) == 'smmbot') echo "active"; else echo ""; ?>" href="<?php echo cn('smmbot/bots'); ?>" data-toggle="tooltip" data-placement="right" title="Bots do Telegram - Guest e SMM">
+          <span class="nav-icon">
+            <i class="icon fe fe-send"></i>
+          </span>
+          <span class="nav-text">
+            Bots do Telegram
+          </span>
+        </a>
+      </li>
+      <?php } ?>
+
+      <?php if (get_role('admin') || get_role('supporter')) { ?>
+      <li class="nav-item">
+        <a class="nav-link <?php if(segment(1) == 'backup') echo "active"; else echo ""; ?>" href="<?php echo cn('backup'); ?>" data-toggle="tooltip" data-placement="right" title="Download - backup do site">
+          <span class="nav-icon">
+            <i class="icon fe fe-download"></i>
+          </span>
+          <span class="nav-text">
+            Download
+          </span>
+        </a>
+      </li>
+      <?php } ?>
+
       <li class="nav-item">
         <a class="nav-link <?php if(segment(1) == 'provider' && segment(2) != 'bulk_add') echo "active"; else echo ""; ?>" href="<?php echo cn('provider'); ?>" data-toggle="tooltip" data-placement="right" title="<?php echo lang('Provider'); ?>">
           <span class="nav-icon">
