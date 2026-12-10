@@ -75,6 +75,19 @@ class webhook extends MX_Controller
         $user_id = isset($message['from']['id']) ? (int)$message['from']['id'] : 0;
         $text = isset($message['text']) ? trim((string)$message['text']) : '';
 
+        // Privacidade: o bot só funciona no chat privado. Num grupo,
+        // produto, Pix e entrega ficariam visíveis para todos os membros.
+        // /start em grupo recebe UMA mensagem curta com o link do privado;
+        // qualquer outro texto em grupo é ignorado em silêncio.
+        $chat_type = isset($message['chat']['type']) ? (string)$message['chat']['type'] : 'private';
+        if ($chat_type !== 'private') {
+            if (strpos($text, '/start') === 0) {
+                $tg->send_message($chat_id, "👋 Olá! Este bot só funciona no chat privado.\n\nPara comprar, abra o bot no privado: https://t.me/" . $this->bot_username());
+                $this->model->log('telegram_webhook', 'Bot usado em grupo (' . $chat_type . ') — /start recusado', null);
+            }
+            return;
+        }
+
         if ($text === '/start' || $text === '') {
             $this->model->clear_bot_state($user_id);
             $this->send_product($tg, $chat_id);
@@ -89,6 +102,13 @@ class webhook extends MX_Controller
         }
 
         $this->send_product($tg, $chat_id);
+    }
+
+    /** Username do bot (config) com fallback — usado nos avisos de grupo. */
+    private function bot_username()
+    {
+        $username = ltrim(trim((string)$this->model->get_setting('bot_username', '')), '@');
+        return ($username !== '') ? $username : 'ContasGuestFF_bot';
     }
 
     /**
@@ -270,6 +290,17 @@ class webhook extends MX_Controller
         $chat_id = isset($message['chat']['id']) ? $message['chat']['id'] : null;
         $message_id = isset($message['message_id']) ? $message['message_id'] : null;
         if ($chat_id === null) {
+            return;
+        }
+
+        // Privacidade: o bot só funciona no chat privado. Em grupo, o
+        // botão só recebe o alerta — nada é processado (nem produto, nem
+        // compra, nem "Minhas compras") e nenhuma mensagem vai ao grupo.
+        // O guarda vem antes do bloco abaixo, que cancelaria os pedidos
+        // pendentes de quem tocou no botão.
+        $chat_type = isset($message['chat']['type']) ? (string)$message['chat']['type'] : 'private';
+        if ($chat_type !== 'private') {
+            $tg->answer_callback($callback_id, 'Este bot só funciona no chat privado. Abra @' . $this->bot_username() . ' no privado.', true);
             return;
         }
 
