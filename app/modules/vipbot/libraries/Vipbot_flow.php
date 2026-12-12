@@ -83,6 +83,21 @@ class Vipbot_flow
     }
 
     /**
+     * Descrição enviada ao Mercado Pago — NEUTRA e discreta, pois é
+     * o texto que aparece no app do banco/MP do comprador e do
+     * vendedor. Nunca incluir nome do plano, termos adultos, "+18",
+     * "VIP" ou emojis. Só a duração, em linguagem genérica.
+     */
+    public static function payment_description($plan)
+    {
+        $days = isset($plan->days) ? (int)$plan->days : 0;
+        if ($days <= 0) {
+            return 'Plano digital GB7 - acesso permanente';
+        }
+        return 'Plano digital GB7 - ' . $days . ($days === 1 ? ' dia' : ' dias');
+    }
+
+    /**
      * Situação do cupom: 'none' (nunca aberto), 'active' ou 'expired'.
      * $now é injetável para teste com relógio simulado.
      */
@@ -607,13 +622,18 @@ class Vipbot_flow
         $this->model->set_state($user_id, 'awaiting_payment', (int)$plan->id, $sub_id);
 
         $mp = new Gb7store_mp($this->model->mp_access_token(), $this->model->mp_webhook_secret());
+        // Descrição do pagamento NEUTRA: é o texto que aparece no
+        // Mercado Pago/banco do comprador e do vendedor. Nada de
+        // termos adultos, "+18", "VIP" ou emojis aqui — o nome do
+        // plano continua aparecendo só dentro do bot e do painel.
         $payment = $mp->create_pix_payment(
             $amount,
-            'Assinatura VIP +18 - ' . $plan->name,
+            self::payment_description($plan),
             $reference,
             cn('checkout/vipbot/mercadopago'),
             $email,
-            'vipbot_' . $sub_id
+            'vipbot_' . $sub_id,
+            'GB7 DIGITAL'
         );
         if (empty($payment)) {
             $this->model->log('pix_error', 'Falha ao criar Pix da assinatura #' . $sub_id . ': ' . $mp->last_error, null);

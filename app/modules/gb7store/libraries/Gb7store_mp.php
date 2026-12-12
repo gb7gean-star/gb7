@@ -36,7 +36,7 @@ class Gb7store_mp
      * Retorna o objeto do pagamento (stdClass) ou null em caso de erro
      * (detalhe em $this->last_error, sem o token).
      */
-    public function create_pix_payment($amount, $description, $external_reference, $notification_url, $payer_email = '', $idempotency_key = null)
+    public function create_pix_payment($amount, $description, $external_reference, $notification_url, $payer_email = '', $idempotency_key = null, $statement_descriptor = null)
     {
         $this->last_error = '';
         if ($this->access_token === '') {
@@ -55,6 +55,18 @@ class Gb7store_mp
             $idempotency_key = uniqid('gb7store_', true);
         }
 
+        $payload = array(
+            'transaction_amount' => (float)$amount,
+            'payment_method_id'  => 'pix',
+            'external_reference' => $external_reference,
+            'notification_url'   => $notification_url,
+            'description'        => $description,
+            'payer'              => array('email' => trim($payer_email)),
+        );
+        if ($statement_descriptor !== null && trim((string)$statement_descriptor) !== '') {
+            $payload['statement_descriptor'] = trim((string)$statement_descriptor);
+        }
+
         $ch = curl_init();
         curl_setopt_array($ch, array(
             CURLOPT_URL => 'https://api.mercadopago.com/v1/payments',
@@ -62,14 +74,7 @@ class Gb7store_mp
             CURLOPT_CUSTOMREQUEST => 'POST',
             CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_TIMEOUT => 30,
-            CURLOPT_POSTFIELDS => json_encode(array(
-                'transaction_amount' => (float)$amount,
-                'payment_method_id'  => 'pix',
-                'external_reference' => $external_reference,
-                'notification_url'   => $notification_url,
-                'description'        => $description,
-                'payer'              => array('email' => trim($payer_email)),
-            )),
+            CURLOPT_POSTFIELDS => json_encode($payload),
             CURLOPT_HTTPHEADER => array(
                 'Content-Type: application/json',
                 'Authorization: Bearer ' . $this->access_token,
