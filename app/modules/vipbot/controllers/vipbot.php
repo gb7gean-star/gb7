@@ -40,6 +40,8 @@ class vipbot extends MX_Controller
             'module' => $this->module,
             'stats' => $this->model->stats(),
             'subs' => $this->model->get_subscriptions($status, 200),
+            'queue' => $this->model->get_awaiting_deliveries(100),
+            'delivery_mode' => $this->model->delivery_mode(),
             'status_filter' => $status,
             'saved' => get('saved'),
             'error' => get('error'),
@@ -67,6 +69,19 @@ class vipbot extends MX_Controller
         ));
         $this->model->log('extended', 'Assinatura #' . $sub_id . ' estendida em ' . $days . ' dias pelo admin', null);
         ms(array('status' => 'success', 'message' => 'Assinatura estendida até ' . date('d/m/Y', strtotime($new_expiry))));
+    }
+
+    /** Entrega manual: envia convite único ou texto de acesso ao comprador. */
+    public function ajax_deliver()
+    {
+        $sub_id = (int)$this->input->post('sub_id');
+        $access_text = trim((string)$this->input->post('access_text', false));
+        $sub = $this->model->get_subscription($sub_id);
+        if (empty($sub)) {
+            ms(array('status' => 'error', 'message' => 'Assinatura não encontrada'));
+        }
+        $res = $this->flow()->deliver_now($sub, $access_text);
+        ms(array('status' => $res['ok'] ? 'success' : 'error', 'message' => $res['message']));
     }
 
     public function ajax_remove_member()
@@ -117,6 +132,8 @@ class vipbot extends MX_Controller
         $days = (int)$this->input->post('days');
         $price_raw = str_replace(',', '.', trim((string)$this->input->post('price')));
         $price = (float)$price_raw;
+        $full_raw = str_replace(',', '.', trim((string)$this->input->post('full_price')));
+        $full_price = (float)$full_raw;
         if ($name === '') {
             ms(array('status' => 'error', 'message' => 'Informe o nome do plano'));
         }
@@ -126,14 +143,21 @@ class vipbot extends MX_Controller
         if ($price <= 0) {
             ms(array('status' => 'error', 'message' => 'Informe um preço válido'));
         }
+        if ($full_price <= 0) {
+            $full_price = $price;
+        }
+        if ($full_price < $price) {
+            ms(array('status' => 'error', 'message' => 'O preço cheio não pode ser menor que o preço com desconto'));
+        }
         $this->model->save_plan(array(
             'name' => $name,
             'days' => $days,
             'price' => number_format($price, 2, '.', ''),
+            'full_price' => number_format($full_price, 2, '.', ''),
             'status' => $this->input->post('status') ? 1 : 0,
             'sort' => (int)$this->input->post('sort'),
         ), $plan_id > 0 ? $plan_id : null);
-        $this->model->log('plan', 'Plano salvo: ' . $name . ' (' . $days . ' dias, R$ ' . number_format($price, 2, ',', '.') . ')', null);
+        $this->model->log('plan', 'Plano salvo: ' . $name . ' (' . $days . ' dias, R$ ' . number_format($price, 2, ',', '.') . ' / cheio R$ ' . number_format($full_price, 2, ',', '.') . ')', null);
         ms(array('status' => 'success', 'message' => 'Plano salvo'));
     }
 
@@ -155,6 +179,10 @@ class vipbot extends MX_Controller
             'promo_token_masked' => $this->model->mask_secret(isset($s['promo_bot_token']) ? $s['promo_bot_token'] : ''),
             'sales_token_masked' => $this->model->mask_secret(isset($s['sales_bot_token']) ? $s['sales_bot_token'] : ''),
             'sales_message' => $this->model->sales_message(),
+            'plans_message' => $this->model->plans_message(),
+            'delivery_mode' => $this->model->delivery_mode(),
+            'support_hours' => $this->model->support_hours(),
+            'delivery_deadline' => $this->model->delivery_deadline(),
             'button_text' => $this->model->button_text(),
             'post_payment_message' => $this->model->post_payment_message(),
             'video' => $this->model->get_video_meta(),
@@ -172,14 +200,15 @@ class vipbot extends MX_Controller
         $fields = array(
             'promo_bot_username', 'sales_bot_username', 'vip_chat_id',
             'support_username', 'notify_chat_id', 'promo_group_ids',
-            'sales_message', 'button_text', 'post_payment_message',
+            'sales_message', 'plans_message', 'button_text', 'post_payment_message',
+            'delivery_mode', 'support_hours', 'delivery_deadline',
         );
         foreach ($fields as $f) {
             // Mensagens do bot podem conter formatação HTML do Telegram
             // (ex.: <blockquote>): preserva as tags no salvamento. A
             // limpeza segura acontece no envio (Vipbot_flow::format_html)
             // e a exibição no painel escapa o texto.
-            $keep_tags = ($f === 'sales_message' || $f === 'post_payment_message');
+            $keep_tags = ($f === 'sales_message' || $f === 'plans_message' || $f === 'post_payment_message');
             $v = $keep_tags ? $this->input->post($f, false) : $this->input->post($f);
             if ($v !== null) {
                 if ($f === 'promo_bot_username' || $f === 'sales_bot_username' || $f === 'support_username') {

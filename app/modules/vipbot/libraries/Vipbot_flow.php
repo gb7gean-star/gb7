@@ -56,6 +56,73 @@ class Vipbot_flow
         return 'R$ ' . number_format((float)$value, 2, ',', '.');
     }
 
+    /* ---------------- Cupom de 50% (5 minutos) ---------------- */
+
+    /** Preço cheio do plano (sem cupom). Sem cheio cadastrado, vale o preço. */
+    public static function full_price($plan)
+    {
+        $full = isset($plan->full_price) ? (float)$plan->full_price : 0;
+        return $full > 0 ? $full : (float)$plan->price;
+    }
+
+    /** Percentual de desconto do plano (0 quando não há desconto). */
+    public static function discount_pct($plan)
+    {
+        $full = self::full_price($plan);
+        $price = (float)$plan->price;
+        if ($full <= $price || $full <= 0) {
+            return 0;
+        }
+        return (int)round((1 - ($price / $full)) * 100);
+    }
+
+    /** Preço cobrado: com cupom ativo, o preço com desconto; senão, o cheio. */
+    public static function effective_price($plan, $promo_active)
+    {
+        return $promo_active ? (float)$plan->price : self::full_price($plan);
+    }
+
+    /**
+     * Situação do cupom: 'none' (nunca aberto), 'active' ou 'expired'.
+     * $now é injetável para teste com relógio simulado.
+     */
+    public static function promo_status($promo_until, $now = null)
+    {
+        $promo_until = (int)$promo_until;
+        if ($promo_until <= 0) {
+            return 'none';
+        }
+        $now = $now === null ? time() : (int)$now;
+        return $now < $promo_until ? 'active' : 'expired';
+    }
+
+    /** Rótulo do botão do plano, no formato do print (preço com ponto). */
+    public static function plan_button_label($plan, $promo_active)
+    {
+        $price = self::effective_price($plan, $promo_active);
+        $label = $plan->name . ' - R$ ' . number_format($price, 2, '.', '');
+        $pct = self::discount_pct($plan);
+        if ($promo_active && $pct > 0) {
+            $label .= ' (-' . $pct . '%)';
+        }
+        return $label;
+    }
+
+    /**
+     * Garante o cupom ao abrir os planos: sem cupom, começa agora
+     * (5 minutos). Retorna true se o desconto está valendo.
+     */
+    private function promo_active_now($user_id)
+    {
+        $until = $this->model->get_promo_until($user_id);
+        $status = self::promo_status($until);
+        if ($status === 'none') {
+            $this->model->set_promo_until($user_id, time() + 300);
+            return true;
+        }
+        return $status === 'active';
+    }
+
     /**
      * Formata texto para o parse_mode HTML do Telegram de forma segura.
      *
@@ -415,7 +482,8 @@ class Vipbot_flow
             if (!empty($sub) && (int)$sub->telegram_user_id === $user_id && $sub->status === 'awaiting_payment') {
                 $this->model->update_subscription($sub_id, array('status' => 'cancelled'));
             }
-            $this->model->clear_state($user_id);
+            // Cancelar não renova o cupom: só /start recomeça os 5 minutos.
+            $this->model->set_state($user_id, null, null, null);
             $this->show_plans($tg, $chat_id, $user_id);
         } elseif ($data === 'myaccess') {
             $this->show_my_access($tg, $chat_id, $user_id);
@@ -432,7 +500,7 @@ class Vipbot_flow
         $user_id = (int)$message['from']['id'];
 
         $active = $this->model->get_active_subscription($user_id);
-        if (!empty($active)) {
+        if (!empty($active) || !empty($this->model->get_pending_delivery($user_id))) {
             $this->show_my_access($tg, $chat_id, $user_id);
             return;
         }
@@ -452,10 +520,12 @@ class Vipbot_flow
             $this->send_html($tg, $chat_id, "⚠️ Nenhum plano disponível no momento. Tente novamente mais tarde.");
             return;
         }
+        // Abrir os planos começa o cupom de 5 minutos (se ainda não houver).
+        $promo_active = $this->promo_active_now($user_id);
         $rows = array();
         foreach ($plans as $plan) {
             $rows[] = array(array(
-                'text' => '🔥 ' . $plan->name . ' — ' . $this->money($plan->price),
+                'text' => self::plan_button_label($plan, $promo_active),
                 'callback_data' => 'plan_' . (int)$plan->id,
             ));
         }
@@ -463,7 +533,12 @@ class Vipbot_flow
         if (!empty($active)) {
             $rows[] = array(array('text' => '🎫 Meu acesso VIP', 'callback_data' => 'myaccess'));
         }
-        $this->send_html($tg, $chat_id, $this->model->sales_message() . "\n\n👇 Escolha um dos planos abaixo:", array('inline_keyboard' => $rows));
+        if ($promo_active) {
+            $text = $this->model->plans_message();
+        } else {
+            $text = "⏰ Seu cupom de 50% expirou!\n\nOs planos abaixo estão com o preço cheio. Envie /start para começar de novo e tentar um novo cupom:";
+        }
+        $this->send_html($tg, $chat_id, $text, array('inline_keyboard' => $rows));
     }
 
     private function choose_plan($tg, $callback, $plan_id)
@@ -476,8 +551,16 @@ class Vipbot_flow
             $this->show_plans($tg, $chat_id, $user_id);
             return;
         }
+        $promo_active = self::promo_status($this->model->get_promo_until($user_id)) === 'active';
+        $price = self::effective_price($plan, $promo_active);
         $this->model->set_state($user_id, 'awaiting_email', $plan_id, null);
-        $this->send_html($tg, $chat_id, "🔥 Plano escolhido: " . $plan->name . " — " . $this->money($plan->price) . "\n\n📧 Para gerar o Pix, envie seu e-mail (o Mercado Pago exige um e-mail para a cobrança). É só digitar aqui:");
+        $note = '';
+        if (!$promo_active && self::discount_pct($plan) > 0) {
+            $note = "\n\n⏰ O cupom de 50% expirou, então este Pix sai pelo preço cheio. Envie /start para tentar um novo cupom.";
+        } elseif ($promo_active && self::discount_pct($plan) > 0) {
+            $note = "\n\n🎟️ Cupom de 50% aplicado! Gere o Pix dentro do prazo para manter o desconto.";
+        }
+        $this->send_html($tg, $chat_id, "🔥 Plano escolhido: " . $plan->name . " — " . $this->money($price) . $note . "\n\n📧 Para gerar o Pix, envie seu e-mail (o Mercado Pago exige um e-mail para a cobrança). É só digitar aqui:");
     }
 
     private function handle_email($tg, $message, $state)
@@ -500,6 +583,12 @@ class Vipbot_flow
         $name = trim(((isset($from['first_name']) ? $from['first_name'] : '') . ' ' . (isset($from['last_name']) ? $from['last_name'] : '')));
         $username = isset($from['username']) ? (string)$from['username'] : '';
 
+        // O preço é fechado na geração do Pix: dentro do cupom, desconto;
+        // depois, preço cheio. Pix já gerado mantém o valor até expirar.
+        $promo_active = self::promo_status($this->model->get_promo_until($user_id)) === 'active';
+        $amount = self::effective_price($plan, $promo_active);
+        $discounted = $promo_active && self::discount_pct($plan) > 0;
+
         $this->model->cancel_unpaid_pending($user_id);
         $sub_id = $this->model->create_subscription(array(
             'telegram_user_id' => $user_id,
@@ -508,9 +597,10 @@ class Vipbot_flow
             'plan_id' => (int)$plan->id,
             'plan_name' => $plan->name,
             'plan_days' => (int)$plan->days,
-            'amount' => number_format((float)$plan->price, 2, '.', ''),
+            'amount' => number_format($amount, 2, '.', ''),
             'status' => 'awaiting_payment',
             'payer_email' => $email,
+            'note' => $discounted ? 'Cupom 50% aplicado' : null,
         ));
         $reference = 'vipbot_' . $sub_id;
         $this->model->update_subscription($sub_id, array('external_reference' => $reference));
@@ -518,7 +608,7 @@ class Vipbot_flow
 
         $mp = new Gb7store_mp($this->model->mp_access_token(), $this->model->mp_webhook_secret());
         $payment = $mp->create_pix_payment(
-            (float)$plan->price,
+            $amount,
             'Assinatura VIP +18 - ' . $plan->name,
             $reference,
             cn('checkout/vipbot/mercadopago'),
@@ -545,7 +635,7 @@ class Vipbot_flow
             'mp_payment_id' => (string)$payment->id,
             'pix_copia_cola' => $copia_cola,
         ));
-        $this->model->log('pix_created', 'Pix criado para assinatura #' . $sub_id . ' (' . $plan->name . ', ' . $this->money($plan->price) . ')', null);
+        $this->model->log('pix_created', 'Pix criado para assinatura #' . $sub_id . ' (' . $plan->name . ', ' . $this->money($amount) . ($discounted ? ', cupom 50%' : ', preço cheio') . ')', null);
 
         $keyboard_rows = array();
         if ($copia_cola !== '' && mb_strlen($copia_cola, 'UTF-8') <= 256) {
@@ -555,7 +645,7 @@ class Vipbot_flow
         $keyboard_rows[] = array(array('text' => '❌ Cancelar', 'callback_data' => 'cancel_' . $sub_id));
         $keyboard = array('inline_keyboard' => $keyboard_rows);
 
-        $caption = "💳 Pix gerado — " . $plan->name . " (" . $this->money($plan->price) . ")\n\nEscaneie o QR Code ou copie o código abaixo. Assim que o pagamento for aprovado, seu acesso é liberado automaticamente aqui.";
+        $caption = "💳 Pix gerado — " . $plan->name . " (" . $this->money($amount) . ($discounted ? ', com cupom de 50% 🎟️' : '') . ")\n\nEscaneie o QR Code ou copie o código abaixo. Assim que o pagamento for aprovado, seu acesso é liberado automaticamente aqui.";
         if ($qr_base64 !== '') {
             $tmp = tempnam(sys_get_temp_dir(), 'vipqr_') . '.png';
             file_put_contents($tmp, base64_decode($qr_base64));
@@ -577,6 +667,10 @@ class Vipbot_flow
             return;
         }
         if ($sub->status === 'active') {
+            $this->show_my_access($tg, $chat_id, $user_id);
+            return;
+        }
+        if ($sub->status === 'awaiting_delivery') {
             $this->show_my_access($tg, $chat_id, $user_id);
             return;
         }
@@ -621,6 +715,30 @@ class Vipbot_flow
 
         $days = (int)$sub->plan_days;
         $active = $this->model->get_active_subscription((int)$sub->telegram_user_id);
+        $manual = $this->model->delivery_mode() === 'manual';
+
+        if ($manual) {
+            // Entrega manual: pagamento aprovado entra na fila. A
+            // contagem da assinatura só começa na entrega pelo painel.
+            if ($sub->status === 'awaiting_delivery') {
+                return $sub;
+            }
+            $note = 'Aguardando entrega manual';
+            if (!empty($active) && (int)$active->id !== (int)$sub->id) {
+                $note = 'Renovação da assinatura #' . (int)$active->id . ' (aguardando entrega)';
+            }
+            $this->model->update_subscription((int)$sub->id, array(
+                'status' => 'awaiting_delivery',
+                'mp_payment_id' => (string)$mp_payment_id,
+                'note' => $note,
+            ));
+            $result = $this->model->get_subscription((int)$sub->id);
+            $this->model->log('awaiting_delivery', 'Assinatura #' . (int)$sub->id . ' paga e aguardando entrega (' . $this->user_label($sub) . ', ' . $sub->plan_name . ')', null);
+            $this->model->clear_state((int)$sub->telegram_user_id);
+            $this->send_awaiting_delivery($result);
+            $this->notify_admin("🔞 Nova venda VIP +18 aguardando entrega: " . $this->user_label($sub) . " — " . $sub->plan_name . " (" . $this->money($sub->amount) . "). Entregue pelo painel: " . cn('vipbot'));
+            return $result;
+        }
 
         if (!empty($active) && (int)$active->id !== (int)$sub->id) {
             // Renovação: estende a assinatura ativa e marca este pagamento.
@@ -672,13 +790,139 @@ class Vipbot_flow
                 array(array('text' => '🔞 Entrar no grupo VIP', 'url' => $link)),
                 array(array('text' => '🎫 Meu acesso', 'callback_data' => 'myaccess')),
             ));
-            $this->send_html($tg, $chat_id, $this->model->post_payment_message() . "\n\nPlano: " . $sub->plan_name . " (" . $expiry_text . ")", $keyboard);
+            $this->send_html($tg, $chat_id, $this->model->render_message($this->model->post_payment_message(), $sub) . "\n\nPlano: " . $sub->plan_name . " (" . $expiry_text . ")", $keyboard);
             return true;
         }
 
         $this->send_html($tg, $chat_id, "✅ Pagamento aprovado! Seu acesso VIP está liberado (" . $expiry_text . "). O link de entrada será enviado aqui em instantes — se demorar, toque em Meu acesso.");
         $this->notify_admin("⚠️ VIP +18: não consegui gerar o convite da assinatura #" . (int)$sub->id . " (" . $this->user_label($sub) . "). Confira se o bot de vendas é admin do grupo e reenvie o link pelo painel.");
         return false;
+    }
+
+    /** Avisa o comprador que o pagamento foi aprovado e a entrega está a caminho. */
+    public function send_awaiting_delivery($sub)
+    {
+        $tg = $this->sales_bot();
+        if ($tg === null || empty($sub)) {
+            return false;
+        }
+        $text = $this->model->render_message($this->model->post_payment_message(), $sub)
+            . "\n\nPlano: " . $sub->plan_name
+            . "\n⏰ Prazo de entrega: " . $this->model->delivery_deadline()
+            . "\n🕐 Horários de atendimento: " . $this->model->support_hours();
+        $keyboard = array('inline_keyboard' => array(
+            array(array('text' => '🎫 Meu acesso', 'callback_data' => 'myaccess')),
+        ));
+        $res = $this->send_html($tg, (int)$sub->telegram_user_id, $text, $keyboard);
+        return !empty($res['ok']);
+    }
+
+    /**
+     * Entrega manual pelo painel: ativa a assinatura a partir de agora
+     * e envia o convite único (ou o texto de acesso colado pelo Gean).
+     * Renovação estende a assinatura ativa. Só marca entregue se a
+     * mensagem ao comprador sair.
+     */
+    public function deliver_now($sub, $access_text = '')
+    {
+        $tg = $this->sales_bot();
+        if ($tg === null) {
+            return array('ok' => false, 'message' => 'Token do bot de vendas não configurado');
+        }
+        if (empty($sub) || $sub->status !== 'awaiting_delivery') {
+            return array('ok' => false, 'message' => 'Assinatura não está aguardando entrega');
+        }
+        $access_text = trim((string)$access_text);
+        $days = (int)$sub->plan_days;
+        $renewal_of = 0;
+        if (!empty($sub->note) && preg_match('/Renovação da assinatura #(\d+)/', (string)$sub->note, $m)) {
+            $renewal_of = (int)$m[1];
+        }
+
+        if ($renewal_of > 0) {
+            $target = $this->model->get_subscription($renewal_of);
+            if (empty($target)) {
+                return array('ok' => false, 'message' => 'Assinatura original da renovação não encontrada');
+            }
+            if ($days === 0) {
+                $new_expiry = null;
+            } else {
+                $base = (!empty($target->expires_at) && strtotime($target->expires_at) > time()) ? strtotime($target->expires_at) : time();
+                $new_expiry = date('Y-m-d H:i:s', $base + ($days * 86400));
+            }
+            $expiry_text = $new_expiry === null ? 'vitalício' : ('válido até ' . date('d/m/Y', strtotime($new_expiry)));
+            $text = "✅ Acesso entregue! Sua assinatura VIP foi renovada.\n\nPlano: " . $sub->plan_name . " (" . $expiry_text . ")";
+            if ($access_text !== '') {
+                $text .= "\n\n" . $access_text;
+            }
+            $keyboard = array('inline_keyboard' => array(
+                array(array('text' => '🎫 Meu acesso', 'callback_data' => 'myaccess')),
+            ));
+            $res = $this->send_html($tg, (int)$sub->telegram_user_id, $text, $keyboard);
+            if (empty($res['ok'])) {
+                $desc = isset($res['description']) ? $res['description'] : 'erro desconhecido';
+                return array('ok' => false, 'message' => 'Não consegui enviar ao comprador: ' . $desc);
+            }
+            $this->model->update_subscription($renewal_of, array('status' => 'active', 'expires_at' => $new_expiry));
+            $this->model->update_subscription((int)$sub->id, array('status' => 'renewed', 'note' => 'Renovação entregue da assinatura #' . $renewal_of));
+            $this->model->log('delivered', 'Renovação #' . (int)$sub->id . ' entregue (' . $this->user_label($sub) . ')', null);
+            return array('ok' => true, 'message' => 'Renovação entregue ao comprador');
+        }
+
+        // Entrega nova: contagem começa agora.
+        $expires = ($days === 0) ? null : date('Y-m-d H:i:s', time() + ($days * 86400));
+        $expiry_text = $expires === null ? 'vitalício' : ('válido até ' . date('d/m/Y', strtotime($expires)));
+
+        if ($access_text !== '') {
+            $text = "✅ Acesso entregue! Seu VIP está liberado.\n\nPlano: " . $sub->plan_name . " (" . $expiry_text . ")\n\n" . $access_text;
+            $keyboard = array('inline_keyboard' => array(
+                array(array('text' => '🎫 Meu acesso', 'callback_data' => 'myaccess')),
+            ));
+            $res = $this->send_html($tg, (int)$sub->telegram_user_id, $text, $keyboard);
+            if (empty($res['ok'])) {
+                $desc = isset($res['description']) ? $res['description'] : 'erro desconhecido';
+                return array('ok' => false, 'message' => 'Não consegui enviar ao comprador: ' . $desc);
+            }
+            $this->model->update_subscription((int)$sub->id, array(
+                'status' => 'active',
+                'starts_at' => NOW,
+                'expires_at' => $expires,
+                'note' => 'Entregue manualmente (texto de acesso)',
+            ));
+            $this->model->log('delivered', 'Assinatura #' . (int)$sub->id . ' entregue com texto de acesso (' . $this->user_label($sub) . ')', null);
+            return array('ok' => true, 'message' => 'Acesso entregue ao comprador');
+        }
+
+        if ($this->vip_chat_id() === '') {
+            return array('ok' => false, 'message' => 'Configure o ID do grupo VIP ou cole um texto de acesso para entregar');
+        }
+        // Ativa antes de gerar o convite (o convite grava na assinatura).
+        $this->model->update_subscription((int)$sub->id, array(
+            'status' => 'active',
+            'starts_at' => NOW,
+            'expires_at' => $expires,
+            'note' => 'Entregue manualmente (convite único)',
+        ));
+        $fresh = $this->model->get_subscription((int)$sub->id);
+        $link = $this->create_invite($fresh);
+        if ($link === '') {
+            $this->model->update_subscription((int)$sub->id, array('status' => 'awaiting_delivery', 'starts_at' => null, 'expires_at' => null, 'note' => 'Aguardando entrega manual'));
+            return array('ok' => false, 'message' => 'Não consegui gerar o convite — confira se o bot de vendas é admin do grupo, ou cole um texto de acesso');
+        }
+        $keyboard = array('inline_keyboard' => array(
+            array(array('text' => '🔞 Entrar no grupo VIP', 'url' => $link)),
+            array(array('text' => '🎫 Meu acesso', 'callback_data' => 'myaccess')),
+        ));
+        $text = $this->model->render_message($this->model->post_payment_message(), $fresh)
+            . "\n\n✅ Acesso entregue! Plano: " . $sub->plan_name . " (" . $expiry_text . "). O link abaixo é único, só seu, e vale por 24 horas.";
+        $res = $this->send_html($tg, (int)$sub->telegram_user_id, $text, $keyboard);
+        if (empty($res['ok'])) {
+            $this->model->update_subscription((int)$sub->id, array('status' => 'awaiting_delivery', 'starts_at' => null, 'expires_at' => null, 'note' => 'Aguardando entrega manual'));
+            $desc = isset($res['description']) ? $res['description'] : 'erro desconhecido';
+            return array('ok' => false, 'message' => 'Convite gerado, mas não consegui enviar ao comprador: ' . $desc);
+        }
+        $this->model->log('delivered', 'Assinatura #' . (int)$sub->id . ' entregue com convite único (' . $this->user_label($sub) . ')', null);
+        return array('ok' => true, 'message' => 'Convite entregue ao comprador');
     }
 
     /** Cria link de convite único (1 uso, 24h). Retorna a URL ou ''. */
@@ -713,6 +957,11 @@ class Vipbot_flow
     {
         $active = $this->model->get_active_subscription($user_id);
         if (empty($active)) {
+            $pending = $this->model->get_pending_delivery($user_id);
+            if (!empty($pending)) {
+                $this->send_html($tg, $chat_id, "🎫 Seu pagamento foi aprovado e seu acesso está na fila de entrega.\n\nPlano: " . $pending->plan_name . "\n⏰ Prazo de entrega: " . $this->model->delivery_deadline() . "\n🕐 Horários de atendimento: " . $this->model->support_hours() . "\n\nAssim que a entrega for feita, o link de entrada chega aqui. Geralmente respondo na hora! 🔞");
+                return;
+            }
             $this->send_html($tg, $chat_id, "🎫 Você ainda não tem assinatura ativa.");
             $this->show_plans($tg, $chat_id, $user_id);
             return;

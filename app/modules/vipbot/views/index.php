@@ -18,25 +18,57 @@
 <div id="vip-result"></div>
 
 <div class="row">
-  <div class="col-md-4">
+  <div class="col-md-3">
     <div class="card"><div class="card-body text-center">
       <h2><?php echo (int)$stats['active']; ?></h2>
       <div class="text-muted">Assinantes ativos</div>
     </div></div>
   </div>
-  <div class="col-md-4">
+  <div class="col-md-3">
+    <div class="card"><div class="card-body text-center">
+      <h2><?php echo (int)$stats['awaiting_delivery']; ?></h2>
+      <div class="text-muted">Aguardando entrega</div>
+    </div></div>
+  </div>
+  <div class="col-md-3">
     <div class="card"><div class="card-body text-center">
       <h2><?php echo (int)$stats['awaiting']; ?></h2>
       <div class="text-muted">Aguardando pagamento</div>
     </div></div>
   </div>
-  <div class="col-md-4">
+  <div class="col-md-3">
     <div class="card"><div class="card-body text-center">
       <h2><?php echo (int)$stats['expired']; ?></h2>
       <div class="text-muted">Vencidos</div>
     </div></div>
   </div>
 </div>
+
+<?php if (!empty($queue)) { ?>
+<div class="card" style="border:2px solid #f0ad4e;">
+  <div class="card-header"><h3 class="card-title sg-card-title">📦 Entregas pendentes (<?php echo count($queue); ?>)</h3></div>
+  <div class="table-responsive sg-table-wrap">
+    <table class="table table-hover table-bordered table-vcenter card-table">
+      <thead><tr><th>Comprador</th><th>Plano</th><th>Pago em</th><th>Texto de acesso (opcional)</th><th class="text-center">Ação</th></tr></thead>
+      <tbody>
+        <?php foreach ($queue as $q) { ?>
+        <tr>
+          <td>
+            <strong><?php echo strip_tags($q->telegram_name !== '' && $q->telegram_name !== null ? $q->telegram_name : ('ID ' . $q->telegram_user_id)); ?></strong><br>
+            <small class="text-muted"><?php echo !empty($q->telegram_username) ? '@' . strip_tags($q->telegram_username) . ' · ' : ''; ?>ID <?php echo (int)$q->telegram_user_id; ?></small>
+          </td>
+          <td><?php echo strip_tags($q->plan_name); ?><br><small class="text-muted">R$ <?php echo number_format((float)$q->amount, 2, ',', '.'); ?><?php echo !empty($q->note) ? ' · ' . strip_tags($q->note) : ''; ?></small></td>
+          <td><?php echo date('d/m/Y H:i', strtotime($q->changed)); ?></td>
+          <td><textarea class="form-control square vip-access-text" data-sub="<?php echo (int)$q->id; ?>" rows="2" placeholder="Cole o acesso/link aqui, ou deixe vazio para enviar o convite único do grupo"></textarea></td>
+          <td class="text-center"><button class="btn btn-sm btn-success vip-deliver" data-sub="<?php echo (int)$q->id; ?>">Entregar agora</button></td>
+        </tr>
+        <?php } ?>
+      </tbody>
+    </table>
+  </div>
+  <div class="card-body"><small class="text-muted">Entregar ativa a assinatura a partir de agora e envia ao comprador o convite único do grupo (se o ID do grupo estiver configurado) ou o texto de acesso colado acima.</small></div>
+</div>
+<?php } ?>
 
 <?php if (!empty($stats['by_plan'])) { ?>
 <div class="card">
@@ -61,6 +93,7 @@
 <div class="mb-3">
   <a href="<?php echo cn('vipbot'); ?>" class="btn btn-sm <?php echo $status_filter === '' ? 'btn-primary' : 'btn-outline-primary'; ?>">Todos</a>
   <a href="<?php echo cn('vipbot?status=active'); ?>" class="btn btn-sm <?php echo $status_filter === 'active' ? 'btn-primary' : 'btn-outline-primary'; ?>">Ativos</a>
+  <a href="<?php echo cn('vipbot?status=awaiting_delivery'); ?>" class="btn btn-sm <?php echo $status_filter === 'awaiting_delivery' ? 'btn-primary' : 'btn-outline-primary'; ?>">Aguardando entrega</a>
   <a href="<?php echo cn('vipbot?status=awaiting_payment'); ?>" class="btn btn-sm <?php echo $status_filter === 'awaiting_payment' ? 'btn-primary' : 'btn-outline-primary'; ?>">Aguardando Pix</a>
   <a href="<?php echo cn('vipbot?status=expired'); ?>" class="btn btn-sm <?php echo $status_filter === 'expired' ? 'btn-primary' : 'btn-outline-primary'; ?>">Vencidos</a>
 </div>
@@ -84,6 +117,7 @@
         $status_labels = array(
           'active' => '<span class="badge badge-success">Ativo</span>',
           'awaiting_payment' => '<span class="badge badge-warning">Aguardando Pix</span>',
+          'awaiting_delivery' => '<span class="badge badge-warning">Aguardando entrega</span>',
           'expired' => '<span class="badge badge-danger">Vencido</span>',
           'cancelled' => '<span class="badge badge-secondary">Cancelado</span>',
           'renewed' => '<span class="badge badge-info">Renovação</span>',
@@ -126,6 +160,16 @@ function vipResult(result){
   $('#vip-result').html('<div class="alert ' + cls + '">' + result.message + '</div>');
   if (result.status === 'success') { setTimeout(function(){ location.reload(); }, 1500); }
 }
+$(document).on('click', '.vip-deliver', function(){
+  var sub = $(this).data('sub');
+  var text = $('.vip-access-text[data-sub="' + sub + '"]').val() || '';
+  if (!confirm(text.trim() !== '' ? 'Entregar este acesso ao comprador agora?' : 'Entregar agora com o convite único do grupo?')) { return; }
+  var btn = $(this);
+  btn.prop('disabled', true).text('Entregando...');
+  $.post('<?php echo cn('vipbot/ajax_deliver'); ?>', {token: token, sub_id: sub, access_text: text}, vipResult)
+    .fail(function(){ $('#vip-result').html('<div class="alert alert-danger">Falha de rede. Tente novamente.</div>'); })
+    .always(function(){ btn.prop('disabled', false).text('Entregar agora'); });
+});
 $(document).on('click', '.vip-extend', function(){
   var days = prompt('Estender por quantos dias?', '30');
   if (days === null) { return; }

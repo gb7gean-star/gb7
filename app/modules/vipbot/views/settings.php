@@ -128,6 +128,13 @@
               <small class="text-muted">Formatação do Telegram: use <code>&lt;blockquote&gt;❤️ linha 1&#10;❤️ linha 2&lt;/blockquote&gt;</code> para o bloco de citação verde e <code>&lt;b&gt;negrito&lt;/b&gt;</code> para negrito. Tags permitidas: b, i, u, s, code, blockquote e link https.</small>
             </div>
           </div>
+          <div class="col-md-12">
+            <div class="form-group">
+              <label>Mensagem do bot de vendas (vai junto dos planos e do cupom de 5 minutos)</label>
+              <textarea class="form-control square" name="plans_message" rows="8"><?php echo htmlspecialchars($plans_message, ENT_QUOTES, 'UTF-8'); ?></textarea>
+              <small class="text-muted">Ao abrir os planos, o cupom de 5 minutos começa: dentro do prazo os botões mostram o preço com desconto; depois, o bot avisa que expirou e mostra o preço cheio. Um novo /start renova o cupom.</small>
+            </div>
+          </div>
           <div class="col-md-6">
             <div class="form-group">
               <label>Texto do botão (abre o bot de vendas)</label>
@@ -136,9 +143,31 @@
           </div>
           <div class="col-md-12">
             <div class="form-group">
-              <label>Mensagem pós-pagamento (vai com o link de entrada)</label>
-              <textarea class="form-control square" name="post_payment_message" rows="3"><?php echo htmlspecialchars($post_payment_message, ENT_QUOTES, 'UTF-8'); ?></textarea>
-              <small class="text-muted">Aceita a mesma formatação: <code>&lt;blockquote&gt;...&lt;/blockquote&gt;</code>, <code>&lt;b&gt;negrito&lt;/b&gt;</code>, <code>&lt;i&gt;itálico&lt;/i&gt;</code>.</small>
+              <label>Entrega do acesso após o pagamento</label>
+              <select class="form-control square" name="delivery_mode">
+                <option value="manual" <?php echo $delivery_mode === 'manual' ? 'selected' : ''; ?>>Manual com prazo (eu entrego pelo painel)</option>
+                <option value="auto" <?php echo $delivery_mode === 'auto' ? 'selected' : ''; ?>>Automática imediata (convite na hora)</option>
+              </select>
+              <small class="text-muted">Manual: o pagamento aprovado entra na fila de entregas e você entrega em Assinantes → Entregar agora. A contagem da assinatura começa na entrega.</small>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-group">
+              <label>Horários de atendimento</label>
+              <input type="text" class="form-control square" name="support_hours" placeholder="Ex: Seg a Sáb, 08h às 23h" value="<?php echo strip_tags($support_hours); ?>">
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-group">
+              <label>Prazo de entrega</label>
+              <input type="text" class="form-control square" name="delivery_deadline" placeholder="Ex: em até 1 hora dentro do horário de atendimento" value="<?php echo strip_tags($delivery_deadline); ?>">
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="form-group">
+              <label>Mensagem pós-pagamento (o comprador recebe ao aprovar; na entrega manual, é o aviso de prazo)</label>
+              <textarea class="form-control square" name="post_payment_message" rows="4"><?php echo htmlspecialchars($post_payment_message, ENT_QUOTES, 'UTF-8'); ?></textarea>
+              <small class="text-muted">Use <code>{prazo}</code>, <code>{horarios}</code>, <code>{plano}</code> e <code>{validade}</code> para preencher automaticamente. Aceita a mesma formatação: <code>&lt;blockquote&gt;...&lt;/blockquote&gt;</code>, <code>&lt;b&gt;negrito&lt;/b&gt;</code>, <code>&lt;i&gt;itálico&lt;/i&gt;</code>.</small>
             </div>
           </div>
           <div class="col-md-12">

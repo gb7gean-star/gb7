@@ -21,22 +21,23 @@
   <div class="card-header"><h3 class="card-title sg-card-title">Planos de assinatura</h3></div>
   <div class="table-responsive sg-table-wrap">
     <table class="table table-hover table-bordered table-vcenter card-table">
-      <thead><tr><th>Plano</th><th>Duração</th><th>Preço</th><th>Status</th><th class="text-center">Ações</th></tr></thead>
+      <thead><tr><th>Plano</th><th>Duração</th><th>Com cupom</th><th>Preço cheio</th><th>Status</th><th class="text-center">Ações</th></tr></thead>
       <tbody>
         <?php foreach ($plans as $plan) { ?>
         <tr>
           <td><strong><?php echo strip_tags($plan->name); ?></strong></td>
           <td><?php echo (int)$plan->days === 0 ? 'Vitalício' : ((int)$plan->days . ' dias'); ?></td>
           <td>R$ <?php echo number_format((float)$plan->price, 2, ',', '.'); ?></td>
+          <td>R$ <?php echo number_format((float)(isset($plan->full_price) && (float)$plan->full_price > 0 ? $plan->full_price : $plan->price), 2, ',', '.'); ?></td>
           <td><?php echo ((int)$plan->status === 1) ? '<span class="badge badge-success">Ativo</span>' : '<span class="badge badge-danger">Inativo</span>'; ?></td>
           <td class="text-center">
-            <button class="btn btn-sm btn-outline-secondary vip-edit-plan" data-plan='<?php echo json_encode(array('id' => (int)$plan->id, 'name' => $plan->name, 'days' => (int)$plan->days, 'price' => number_format((float)$plan->price, 2, ',', ''), 'status' => (int)$plan->status, 'sort' => (int)$plan->sort)); ?>'>Editar</button>
+            <button class="btn btn-sm btn-outline-secondary vip-edit-plan" data-plan='<?php echo json_encode(array('id' => (int)$plan->id, 'name' => $plan->name, 'days' => (int)$plan->days, 'price' => number_format((float)$plan->price, 2, ',', ''), 'full_price' => number_format((float)(isset($plan->full_price) && (float)$plan->full_price > 0 ? $plan->full_price : $plan->price), 2, ',', ''), 'status' => (int)$plan->status, 'sort' => (int)$plan->sort)); ?>'>Editar</button>
             <button class="btn btn-sm btn-outline-danger vip-delete-plan" data-plan="<?php echo (int)$plan->id; ?>">Excluir</button>
           </td>
         </tr>
         <?php } ?>
         <?php if (empty($plans)) { ?>
-        <tr><td colspan="5" class="text-center text-muted">Nenhum plano cadastrado.</td></tr>
+        <tr><td colspan="6" class="text-center text-muted">Nenhum plano cadastrado.</td></tr>
         <?php } ?>
       </tbody>
     </table>
@@ -64,8 +65,15 @@
           </div>
           <div class="col-md-3">
             <div class="form-group">
-              <label>Preço (R$)</label>
-              <input type="text" class="form-control square" name="price" id="vip-plan-price" placeholder="Ex: 19,90" value="">
+              <label>Preço com cupom (R$)</label>
+              <input type="text" class="form-control square" name="price" id="vip-plan-price" placeholder="Ex: 22,00" value="">
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="form-group">
+              <label>Preço cheio sem cupom (R$)</label>
+              <input type="text" class="form-control square" name="full_price" id="vip-plan-full-price" placeholder="Ex: 44,00" value="">
+              <small class="text-muted">O cupom de 5 minutos cobra o preço com cupom; depois, o cheio. O desconto do botão é calculado daqui.</small>
             </div>
           </div>
           <div class="col-md-2">
@@ -102,6 +110,7 @@ $(document).on('click', '.vip-edit-plan', function(){
   $('#vip-plan-name').val(d.name);
   $('#vip-plan-days').val(d.days);
   $('#vip-plan-price').val(d.price);
+  $('#vip-plan-full-price').val(d.full_price);
   $('#vip-plan-sort').val(d.sort);
   $('#vip-plan-status').prop('checked', d.status === 1);
   window.scrollTo(0, document.body.scrollHeight);
@@ -111,6 +120,7 @@ $(document).on('click', '#vip-plan-clear', function(){
   $('#vip-plan-name').val('');
   $('#vip-plan-days').val('30');
   $('#vip-plan-price').val('');
+  $('#vip-plan-full-price').val('');
   $('#vip-plan-sort').val('1');
   $('#vip-plan-status').prop('checked', true);
 });
