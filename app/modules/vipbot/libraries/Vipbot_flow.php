@@ -56,6 +56,115 @@ class Vipbot_flow
         return 'R$ ' . number_format((float)$value, 2, ',', '.');
     }
 
+    /**
+     * Formata texto para o parse_mode HTML do Telegram de forma segura.
+     *
+     * Só sobrevivem as tags permitidas (b, strong, i, em, u, s, code,
+     * pre, blockquote e a com href http/https). Todo o resto — texto,
+     * tags desconhecidas, atributos e links inválidos — é escapado,
+     * para o Telegram nunca recusar a mensagem por HTML quebrado.
+     * Tags abertas sem fechamento são fechadas no fim; fechamentos
+     * sem abertura viram texto literal escapado.
+     */
+    public static function format_html($text)
+    {
+        $text = (string)$text;
+        $allowed = array('b', 'strong', 'i', 'em', 'u', 's', 'code', 'pre', 'blockquote', 'a');
+        $escape = function ($chunk) {
+            return htmlspecialchars((string)$chunk, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        };
+
+        $parts = preg_split('/(<[^>]*>)/', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if ($parts === false) {
+            return $escape($text);
+        }
+
+        $out = '';
+        $stack = array();
+        foreach ($parts as $part) {
+            if ($part === '') {
+                continue;
+            }
+            if ($part[0] !== '<' || substr($part, -1) !== '>') {
+                $out .= $escape($part);
+                continue;
+            }
+
+            if (!preg_match('/^<\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9-]*)\b([^>]*?)(\/?)\s*>$/s', $part, $m)) {
+                $out .= $escape($part);
+                continue;
+            }
+            $closing = ($m[1] === '/');
+            $tag = strtolower($m[2]);
+            $attrs = $m[3];
+            $self_closing = ($m[4] === '/');
+
+            if (!in_array($tag, $allowed, true)) {
+                $out .= $escape($part);
+                continue;
+            }
+
+            if ($closing) {
+                // Última abertura dessa tag (suporta tags aninhadas iguais).
+                $pos = false;
+                for ($i = count($stack) - 1; $i >= 0; $i--) {
+                    if ($stack[$i] === $tag) {
+                        $pos = $i;
+                        break;
+                    }
+                }
+                if ($pos === false) {
+                    $out .= $escape($part);
+                    continue;
+                }
+                // Fecha as tags abertas depois dela antes de fechar esta.
+                while (count($stack) > $pos) {
+                    $out .= '</' . array_pop($stack) . '>';
+                }
+                continue;
+            }
+
+            if ($tag === 'a') {
+                $href = '';
+                if (preg_match('/\bhref\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))/i', $attrs, $am)) {
+                    $href = isset($am[1]) && $am[1] !== '' ? $am[1] : (isset($am[2]) && $am[2] !== '' ? $am[2] : (isset($am[3]) ? $am[3] : ''));
+                }
+                $href = trim(html_entity_decode($href, ENT_QUOTES, 'UTF-8'));
+                if (!preg_match('#^https?://[^\s<>"\']+$#i', $href)) {
+                    $out .= $escape($part);
+                    continue;
+                }
+                $out .= '<a href="' . $escape($href) . '">';
+            } else {
+                $out .= '<' . $tag . '>';
+            }
+
+            if ($self_closing) {
+                $out .= '</' . $tag . '>';
+            } else {
+                $stack[] = $tag;
+            }
+        }
+
+        while (!empty($stack)) {
+            $out .= '</' . array_pop($stack) . '>';
+        }
+        return $out;
+    }
+
+    /** Envia mensagem com formatação HTML segura do Telegram. */
+    private function send_html($tg, $chat_id, $text, $keyboard = null)
+    {
+        return $tg->send_message($chat_id, self::format_html($text), $keyboard, 'HTML');
+    }
+
+    /** Comprimento visível do texto já formatado (limite de legenda). */
+    private function visible_length($formatted)
+    {
+        $plain = html_entity_decode(strip_tags($formatted), ENT_QUOTES, 'UTF-8');
+        return mb_strlen($plain, 'UTF-8');
+    }
+
     private function user_label($sub)
     {
         $name = trim((string)$sub->telegram_name);
@@ -78,7 +187,7 @@ class Vipbot_flow
             $tg = $this->promo_bot();
         }
         if ($tg !== null) {
-            $tg->send_message($chat_id, $text);
+            $this->send_html($tg, $chat_id, $text);
         }
     }
 
@@ -99,7 +208,7 @@ class Vipbot_flow
         if ($chat_type !== 'private') {
             if (strpos($text, '/start') === 0) {
                 $username = ltrim(trim((string)$this->model->get_setting('promo_bot_username', '')), '@');
-                $tg->send_message($chat_id, "👋 Olá! Para acessar o VIP, abra o bot no chat privado: https://t.me/" . $username);
+                $this->send_html($tg, $chat_id, "👋 Olá! Para acessar o VIP, abra o bot no chat privado: https://t.me/" . $username);
             }
             return;
         }
@@ -117,22 +226,22 @@ class Vipbot_flow
             ));
         }
 
-        $message_text = $this->model->sales_message();
+        $message_text = self::format_html($this->model->sales_message());
         $video = $this->model->get_video_meta();
 
         if (!empty($video)) {
-            $caption = (mb_strlen($message_text, 'UTF-8') <= 1024) ? $message_text : null;
+            $caption = ($this->visible_length($message_text) <= 1024) ? $message_text : null;
             $res = $this->send_media($tg, $chat_id, $video, $caption, $keyboard);
             if (!empty($res['ok'])) {
                 if ($caption === null) {
-                    $tg->send_message($chat_id, $message_text, $keyboard);
+                    $tg->send_message($chat_id, $message_text, $keyboard, 'HTML');
                 }
                 return $res;
             }
             $this->model->log('promo_error', 'Falha ao enviar mídia de divulgação: ' . (isset($res['description']) ? $res['description'] : 'erro desconhecido'), null);
         }
 
-        return $tg->send_message($chat_id, $message_text, $keyboard);
+        return $tg->send_message($chat_id, $message_text, $keyboard, 'HTML');
     }
 
     /** Envia a mídia atual: sendPhoto para imagem, sendVideo para vídeo. */
@@ -147,6 +256,7 @@ class Vipbot_flow
             $params = array('chat_id' => $chat_id, $field => $video->telegram_file_id);
             if ($caption !== null) {
                 $params['caption'] = $caption;
+                $params['parse_mode'] = 'HTML';
             }
             if ($keyboard !== null) {
                 $params['reply_markup'] = $keyboard;
@@ -170,6 +280,7 @@ class Vipbot_flow
         }
         if ($caption !== null) {
             $params['caption'] = $caption;
+            $params['parse_mode'] = 'HTML';
         }
         if ($keyboard !== null) {
             $params['reply_markup'] = $keyboard;
@@ -254,7 +365,7 @@ class Vipbot_flow
         }
         if ($chat_type !== 'private') {
             if (strpos($text, '/start') === 0) {
-                $tg->send_message($chat_id, "👋 Olá! Para assinar o VIP, abra o bot no chat privado: https://t.me/" . $this->sales_username());
+                $this->send_html($tg, $chat_id, "👋 Olá! Para assinar o VIP, abra o bot no chat privado: https://t.me/" . $this->sales_username());
             }
             return;
         }
@@ -293,7 +404,7 @@ class Vipbot_flow
             $this->show_plans($tg, $chat_id, $user_id);
         } elseif ($data === 'age_no') {
             $this->model->clear_state($user_id);
-            $tg->send_message($chat_id, "🔞 Este conteúdo é exclusivo para maiores de 18 anos. Obrigado pela visita!");
+            $this->send_html($tg, $chat_id, "🔞 Este conteúdo é exclusivo para maiores de 18 anos. Obrigado pela visita!");
         } elseif (strpos($data, 'plan_') === 0) {
             $this->choose_plan($tg, $callback, (int)substr($data, 5));
         } elseif (strpos($data, 'check_') === 0) {
@@ -331,14 +442,14 @@ class Vipbot_flow
             array(array('text' => '✅ Sou maior de 18 anos', 'callback_data' => 'age_ok')),
             array(array('text' => '❌ Sou menor de 18 anos', 'callback_data' => 'age_no')),
         ));
-        $tg->send_message($chat_id, "🔞 Conteúdo exclusivo para maiores de 18 anos.\n\nAntes de continuar, confirme sua idade:", $keyboard);
+        $this->send_html($tg, $chat_id, "🔞 Conteúdo exclusivo para maiores de 18 anos.\n\nAntes de continuar, confirme sua idade:", $keyboard);
     }
 
     private function show_plans($tg, $chat_id, $user_id)
     {
         $plans = $this->model->get_plans(true);
         if (empty($plans)) {
-            $tg->send_message($chat_id, "⚠️ Nenhum plano disponível no momento. Tente novamente mais tarde.");
+            $this->send_html($tg, $chat_id, "⚠️ Nenhum plano disponível no momento. Tente novamente mais tarde.");
             return;
         }
         $rows = array();
@@ -352,7 +463,7 @@ class Vipbot_flow
         if (!empty($active)) {
             $rows[] = array(array('text' => '🎫 Meu acesso VIP', 'callback_data' => 'myaccess'));
         }
-        $tg->send_message($chat_id, $this->model->sales_message() . "\n\n👇 Escolha um dos planos abaixo:", array('inline_keyboard' => $rows));
+        $this->send_html($tg, $chat_id, $this->model->sales_message() . "\n\n👇 Escolha um dos planos abaixo:", array('inline_keyboard' => $rows));
     }
 
     private function choose_plan($tg, $callback, $plan_id)
@@ -361,12 +472,12 @@ class Vipbot_flow
         $user_id = (int)$callback['from']['id'];
         $plan = $this->model->get_plan($plan_id);
         if (empty($plan) || (int)$plan->status !== 1) {
-            $tg->send_message($chat_id, "⚠️ Plano indisponível. Escolha outro plano:");
+            $this->send_html($tg, $chat_id, "⚠️ Plano indisponível. Escolha outro plano:");
             $this->show_plans($tg, $chat_id, $user_id);
             return;
         }
         $this->model->set_state($user_id, 'awaiting_email', $plan_id, null);
-        $tg->send_message($chat_id, "🔥 Plano escolhido: " . $plan->name . " — " . $this->money($plan->price) . "\n\n📧 Para gerar o Pix, envie seu e-mail (o Mercado Pago exige um e-mail para a cobrança). É só digitar aqui:");
+        $this->send_html($tg, $chat_id, "🔥 Plano escolhido: " . $plan->name . " — " . $this->money($plan->price) . "\n\n📧 Para gerar o Pix, envie seu e-mail (o Mercado Pago exige um e-mail para a cobrança). É só digitar aqui:");
     }
 
     private function handle_email($tg, $message, $state)
@@ -375,7 +486,7 @@ class Vipbot_flow
         $user_id = (int)$message['from']['id'];
         $email = trim((string)$message['text']);
         if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            $tg->send_message($chat_id, "⚠️ E-mail inválido. Envie um e-mail válido, ex.: nome@email.com");
+            $this->send_html($tg, $chat_id, "⚠️ E-mail inválido. Envie um e-mail válido, ex.: nome@email.com");
             return;
         }
         $plan = $this->model->get_plan((int)$state->plan_id);
@@ -416,7 +527,7 @@ class Vipbot_flow
         );
         if (empty($payment)) {
             $this->model->log('pix_error', 'Falha ao criar Pix da assinatura #' . $sub_id . ': ' . $mp->last_error, null);
-            $tg->send_message($chat_id, "⚠️ Não consegui gerar o Pix agora. Tente novamente em instantes tocando no plano de novo.");
+            $this->send_html($tg, $chat_id, "⚠️ Não consegui gerar o Pix agora. Tente novamente em instantes tocando no plano de novo.");
             $this->model->clear_state($user_id);
             $this->show_plans($tg, $chat_id, $user_id);
             return;
@@ -448,10 +559,10 @@ class Vipbot_flow
         if ($qr_base64 !== '') {
             $tmp = tempnam(sys_get_temp_dir(), 'vipqr_') . '.png';
             file_put_contents($tmp, base64_decode($qr_base64));
-            $tg->send_photo($chat_id, $tmp, $caption, $keyboard);
+            $tg->send_photo($chat_id, $tmp, self::format_html($caption), $keyboard, 'image/png', 'photo.png', 'HTML');
             @unlink($tmp);
         } else {
-            $tg->send_message($chat_id, $caption, $keyboard);
+            $this->send_html($tg, $chat_id, $caption, $keyboard);
         }
         if ($copia_cola !== '') {
             $tg->send_message($chat_id, "`" . $copia_cola . "`", null, 'Markdown');
@@ -462,7 +573,7 @@ class Vipbot_flow
     {
         $sub = $this->model->get_subscription($sub_id);
         if (empty($sub) || (int)$sub->telegram_user_id !== $user_id) {
-            $tg->send_message($chat_id, "⚠️ Assinatura não encontrada.");
+            $this->send_html($tg, $chat_id, "⚠️ Assinatura não encontrada.");
             return;
         }
         if ($sub->status === 'active') {
@@ -470,7 +581,7 @@ class Vipbot_flow
             return;
         }
         if (empty($sub->mp_payment_id)) {
-            $tg->send_message($chat_id, "⚠️ Pix ainda não gerado. Escolha o plano novamente.");
+            $this->send_html($tg, $chat_id, "⚠️ Pix ainda não gerado. Escolha o plano novamente.");
             $this->show_plans($tg, $chat_id, $user_id);
             return;
         }
@@ -480,7 +591,7 @@ class Vipbot_flow
             $this->activate($sub, (string)$payment->id);
             return;
         }
-        $tg->send_message($chat_id, "⏳ Pagamento ainda não confirmado. Se você já pagou, aguarde alguns segundos e toque em verificar de novo.");
+        $this->send_html($tg, $chat_id, "⏳ Pagamento ainda não confirmado. Se você já pagou, aguarde alguns segundos e toque em verificar de novo.");
     }
 
     /* ---------------- Ativação / convite ---------------- */
@@ -561,11 +672,11 @@ class Vipbot_flow
                 array(array('text' => '🔞 Entrar no grupo VIP', 'url' => $link)),
                 array(array('text' => '🎫 Meu acesso', 'callback_data' => 'myaccess')),
             ));
-            $tg->send_message($chat_id, $this->model->post_payment_message() . "\n\nPlano: " . $sub->plan_name . " (" . $expiry_text . ")", $keyboard);
+            $this->send_html($tg, $chat_id, $this->model->post_payment_message() . "\n\nPlano: " . $sub->plan_name . " (" . $expiry_text . ")", $keyboard);
             return true;
         }
 
-        $tg->send_message($chat_id, "✅ Pagamento aprovado! Seu acesso VIP está liberado (" . $expiry_text . "). O link de entrada será enviado aqui em instantes — se demorar, toque em Meu acesso.");
+        $this->send_html($tg, $chat_id, "✅ Pagamento aprovado! Seu acesso VIP está liberado (" . $expiry_text . "). O link de entrada será enviado aqui em instantes — se demorar, toque em Meu acesso.");
         $this->notify_admin("⚠️ VIP +18: não consegui gerar o convite da assinatura #" . (int)$sub->id . " (" . $this->user_label($sub) . "). Confira se o bot de vendas é admin do grupo e reenvie o link pelo painel.");
         return false;
     }
@@ -602,7 +713,7 @@ class Vipbot_flow
     {
         $active = $this->model->get_active_subscription($user_id);
         if (empty($active)) {
-            $tg->send_message($chat_id, "🎫 Você ainda não tem assinatura ativa.");
+            $this->send_html($tg, $chat_id, "🎫 Você ainda não tem assinatura ativa.");
             $this->show_plans($tg, $chat_id, $user_id);
             return;
         }
@@ -611,26 +722,26 @@ class Vipbot_flow
             array(array('text' => '🔗 Reenviar link de entrada', 'callback_data' => 'resend_link')),
             array(array('text' => '🔄 Renovar / trocar de plano', 'callback_data' => 'plans')),
         );
-        $tg->send_message($chat_id, "🎫 Seu acesso VIP está ativo!\n\nPlano: " . $active->plan_name . "\nStatus: " . $expiry, array('inline_keyboard' => $rows));
+        $this->send_html($tg, $chat_id, "🎫 Seu acesso VIP está ativo!\n\nPlano: " . $active->plan_name . "\nStatus: " . $expiry, array('inline_keyboard' => $rows));
     }
 
     private function resend_link($tg, $chat_id, $user_id)
     {
         $active = $this->model->get_active_subscription($user_id);
         if (empty($active)) {
-            $tg->send_message($chat_id, "🎫 Você ainda não tem assinatura ativa.");
+            $this->send_html($tg, $chat_id, "🎫 Você ainda não tem assinatura ativa.");
             $this->show_plans($tg, $chat_id, $user_id);
             return;
         }
         $link = $this->create_invite($active);
         if ($link === '') {
-            $tg->send_message($chat_id, "⚠️ Não consegui gerar o link agora. Tente novamente em instantes.");
+            $this->send_html($tg, $chat_id, "⚠️ Não consegui gerar o link agora. Tente novamente em instantes.");
             return;
         }
         $keyboard = array('inline_keyboard' => array(
             array(array('text' => '🔞 Entrar no grupo VIP', 'url' => $link)),
         ));
-        $tg->send_message($chat_id, "🔗 Aqui está seu novo link de entrada (único, vale por 24h):", $keyboard);
+        $this->send_html($tg, $chat_id, "🔗 Aqui está seu novo link de entrada (único, vale por 24h):", $keyboard);
     }
 
     /* ---------------- Vencidos ---------------- */
@@ -660,7 +771,7 @@ class Vipbot_flow
             $this->model->update_subscription((int)$sub->id, array('status' => 'expired'));
             $this->model->log('expired', 'Assinatura #' . (int)$sub->id . ' vencida e removida (' . $this->user_label($sub) . ')', null);
             if ($tg !== null) {
-                $tg->send_message((int)$sub->telegram_user_id, "⏰ Sua assinatura VIP +18 venceu e o acesso ao grupo foi encerrado.\n\nQuer continuar? Toque abaixo e renove em segundos:", array('inline_keyboard' => array(
+                $this->send_html($tg, (int)$sub->telegram_user_id, "⏰ Sua assinatura VIP +18 venceu e o acesso ao grupo foi encerrado.\n\nQuer continuar? Toque abaixo e renove em segundos:", array('inline_keyboard' => array(
                     array(array('text' => '🔄 Renovar agora', 'callback_data' => 'plans')),
                 )));
             }

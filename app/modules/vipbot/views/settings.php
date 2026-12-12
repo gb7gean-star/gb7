@@ -124,7 +124,8 @@
           <div class="col-md-12">
             <div class="form-group">
               <label>Mensagem de venda (texto único, vai junto da mídia)</label>
-              <textarea class="form-control square" name="sales_message" rows="6"><?php echo strip_tags($sales_message); ?></textarea>
+              <textarea class="form-control square" name="sales_message" rows="6"><?php echo htmlspecialchars($sales_message, ENT_QUOTES, 'UTF-8'); ?></textarea>
+              <small class="text-muted">Formatação do Telegram: use <code>&lt;blockquote&gt;❤️ linha 1&#10;❤️ linha 2&lt;/blockquote&gt;</code> para o bloco de citação verde e <code>&lt;b&gt;negrito&lt;/b&gt;</code> para negrito. Tags permitidas: b, i, u, s, code, blockquote e link https.</small>
             </div>
           </div>
           <div class="col-md-6">
@@ -136,7 +137,8 @@
           <div class="col-md-12">
             <div class="form-group">
               <label>Mensagem pós-pagamento (vai com o link de entrada)</label>
-              <textarea class="form-control square" name="post_payment_message" rows="3"><?php echo strip_tags($post_payment_message); ?></textarea>
+              <textarea class="form-control square" name="post_payment_message" rows="3"><?php echo htmlspecialchars($post_payment_message, ENT_QUOTES, 'UTF-8'); ?></textarea>
+              <small class="text-muted">Aceita a mesma formatação: <code>&lt;blockquote&gt;...&lt;/blockquote&gt;</code>, <code>&lt;b&gt;negrito&lt;/b&gt;</code>, <code>&lt;i&gt;itálico&lt;/i&gt;</code>.</small>
             </div>
           </div>
           <div class="col-md-12">

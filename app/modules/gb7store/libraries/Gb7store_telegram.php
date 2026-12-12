@@ -88,11 +88,14 @@ class Gb7store_telegram
         return $this->api('sendMessage', $params);
     }
 
-    public function send_photo($chat_id, $file_path, $caption = null, $reply_markup = null, $mime = 'image/png', $filename = 'photo.png')
+    public function send_photo($chat_id, $file_path, $caption = null, $reply_markup = null, $mime = 'image/png', $filename = 'photo.png', $parse_mode = null)
     {
         $params = array('chat_id' => $chat_id);
         if ($caption !== null && $caption !== '') {
             $params['caption'] = $caption;
+        }
+        if ($parse_mode !== null && $parse_mode !== '') {
+            $params['parse_mode'] = $parse_mode;
         }
         if ($reply_markup !== null) {
             $params['reply_markup'] = $reply_markup;

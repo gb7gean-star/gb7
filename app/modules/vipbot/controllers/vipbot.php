@@ -175,7 +175,12 @@ class vipbot extends MX_Controller
             'sales_message', 'button_text', 'post_payment_message',
         );
         foreach ($fields as $f) {
-            $v = $this->input->post($f);
+            // Mensagens do bot podem conter formatação HTML do Telegram
+            // (ex.: <blockquote>): preserva as tags no salvamento. A
+            // limpeza segura acontece no envio (Vipbot_flow::format_html)
+            // e a exibição no painel escapa o texto.
+            $keep_tags = ($f === 'sales_message' || $f === 'post_payment_message');
+            $v = $keep_tags ? $this->input->post($f, false) : $this->input->post($f);
             if ($v !== null) {
                 if ($f === 'promo_bot_username' || $f === 'sales_bot_username' || $f === 'support_username') {
                     $v = ltrim(trim((string)$v), '@');
