@@ -379,6 +379,39 @@ class vipbot extends MX_Controller
         ms(array('status' => 'success', 'message' => 'Mídia removida da fila'));
     }
 
+    /** Apaga de uma vez só as mídias marcadas nas caixinhas da fila. */
+    public function ajax_queue_delete_selected()
+    {
+        $item_ids = $this->input->post('item_ids');
+        if (!is_array($item_ids)) {
+            $item_ids = ($item_ids === null || $item_ids === '') ? array() : array($item_ids);
+        }
+        $ids = array();
+        foreach ($item_ids as $id) {
+            $id = (int)$id;
+            if ($id > 0) {
+                $ids[$id] = $id;
+            }
+        }
+        $ids = array_values($ids);
+        if (empty($ids)) {
+            ms(array('status' => 'error', 'message' => 'Selecione pelo menos uma mídia para apagar'));
+        }
+        $removed = $this->model->delete_queue_items($ids);
+        $this->model->log('queue_delete_selected', $removed . ' mídia(s) selecionada(s) removida(s) da fila pelo painel (IDs: ' . implode(',', $ids) . ')', null);
+        $counts = $this->model->queue_counts();
+        $total = $counts['waiting'] + $counts['posted'] + $counts['error'];
+        ms(array('status' => 'success', 'message' => $removed . ' mídia(s) selecionada(s) apagada(s). Restam ' . $total . ' na fila.'));
+    }
+
+    /** Limpa a fila inteira (todos os status). O histórico de envios fica. */
+    public function ajax_queue_clear_all()
+    {
+        $removed = $this->model->clear_queue();
+        $this->model->log('queue_clear_all', 'Fila de mídias limpa pelo painel (' . $removed . ' mídia(s) removida(s))', null);
+        ms(array('status' => 'success', 'message' => 'Fila limpa: ' . $removed . ' mídia(s) apagada(s).'));
+    }
+
     public function ajax_queue_requeue()
     {
         $item_id = (int)$this->input->post('item_id');

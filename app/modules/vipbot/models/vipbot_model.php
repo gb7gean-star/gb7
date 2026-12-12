@@ -566,16 +566,78 @@ class vipbot_model extends MY_Model
         $this->db->update($this->tb_queue, $data, array('id' => (int)$item_id));
     }
 
+    /**
+     * Renumera os itens aguardando (sort 1..n, na ordem atual),
+     * para o ciclo ficar sempre organizado depois de apagar/mover.
+     */
+    public function normalize_queue_order()
+    {
+        $this->db->select('id');
+        $this->db->from($this->tb_queue);
+        $this->db->where('status', 'waiting');
+        $this->db->order_by('sort', 'ASC');
+        $this->db->order_by('id', 'ASC');
+        $rows = $this->db->get()->result();
+        foreach ($rows as $i => $r) {
+            $this->db->update($this->tb_queue, array('sort' => $i + 1, 'changed' => NOW), array('id' => (int)$r->id));
+        }
+    }
+
     public function delete_queue_item($item_id)
     {
         $this->db->delete($this->tb_queue, array('id' => (int)$item_id));
+        $removed = (int)$this->db->affected_rows();
+        if ($removed > 0) {
+            $this->normalize_queue_order();
+        }
+        return $removed;
+    }
+
+    /**
+     * Apaga vários itens da fila de uma vez (só os IDs informados).
+     * O histórico de envios (vipbot_broadcasts) não é tocado.
+     * Retorna quantos foram apagados.
+     */
+    public function delete_queue_items($item_ids)
+    {
+        $ids = array();
+        if (is_array($item_ids)) {
+            foreach ($item_ids as $id) {
+                $id = (int)$id;
+                if ($id > 0) {
+                    $ids[$id] = $id;
+                }
+            }
+        }
+        $ids = array_values($ids);
+        if (empty($ids)) {
+            return 0;
+        }
+        $this->db->where_in('id', $ids);
+        $this->db->delete($this->tb_queue);
+        $removed = (int)$this->db->affected_rows();
+        if ($removed > 0) {
+            $this->normalize_queue_order();
+        }
+        return $removed;
+    }
+
+    /** Limpa a fila inteira (todos os status). Retorna quantos saíram. */
+    public function clear_queue()
+    {
+        $this->db->delete($this->tb_queue);
+        return (int)$this->db->affected_rows();
     }
 
     /** Remove da fila os itens já postados (o histórico de envios fica). */
     public function clear_posted_queue()
     {
         $this->db->delete($this->tb_queue, array('status' => 'posted'));
-        return (int)$this->db->affected_rows();
+        $removed = (int)$this->db->affected_rows();
+        if ($removed > 0) {
+            $this->normalize_queue_order();
+        }
+        return $removed;
     }
 
     /**

@@ -274,12 +274,22 @@
       <button type="submit" class="btn btn-primary mb-1">Enviar para a fila</button>
     </form>
   </div>
+  <?php $queue_total = (int)$queue_counts['waiting'] + (int)$queue_counts['posted'] + (int)$queue_counts['error']; ?>
+  <div class="px-3 py-2 border-top d-flex flex-wrap align-items-center" style="gap:10px;">
+    <label class="mb-0" style="cursor:pointer;">
+      <input type="checkbox" id="vip-queue-select-all" <?php echo empty($queue) ? 'disabled' : ''; ?>> Selecionar todos
+    </label>
+    <span class="text-muted" id="vip-queue-selected-count">0 selecionada(s)</span>
+    <button type="button" class="btn btn-sm btn-danger" id="vip-queue-delete-selected" disabled>Apagar selecionados</button>
+    <button type="button" class="btn btn-sm btn-outline-danger" id="vip-queue-clear-all" data-total="<?php echo $queue_total; ?>" <?php echo $queue_total === 0 ? 'disabled' : ''; ?>>Apagar tudo</button>
+  </div>
   <div class="table-responsive sg-table-wrap">
     <table class="table table-hover table-bordered table-vcenter card-table">
-      <thead><tr><th>#</th><th>Mídia</th><th>Arquivo</th><th>Status</th><th>Ações</th></tr></thead>
+      <thead><tr><th style="width:36px;">Sel.</th><th>#</th><th>Mídia</th><th>Arquivo</th><th>Status</th><th>Ações</th></tr></thead>
       <tbody>
         <?php $cycle_pos = 0; foreach ($queue as $q) { $is_waiting = ($q->status === 'waiting'); if ($is_waiting) { $cycle_pos++; } ?>
         <tr>
+          <td><input type="checkbox" class="vip-queue-select" value="<?php echo (int)$q->id; ?>" aria-label="Selecionar mídia #<?php echo (int)$q->id; ?>"></td>
           <td><?php echo $is_waiting ? (int)$cycle_pos : '—'; ?></td>
           <td style="width:110px;">
             <?php if (!empty($q->has_data) && $q->media_type === 'image') { ?>
@@ -322,7 +332,7 @@
         </tr>
         <?php } ?>
         <?php if (empty($queue)) { ?>
-        <tr><td colspan="5" class="text-center text-muted">Fila vazia. Suba mídias aqui ou mande vídeos/fotos no privado do bot de divulgação.</td></tr>
+        <tr><td colspan="6" class="text-center text-muted">Fila vazia. Suba mídias aqui ou mande vídeos/fotos no privado do bot de divulgação.</td></tr>
         <?php } ?>
       </tbody>
     </table>
@@ -400,6 +410,46 @@ $(document).on('click', '.vip-queue-delete', function(){
   $.post('<?php echo cn('vipbot/ajax_queue_delete'); ?>', {token: token, item_id: $(this).data('id')}, vipResult)
     .fail(function(){ $('#vip-result').html('<div class="alert alert-danger">Falha de rede. Tente novamente.</div>'); });
 });
+function vipQueueSelectedIds(){
+  return $('.vip-queue-select:checked').map(function(){ return $(this).val(); }).get();
+}
+function vipQueueUpdateSelection(){
+  var total = $('.vip-queue-select').length;
+  var selected = vipQueueSelectedIds().length;
+  $('#vip-queue-selected-count').text(selected + ' selecionada(s)');
+  $('#vip-queue-delete-selected').prop('disabled', selected === 0);
+  var all = $('#vip-queue-select-all');
+  all.prop('checked', total > 0 && selected === total);
+  all.prop('indeterminate', selected > 0 && selected < total);
+}
+$(document).on('change', '#vip-queue-select-all', function(){
+  $('.vip-queue-select').prop('checked', $(this).prop('checked'));
+  vipQueueUpdateSelection();
+});
+$(document).on('change', '.vip-queue-select', vipQueueUpdateSelection);
+$(document).on('click', '#vip-queue-delete-selected', function(){
+  var ids = vipQueueSelectedIds();
+  if (ids.length === 0) { return; }
+  if (!confirm('Apagar ' + ids.length + ' mídia(s) selecionada(s) da fila? Essa ação não tem volta.')) { return; }
+  var btn = $(this);
+  btn.prop('disabled', true).text('Apagando...');
+  $('#vip-queue-clear-all').prop('disabled', true);
+  $.post('<?php echo cn('vipbot/ajax_queue_delete_selected'); ?>', {token: token, item_ids: ids}, vipResult)
+    .fail(function(){ $('#vip-result').html('<div class="alert alert-danger">Falha de rede. Tente novamente.</div>'); })
+    .always(function(){ btn.text('Apagar selecionados'); $('#vip-queue-clear-all').prop('disabled', false); vipQueueUpdateSelection(); });
+});
+$(document).on('click', '#vip-queue-clear-all', function(){
+  var total = parseInt($(this).data('total'), 10) || 0;
+  if (total === 0) { return; }
+  if (!confirm('Apagar TODAS as ' + total + ' mídia(s) da fila? Isso limpa o ciclo inteiro e não tem volta. O histórico de envios continua.')) { return; }
+  var btn = $(this);
+  btn.prop('disabled', true).text('Apagando...');
+  $('#vip-queue-delete-selected').prop('disabled', true);
+  $.post('<?php echo cn('vipbot/ajax_queue_clear_all'); ?>', {token: token}, vipResult)
+    .fail(function(){ $('#vip-result').html('<div class="alert alert-danger">Falha de rede. Tente novamente.</div>'); })
+    .always(function(){ btn.text('Apagar tudo'); btn.prop('disabled', false); vipQueueUpdateSelection(); });
+});
+vipQueueUpdateSelection();
 $(document).on('click', '.vip-queue-requeue', function(){
   $.post('<?php echo cn('vipbot/ajax_queue_requeue'); ?>', {token: token, item_id: $(this).data('id')}, vipResult)
     .fail(function(){ $('#vip-result').html('<div class="alert alert-danger">Falha de rede. Tente novamente.</div>'); });
