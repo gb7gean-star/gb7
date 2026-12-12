@@ -32,13 +32,23 @@ class Vipbot_flow
     public function promo_bot()
     {
         $token = trim((string)$this->model->get_setting('promo_bot_token', ''));
-        return $token !== '' ? new Gb7store_telegram($token) : null;
+        if ($token === '') {
+            return null;
+        }
+        $tg = new Gb7store_telegram($token);
+        $tg->set_protect_content($this->model->protect_content());
+        return $tg;
     }
 
     public function sales_bot()
     {
         $token = trim((string)$this->model->get_setting('sales_bot_token', ''));
-        return $token !== '' ? new Gb7store_telegram($token) : null;
+        if ($token === '') {
+            return null;
+        }
+        $tg = new Gb7store_telegram($token);
+        $tg->set_protect_content($this->model->protect_content());
+        return $tg;
     }
 
     public function sales_username()

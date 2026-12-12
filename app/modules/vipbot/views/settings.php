@@ -151,6 +151,16 @@
               <small class="text-muted">Manual: o pagamento aprovado entra na fila de entregas e você entrega em Assinantes → Entregar agora. A contagem da assinatura começa na entrega.</small>
             </div>
           </div>
+          <div class="col-md-12">
+            <div class="form-group">
+              <label>Proteção de conteúdo (anti-print/encaminhar)</label>
+              <select class="form-control square" name="protect_content">
+                <option value="1" <?php echo !empty($protect_content) ? 'selected' : ''; ?>>Ligada (recomendado)</option>
+                <option value="0" <?php echo empty($protect_content) ? 'selected' : ''; ?>>Desligada</option>
+              </select>
+              <small class="text-muted">Com a proteção ligada, tudo que os dois bots enviam (divulgação nos grupos e no privado, planos, Pix/QR e entrega do acesso) não pode ser encaminhado, salvo/baixado nem copiado nos apps oficiais do Telegram, e o print de tela é bloqueado no Android onde o app respeita a proteção. Limite: fotografar a tela com outro celular não há como bloquear.</small>
+            </div>
+          </div>
           <div class="col-md-6">
             <div class="form-group">
               <label>Horários de atendimento</label>

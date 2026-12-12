@@ -181,6 +181,7 @@ class vipbot extends MX_Controller
             'sales_message' => $this->model->sales_message(),
             'plans_message' => $this->model->plans_message(),
             'delivery_mode' => $this->model->delivery_mode(),
+            'protect_content' => $this->model->protect_content(),
             'support_hours' => $this->model->support_hours(),
             'delivery_deadline' => $this->model->delivery_deadline(),
             'button_text' => $this->model->button_text(),
@@ -202,6 +203,7 @@ class vipbot extends MX_Controller
             'support_username', 'notify_chat_id', 'promo_group_ids',
             'sales_message', 'plans_message', 'button_text', 'post_payment_message',
             'delivery_mode', 'support_hours', 'delivery_deadline',
+            'protect_content',
         );
         foreach ($fields as $f) {
             // Mensagens do bot podem conter formatação HTML do Telegram
@@ -213,6 +215,9 @@ class vipbot extends MX_Controller
             if ($v !== null) {
                 if ($f === 'promo_bot_username' || $f === 'sales_bot_username' || $f === 'support_username') {
                     $v = ltrim(trim((string)$v), '@');
+                }
+                if ($f === 'protect_content') {
+                    $v = trim((string)$v) === '0' ? '0' : '1';
                 }
                 $this->model->set_setting($f, trim((string)$v));
             }

@@ -14,6 +14,16 @@ class Gb7store_telegram
 {
     private $token;
     private $api_base;
+    private $protect_content = false;
+
+    /** Métodos de envio que aceitam protect_content na Bot API. */
+    private static $protectable_methods = array(
+        'sendMessage', 'sendPhoto', 'sendVideo', 'sendAnimation',
+        'sendAudio', 'sendDocument', 'sendSticker', 'sendVideoNote',
+        'sendVoice', 'sendLocation', 'sendVenue', 'sendContact',
+        'sendPoll', 'sendDice', 'sendMediaGroup', 'copyMessage',
+        'forwardMessage', 'sendInvoice', 'sendGame',
+    );
 
     public function __construct($token = '')
     {
@@ -27,6 +37,34 @@ class Gb7store_telegram
     }
 
     /**
+     * Liga/desliga a proteção de conteúdo (protect_content) em todos
+     * os envios deste cliente: o Telegram bloqueia encaminhar, salvar
+     * mídia e copiar o conteúdo nos clientes oficiais (e screenshot
+     * no Android onde o cliente respeita a flag). Padrão: desligado —
+     * só quem chama este método ativa (ex.: VIP BOT).
+     */
+    public function set_protect_content($enabled)
+    {
+        $this->protect_content = (bool)$enabled;
+    }
+
+    public function protect_content_enabled()
+    {
+        return $this->protect_content;
+    }
+
+    /** Injeta protect_content nos métodos de envio, se ligado. */
+    protected function prepare_params($method, $params)
+    {
+        if ($this->protect_content
+            && in_array($method, self::$protectable_methods, true)
+            && !isset($params['protect_content'])) {
+            $params['protect_content'] = true;
+        }
+        return $params;
+    }
+
+    /**
      * Chamada genérica à Bot API. $files = ['campo' => CURLFile].
      * Retorna o array decodificado ou array('ok' => false, 'error' => ...).
      */
@@ -35,6 +73,8 @@ class Gb7store_telegram
         if ($this->token === '') {
             return array('ok' => false, 'error' => 'bot_token vazio');
         }
+
+        $params = $this->prepare_params($method, $params);
 
         $url = $this->api_base . $method;
         $ch = curl_init($url);
@@ -49,7 +89,14 @@ class Gb7store_telegram
             // string JSON, senão o cURL envia "Array" e o Telegram rejeita (400).
             $post = array();
             foreach ($params as $key => $value) {
-                $post[$key] = is_array($value) ? json_encode($value) : $value;
+                if (is_array($value)) {
+                    $post[$key] = json_encode($value);
+                } elseif (is_bool($value)) {
+                    // Multipart: boolean vai como "true"/"false" (ex.: protect_content).
+                    $post[$key] = $value ? 'true' : 'false';
+                } else {
+                    $post[$key] = $value;
+                }
             }
             foreach ($files as $field => $file) {
                 $post[$field] = $file;

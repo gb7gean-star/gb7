@@ -231,6 +231,16 @@ class vipbot_model extends MY_Model
         return $v !== '' ? $v : 'em até 1 hora dentro do horário de atendimento';
     }
 
+    /**
+     * Proteção de conteúdo dos bots (protect_content): bloqueia
+     * encaminhar, salvar mídia e copiar nos clientes oficiais do
+     * Telegram. Ligada por padrão; só desliga se o admin escolher.
+     */
+    public function protect_content()
+    {
+        return trim((string)$this->get_setting('protect_content', '1')) !== '0';
+    }
+
     /** Troca {prazo}, {horarios}, {plano} e {validade} na mensagem. */
     public function render_message($text, $sub = null)
     {
