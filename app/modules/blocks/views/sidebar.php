@@ -186,6 +186,19 @@
 
       <?php if (get_role('admin') || get_role('supporter')) { ?>
       <li class="nav-item">
+        <a class="nav-link <?php if(segment(1) == 'vipbot') echo "active"; else echo ""; ?>" href="<?php echo cn('vipbot'); ?>" data-toggle="tooltip" data-placement="right" title="VIP BOT +18 - Assinaturas do grupo VIP">
+          <span class="nav-icon">
+            <i class="icon fe fe-lock"></i>
+          </span>
+          <span class="nav-text">
+            VIP BOT +18
+          </span>
+        </a>
+      </li>
+      <?php } ?>
+
+      <?php if (get_role('admin') || get_role('supporter')) { ?>
+      <li class="nav-item">
         <a class="nav-link <?php if(segment(1) == 'backup') echo "active"; else echo ""; ?>" href="<?php echo cn('backup'); ?>" data-toggle="tooltip" data-placement="right" title="Download - backup do site">
           <span class="nav-icon">
             <i class="icon fe fe-download"></i>

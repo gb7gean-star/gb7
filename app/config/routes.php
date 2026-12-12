@@ -86,6 +86,12 @@ $route['checkout/gb7store/mercadopago']           = 'gb7store/webhook/mercadopag
 // SMM BOT — webhook por slug (um bot por URL); ver app/modules/smmbot.
 $route['checkout/smmbot/telegram/(:any)']        = 'smmbot/webhook/telegram/$1';
 
+// VIP BOT +18 — webhooks públicos (divulgação, vendas, Pix) e cron de vencidos.
+$route['checkout/vipbot/promo']                  = 'vipbot/webhook/promo';
+$route['checkout/vipbot/sales']                  = 'vipbot/webhook/sales';
+$route['checkout/vipbot/mercadopago']            = 'vipbot/webhook/mercadopago';
+$route['cron/vipbot']                            = 'vipbot/webhook/cron';
+
 $route['/checkout/success/([a-z0-9]{32})']            = 'checkout/success';
 
 $route['payment/([a-z0-9]{32})']                = 'payment/index';
