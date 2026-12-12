@@ -56,9 +56,9 @@ class Vipbot_flow
         return 'R$ ' . number_format((float)$value, 2, ',', '.');
     }
 
-    /* ---------------- Cupom de 50% (5 minutos) ---------------- */
+    /* ---------------- Desconto fixo de 50% (sem prazo) ---------------- */
 
-    /** Preço cheio do plano (sem cupom). Sem cheio cadastrado, vale o preço. */
+    /** Preço cheio de referência do plano. Sem cheio cadastrado, vale o preço. */
     public static function full_price($plan)
     {
         $full = isset($plan->full_price) ? (float)$plan->full_price : 0;
@@ -76,10 +76,10 @@ class Vipbot_flow
         return (int)round((1 - ($price / $full)) * 100);
     }
 
-    /** Preço cobrado: com cupom ativo, o preço com desconto; senão, o cheio. */
-    public static function effective_price($plan, $promo_active)
+    /** Preço cobrado: o valor com desconto é fixo e vale a qualquer hora. */
+    public static function effective_price($plan)
     {
-        return $promo_active ? (float)$plan->price : self::full_price($plan);
+        return (float)$plan->price;
     }
 
     /**
@@ -97,45 +97,16 @@ class Vipbot_flow
         return 'Plano digital GB7 - ' . $days . ($days === 1 ? ' dia' : ' dias');
     }
 
-    /**
-     * Situação do cupom: 'none' (nunca aberto), 'active' ou 'expired'.
-     * $now é injetável para teste com relógio simulado.
-     */
-    public static function promo_status($promo_until, $now = null)
-    {
-        $promo_until = (int)$promo_until;
-        if ($promo_until <= 0) {
-            return 'none';
-        }
-        $now = $now === null ? time() : (int)$now;
-        return $now < $promo_until ? 'active' : 'expired';
-    }
-
     /** Rótulo do botão do plano, no formato do print (preço com ponto). */
-    public static function plan_button_label($plan, $promo_active)
+    public static function plan_button_label($plan)
     {
-        $price = self::effective_price($plan, $promo_active);
+        $price = self::effective_price($plan);
         $label = $plan->name . ' - R$ ' . number_format($price, 2, '.', '');
         $pct = self::discount_pct($plan);
-        if ($promo_active && $pct > 0) {
+        if ($pct > 0) {
             $label .= ' (-' . $pct . '%)';
         }
         return $label;
-    }
-
-    /**
-     * Garante o cupom ao abrir os planos: sem cupom, começa agora
-     * (5 minutos). Retorna true se o desconto está valendo.
-     */
-    private function promo_active_now($user_id)
-    {
-        $until = $this->model->get_promo_until($user_id);
-        $status = self::promo_status($until);
-        if ($status === 'none') {
-            $this->model->set_promo_until($user_id, time() + 300);
-            return true;
-        }
-        return $status === 'active';
     }
 
     /**
@@ -497,7 +468,6 @@ class Vipbot_flow
             if (!empty($sub) && (int)$sub->telegram_user_id === $user_id && $sub->status === 'awaiting_payment') {
                 $this->model->update_subscription($sub_id, array('status' => 'cancelled'));
             }
-            // Cancelar não renova o cupom: só /start recomeça os 5 minutos.
             $this->model->set_state($user_id, null, null, null);
             $this->show_plans($tg, $chat_id, $user_id);
         } elseif ($data === 'myaccess') {
@@ -535,12 +505,10 @@ class Vipbot_flow
             $this->send_html($tg, $chat_id, "⚠️ Nenhum plano disponível no momento. Tente novamente mais tarde.");
             return;
         }
-        // Abrir os planos começa o cupom de 5 minutos (se ainda não houver).
-        $promo_active = $this->promo_active_now($user_id);
         $rows = array();
         foreach ($plans as $plan) {
             $rows[] = array(array(
-                'text' => self::plan_button_label($plan, $promo_active),
+                'text' => self::plan_button_label($plan),
                 'callback_data' => 'plan_' . (int)$plan->id,
             ));
         }
@@ -548,11 +516,7 @@ class Vipbot_flow
         if (!empty($active)) {
             $rows[] = array(array('text' => '🎫 Meu acesso VIP', 'callback_data' => 'myaccess'));
         }
-        if ($promo_active) {
-            $text = $this->model->plans_message();
-        } else {
-            $text = "⏰ Seu cupom de 50% expirou!\n\nOs planos abaixo estão com o preço cheio. Envie /start para começar de novo e tentar um novo cupom:";
-        }
+        $text = $this->model->plans_message();
         $this->send_html($tg, $chat_id, $text, array('inline_keyboard' => $rows));
     }
 
@@ -566,14 +530,11 @@ class Vipbot_flow
             $this->show_plans($tg, $chat_id, $user_id);
             return;
         }
-        $promo_active = self::promo_status($this->model->get_promo_until($user_id)) === 'active';
-        $price = self::effective_price($plan, $promo_active);
+        $price = self::effective_price($plan);
         $this->model->set_state($user_id, 'awaiting_email', $plan_id, null);
         $note = '';
-        if (!$promo_active && self::discount_pct($plan) > 0) {
-            $note = "\n\n⏰ O cupom de 50% expirou, então este Pix sai pelo preço cheio. Envie /start para tentar um novo cupom.";
-        } elseif ($promo_active && self::discount_pct($plan) > 0) {
-            $note = "\n\n🎟️ Cupom de 50% aplicado! Gere o Pix dentro do prazo para manter o desconto.";
+        if (self::discount_pct($plan) > 0) {
+            $note = "\n\n🎟️ Desconto de 50% aplicado!";
         }
         $this->send_html($tg, $chat_id, "🔥 Plano escolhido: " . $plan->name . " — " . $this->money($price) . $note . "\n\n📧 Para gerar o Pix, envie seu e-mail (o Mercado Pago exige um e-mail para a cobrança). É só digitar aqui:");
     }
@@ -598,11 +559,10 @@ class Vipbot_flow
         $name = trim(((isset($from['first_name']) ? $from['first_name'] : '') . ' ' . (isset($from['last_name']) ? $from['last_name'] : '')));
         $username = isset($from['username']) ? (string)$from['username'] : '';
 
-        // O preço é fechado na geração do Pix: dentro do cupom, desconto;
-        // depois, preço cheio. Pix já gerado mantém o valor até expirar.
-        $promo_active = self::promo_status($this->model->get_promo_until($user_id)) === 'active';
-        $amount = self::effective_price($plan, $promo_active);
-        $discounted = $promo_active && self::discount_pct($plan) > 0;
+        // O preço com desconto é fixo: o Pix sempre sai por ele,
+        // sem prazo nem janela de expiração.
+        $amount = self::effective_price($plan);
+        $discounted = self::discount_pct($plan) > 0;
 
         $this->model->cancel_unpaid_pending($user_id);
         $sub_id = $this->model->create_subscription(array(
@@ -615,7 +575,7 @@ class Vipbot_flow
             'amount' => number_format($amount, 2, '.', ''),
             'status' => 'awaiting_payment',
             'payer_email' => $email,
-            'note' => $discounted ? 'Cupom 50% aplicado' : null,
+            'note' => $discounted ? 'Desconto fixo de 50% aplicado' : null,
         ));
         $reference = 'vipbot_' . $sub_id;
         $this->model->update_subscription($sub_id, array('external_reference' => $reference));
@@ -655,7 +615,7 @@ class Vipbot_flow
             'mp_payment_id' => (string)$payment->id,
             'pix_copia_cola' => $copia_cola,
         ));
-        $this->model->log('pix_created', 'Pix criado para assinatura #' . $sub_id . ' (' . $plan->name . ', ' . $this->money($amount) . ($discounted ? ', cupom 50%' : ', preço cheio') . ')', null);
+        $this->model->log('pix_created', 'Pix criado para assinatura #' . $sub_id . ' (' . $plan->name . ', ' . $this->money($amount) . ($discounted ? ', desconto fixo de 50%' : ', sem desconto') . ')', null);
 
         $keyboard_rows = array();
         if ($copia_cola !== '' && mb_strlen($copia_cola, 'UTF-8') <= 256) {
@@ -665,7 +625,7 @@ class Vipbot_flow
         $keyboard_rows[] = array(array('text' => '❌ Cancelar', 'callback_data' => 'cancel_' . $sub_id));
         $keyboard = array('inline_keyboard' => $keyboard_rows);
 
-        $caption = "💳 Pix gerado — " . $plan->name . " (" . $this->money($amount) . ($discounted ? ', com cupom de 50% 🎟️' : '') . ")\n\nEscaneie o QR Code ou copie o código abaixo. Assim que o pagamento for aprovado, seu acesso é liberado automaticamente aqui.";
+        $caption = "💳 Pix gerado — " . $plan->name . " (" . $this->money($amount) . ($discounted ? ', com desconto de 50% 🎟️' : '') . ")\n\nEscaneie o QR Code ou copie o código abaixo. Assim que o pagamento for aprovado, seu acesso é liberado automaticamente aqui.";
         if ($qr_base64 !== '') {
             $tmp = tempnam(sys_get_temp_dir(), 'vipqr_') . '.png';
             file_put_contents($tmp, base64_decode($qr_base64));

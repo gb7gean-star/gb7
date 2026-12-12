@@ -26,24 +26,21 @@ class vipbot_model extends MY_Model
             "CREATE TABLE IF NOT EXISTS vipbot_settings (id INT NOT NULL AUTO_INCREMENT, `key` VARCHAR(100) NOT NULL, value TEXT NULL, changed DATETIME NOT NULL, PRIMARY KEY(id), UNIQUE KEY uk_key(`key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
             "CREATE TABLE IF NOT EXISTS vipbot_plans (id INT NOT NULL AUTO_INCREMENT, name VARCHAR(100) NOT NULL, days INT NOT NULL DEFAULT 30, price DECIMAL(10,2) NOT NULL DEFAULT 0, full_price DECIMAL(10,2) NOT NULL DEFAULT 0, status TINYINT NOT NULL DEFAULT 1, sort INT NOT NULL DEFAULT 0, created DATETIME NOT NULL, changed DATETIME NOT NULL, PRIMARY KEY(id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
             "CREATE TABLE IF NOT EXISTS vipbot_subscriptions (id INT NOT NULL AUTO_INCREMENT, telegram_user_id BIGINT NOT NULL, telegram_username VARCHAR(100) NULL, telegram_name VARCHAR(150) NULL, plan_id INT NULL, plan_name VARCHAR(100) NULL, plan_days INT NULL, amount DECIMAL(10,2) NOT NULL DEFAULT 0, status VARCHAR(30) NOT NULL DEFAULT 'awaiting_payment', mp_payment_id VARCHAR(50) NULL, external_reference VARCHAR(100) NULL, payer_email VARCHAR(150) NULL, pix_copia_cola TEXT NULL, invite_link VARCHAR(255) NULL, invite_expires DATETIME NULL, starts_at DATETIME NULL, expires_at DATETIME NULL, note VARCHAR(255) NULL, created DATETIME NOT NULL, changed DATETIME NOT NULL, PRIMARY KEY(id), UNIQUE KEY uk_mp(mp_payment_id), KEY idx_user(telegram_user_id), KEY idx_status(status), KEY idx_expires(expires_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-            "CREATE TABLE IF NOT EXISTS vipbot_state (telegram_user_id BIGINT NOT NULL, step VARCHAR(50) NULL, plan_id INT NULL, subscription_id INT NULL, promo_until DATETIME NULL, updated DATETIME NOT NULL, PRIMARY KEY(telegram_user_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS vipbot_state (telegram_user_id BIGINT NOT NULL, step VARCHAR(50) NULL, plan_id INT NULL, subscription_id INT NULL, updated DATETIME NOT NULL, PRIMARY KEY(telegram_user_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
             "CREATE TABLE IF NOT EXISTS vipbot_video (id INT NOT NULL, filename VARCHAR(255) NULL, mime VARCHAR(100) NULL, size INT NOT NULL DEFAULT 0, data LONGBLOB NULL, telegram_file_id VARCHAR(255) NULL, created DATETIME NOT NULL, changed DATETIME NOT NULL, PRIMARY KEY(id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
             "CREATE TABLE IF NOT EXISTS vipbot_broadcasts (id INT NOT NULL AUTO_INCREMENT, chat_id VARCHAR(100) NOT NULL, media_type VARCHAR(10) NOT NULL DEFAULT 'video', video_filename VARCHAR(255) NULL, video_size INT NOT NULL DEFAULT 0, message_id BIGINT NULL, status VARCHAR(20) NOT NULL DEFAULT 'sent', error VARCHAR(500) NULL, created DATETIME NOT NULL, PRIMARY KEY(id), KEY idx_created(created)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         );
         foreach ($sqls as $sql) {
             $this->db->query($sql);
         }
-        // Migrações aditivas (bancos criados antes do cupom).
+        // Migração aditiva (bancos criados antes do desconto fixo).
         if (!$this->db->field_exists('full_price', $this->tb_plans)) {
             $this->db->query("ALTER TABLE vipbot_plans ADD COLUMN full_price DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER price");
-        }
-        if (!$this->db->field_exists('promo_until', $this->tb_state)) {
-            $this->db->query("ALTER TABLE vipbot_state ADD COLUMN promo_until DATETIME NULL AFTER subscription_id");
         }
         $this->seed_coupon_plans();
     }
 
-    /** Planos padrão do cupom de 50% (preço com desconto x preço cheio). */
+    /** Planos padrão com desconto fixo de 50% (preço cobrado x preço cheio de referência). */
     public function canonical_plans()
     {
         return array(
@@ -55,7 +52,7 @@ class vipbot_model extends MY_Model
     }
 
     /**
-     * Semeia os planos do cupom uma única vez: atualiza os planos
+     * Semeia os planos com desconto fixo uma única vez: atualiza os planos
      * existentes (por ordem) e desativa os que não fazem parte da
      * lista. Depois disso, o painel manda — nada é sobrescrito.
      */
@@ -104,7 +101,7 @@ class vipbot_model extends MY_Model
             }
         }
         $this->set_setting('plans_coupon_v2', '1');
-        $this->log('plan', 'Planos do cupom de 50% aplicados (3 dias R$ 18, 30 dias R$ 22, vitalício R$ 25, VIP+Casais+Famosas R$ 35)', null);
+        $this->log('plan', 'Planos com desconto fixo de 50% aplicados (3 dias R$ 18, 30 dias R$ 22, vitalício R$ 25, VIP+Casais+Famosas R$ 35)', null);
     }
 
     /* ---------------- Configurações ---------------- */
@@ -182,7 +179,11 @@ class vipbot_model extends MY_Model
         return "🔥 VIP +18 — conteúdo adulto exclusivo, lives, amadoras e muito mais. Acesso imediato após o pagamento, sigilo total. Escolha seu plano e libere o acesso agora:";
     }
 
-    /** Mensagem do bot de vendas exibida junto aos planos (cupom). */
+    /**
+     * Mensagem do bot de vendas exibida junto aos planos. A frase de
+     * urgência sobre 5 minutos faz parte do texto de venda; o preço
+     * com desconto é fixo e não expira.
+     */
     public function plans_message()
     {
         $msg = trim((string)$this->get_setting('plans_message', ''));
@@ -416,37 +417,6 @@ class vipbot_model extends MY_Model
     public function clear_state($telegram_user_id)
     {
         $this->db->delete($this->tb_state, array('telegram_user_id' => (int)$telegram_user_id));
-    }
-
-    /* ---------------- Cupom de 5 minutos ---------------- */
-
-    /** Timestamp até quando o cupom do usuário vale (0 = sem cupom). */
-    public function get_promo_until($telegram_user_id)
-    {
-        $state = $this->get_state($telegram_user_id);
-        if (empty($state) || empty($state->promo_until)) {
-            return 0;
-        }
-        $ts = strtotime($state->promo_until);
-        return $ts === false ? 0 : $ts;
-    }
-
-    /** Grava o vencimento do cupom sem mexer no passo da conversa. */
-    public function set_promo_until($telegram_user_id, $timestamp)
-    {
-        $value = $timestamp > 0 ? date('Y-m-d H:i:s', (int)$timestamp) : null;
-        if (empty($this->get_state($telegram_user_id))) {
-            $this->db->insert($this->tb_state, array(
-                'telegram_user_id' => (int)$telegram_user_id,
-                'step' => null,
-                'plan_id' => null,
-                'subscription_id' => null,
-                'promo_until' => $value,
-                'updated' => NOW,
-            ));
-        } else {
-            $this->db->update($this->tb_state, array('promo_until' => $value, 'updated' => NOW), array('telegram_user_id' => (int)$telegram_user_id));
-        }
     }
 
     /* ---------------- Assinaturas ---------------- */

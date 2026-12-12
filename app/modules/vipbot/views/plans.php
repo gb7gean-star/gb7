@@ -21,7 +21,7 @@
   <div class="card-header"><h3 class="card-title sg-card-title">Planos de assinatura</h3></div>
   <div class="table-responsive sg-table-wrap">
     <table class="table table-hover table-bordered table-vcenter card-table">
-      <thead><tr><th>Plano</th><th>Duração</th><th>Com cupom</th><th>Preço cheio</th><th>Status</th><th class="text-center">Ações</th></tr></thead>
+      <thead><tr><th>Plano</th><th>Duração</th><th>Com desconto fixo</th><th>Preço cheio de referência</th><th>Status</th><th class="text-center">Ações</th></tr></thead>
       <tbody>
         <?php foreach ($plans as $plan) { ?>
         <tr>
@@ -65,15 +65,15 @@
           </div>
           <div class="col-md-3">
             <div class="form-group">
-              <label>Preço com cupom (R$)</label>
+              <label>Preço com desconto fixo (R$)</label>
               <input type="text" class="form-control square" name="price" id="vip-plan-price" placeholder="Ex: 22,00" value="">
             </div>
           </div>
           <div class="col-md-3">
             <div class="form-group">
-              <label>Preço cheio sem cupom (R$)</label>
+              <label>Preço cheio de referência (R$)</label>
               <input type="text" class="form-control square" name="full_price" id="vip-plan-full-price" placeholder="Ex: 44,00" value="">
-              <small class="text-muted">O cupom de 5 minutos cobra o preço com cupom; depois, o cheio. O desconto do botão é calculado daqui.</small>
+              <small class="text-muted">O Pix cobra sempre o preço com desconto fixo, sem prazo. O preço cheio serve só de referência para calcular o percentual exibido no botão.</small>
             </div>
           </div>
           <div class="col-md-2">

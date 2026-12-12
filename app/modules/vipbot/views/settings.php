@@ -130,9 +130,9 @@
           </div>
           <div class="col-md-12">
             <div class="form-group">
-              <label>Mensagem do bot de vendas (vai junto dos planos e do cupom de 5 minutos)</label>
+              <label>Mensagem do bot de vendas (vai junto dos planos)</label>
               <textarea class="form-control square" name="plans_message" rows="8"><?php echo htmlspecialchars($plans_message, ENT_QUOTES, 'UTF-8'); ?></textarea>
-              <small class="text-muted">Ao abrir os planos, o cupom de 5 minutos começa: dentro do prazo os botões mostram o preço com desconto; depois, o bot avisa que expirou e mostra o preço cheio. Um novo /start renova o cupom.</small>
+              <small class="text-muted">O desconto é fixo e não expira: os botões e o Pix usam sempre o preço com desconto. A frase sobre 5 minutos no texto é apenas a mensagem de venda e não altera o preço cobrado.</small>
             </div>
           </div>
           <div class="col-md-6">
