@@ -474,6 +474,10 @@ if (stripos($_SERVER["REQUEST_URI"],'checkout/gb7store/mercadopago') !== FALSE )
 	$config['csrf_protection'] 	= FALSE;
 }
 
+if (stripos($_SERVER["REQUEST_URI"],'checkout/vipbot/') !== FALSE ) {
+	$config['csrf_protection'] 	= FALSE;
+}
+
 if (stripos($_SERVER["REQUEST_URI"],'/create_payment') !== FALSE ) {
 	$config['csrf_protection'] 	= FALSE;
 }
