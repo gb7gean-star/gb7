@@ -452,8 +452,10 @@ class vipbot_model extends MY_Model
 
     /**
      * Adiciona uma mídia à fila (fim da fila de espera).
-     * $data pode ser null quando só há telegram_file_id (arquivo do
-     * Telegram acima de 20 MB, que a Bot API não deixa baixar).
+     * $data pode ser null quando só há telegram_file_id válido para
+     * o bot de divulgação (arquivo acima de 20 MB recebido direto
+     * por ele, ou file_id gerado na primeira postagem). file_id de
+     * outro bot nunca é guardado aqui (ver Vipbot_flow).
      * Retorna o id do item.
      */
     public function add_queue_item($filename, $mime, $media_type, $size, $data, $telegram_file_id = null, $source = 'panel')

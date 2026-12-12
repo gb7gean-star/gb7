@@ -304,7 +304,7 @@ class Vipbot_flow
         // Admin (chat de avisos) despejando mídias da pasta do celular:
         // vídeo/foto no privado do bot entra na fila automática.
         if ($this->is_admin_user($user_id)) {
-            if ($this->handle_admin_media($tg, $message)) {
+            if ($this->handle_admin_media($tg, $message, true)) {
                 return;
             }
             if (strpos($text, '/fila') === 0) {
@@ -324,11 +324,23 @@ class Vipbot_flow
     }
 
     /**
-     * Mídia enviada pelo admin no privado do bot de divulgação entra
-     * na fila automática. Retorna true se a mensagem era mídia.
+     * Mídia enviada pelo admin no privado de um bot entra na fila
+     * automática. Retorna true se a mensagem era mídia.
      * Mídia de qualquer outra pessoa nunca chega aqui (is_admin_user).
+     *
+     * $from_promo_bot: true quando quem recebeu foi o próprio bot de
+     * divulgação (quem posta). O file_id do Telegram só vale para o
+     * bot que recebeu o arquivo — o bot de divulgação NÃO consegue
+     * postar de forma confiável usando o file_id do bot de upload.
+     * Por isso, mídia vinda do bot de upload só entra na fila com o
+     * arquivo baixado e guardado no banco (o bot de divulgação sobe
+     * o arquivo na primeira postagem e guarda o file_id dele).
+     * Acima de 20 MB a Bot API não deixa baixar: nesse caso o admin
+     * é avisado na hora para subir pelo painel (MP4 até 45 MB) ou
+     * mandar direto no privado do bot de divulgação, em vez de a
+     * mídia entrar quebrada e sair do ciclo após 3 falhas.
      */
-    private function handle_admin_media($tg, $message)
+    private function handle_admin_media($tg, $message, $from_promo_bot = false)
     {
         $chat_id = $message['chat']['id'];
         $media = $this->extract_message_media($message);
@@ -336,17 +348,29 @@ class Vipbot_flow
             return false;
         }
 
-        // Baixa o arquivo quando a Bot API permite (até 20 MB) para
-        // guardar no banco; acima disso guarda só o file_id, que o
-        // bot consegue reenviar direto.
+        // Tenta baixar sempre (download_file confere o tamanho real
+        // via getFile e recusa acima de 20 MB). O file_size da
+        // mensagem é opcional no Telegram, então não dá para
+        // decidir só por ele.
         $data = null;
         $size = (int)$media['size'];
-        if ($size > 0 && $size <= 20971520) {
-            $dl = $tg->download_file($media['file_id']);
-            if (!empty($dl['ok'])) {
-                $data = $dl['data'];
-                $size = (int)$dl['size'];
+        $dl = $tg->download_file($media['file_id']);
+        if (!empty($dl['ok'])) {
+            $data = $dl['data'];
+            $size = (int)$dl['size'];
+        } elseif (!empty($dl['size'])) {
+            $size = (int)$dl['size'];
+        }
+
+        if ($data === null && !$from_promo_bot) {
+            $too_big = $size > 20971520 || (isset($dl['error']) && strpos((string)$dl['error'], '20 MB') !== false);
+            $this->model->log('queue_reject', 'Mídia do bot de upload recusada (' . ($too_big ? 'acima de 20 MB' : 'download falhou') . '): ' . (isset($dl['error']) ? $dl['error'] : 'erro desconhecido'), null);
+            if ($too_big) {
+                $this->send_html($tg, $chat_id, "⚠️ Esse arquivo <b>não entrou na fila</b>: ele passa de 20 MB e o Telegram não deixa o bot de divulgação postar arquivo grande recebido por outro bot.\n\nSobe esse arquivo pelo <b>painel</b> (VIP BOT → Fila automática → Enviar arquivos, MP4 até 45 MB) ou manda ele direto no <b>privado do bot de divulgação</b>. Os próximos arquivos pode continuar mandando aqui.");
+            } else {
+                $this->send_html($tg, $chat_id, "⚠️ Não consegui baixar esse arquivo agora, então ele <b>não entrou na fila</b> (pra não travar a postagem depois).\n\nManda ele de novo ou sobe pelo <b>painel</b> (VIP BOT → Fila automática → Enviar arquivos). Os próximos arquivos pode continuar mandando aqui.");
             }
+            return true;
         }
 
         $item_id = $this->model->add_queue_item(
@@ -355,7 +379,9 @@ class Vipbot_flow
             $media['media_type'],
             $size,
             $data,
-            $media['file_id'],
+            // file_id de outro bot não é aproveitável pelo bot de
+            // divulgação: só guarda quando quem recebeu foi ele.
+            $from_promo_bot ? $media['file_id'] : null,
             'telegram'
         );
         $position = $this->model->queue_position($item_id);
@@ -413,7 +439,7 @@ class Vipbot_flow
             return;
         }
 
-        $this->send_html($tg, $chat_id, "🎞️ Bot de upload da fila automática\n\nMande vídeos e fotos aqui (pode despejar a pasta inteira do celular) que eu coloco cada um na fila, na ordem. O bot de divulgação posta sozinho nos grupos, com o texto e o botão.\n\nComandos:\n/fila — status e próximas mídias\n/pausar — pausa a postagem automática\n/retomar — volta a postar\n\n" . $this->queue_next_text());
+        $this->send_html($tg, $chat_id, "🎞️ Bot de upload da fila automática\n\nMande vídeos e fotos aqui (pode despejar a pasta inteira do celular) que eu coloco cada um na fila, na ordem. O bot de divulgação posta sozinho nos grupos, com o texto e o botão.\n\nVídeo acima de 20 MB não entra por aqui (limite do Telegram entre bots): sobe ele pelo painel (MP4 até 45 MB) ou manda no privado do bot de divulgação.\n\nComandos:\n/fila — status e próximas mídias\n/pausar — pausa a postagem automática\n/retomar — volta a postar\n\n" . $this->queue_next_text());
     }
 
     /** Extrai vídeo/foto/documento de mídia de uma mensagem do Telegram. */

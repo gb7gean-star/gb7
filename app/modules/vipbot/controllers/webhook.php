@@ -195,6 +195,10 @@ class webhook extends MX_Controller
 
     public function cron()
     {
+        // Postar mídia pode demorar mais que o timeout de quem
+        // chamou o cron: não aborta no meio da postagem.
+        ignore_user_abort(true);
+        set_time_limit(300);
         $this->model->ensure_tables();
         $removed = $this->flow()->process_expired();
         $queue = $this->flow()->post_next_from_queue(false);

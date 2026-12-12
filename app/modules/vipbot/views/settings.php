@@ -218,7 +218,8 @@
     <div class="alert alert-info">
       <strong>Como funciona:</strong> mande os vídeos/fotos da pasta do celular no <strong>privado do bot de upload</strong> (crie ele no @BotFather, cole o token acima e clique em Definir webhook) — cada mídia entra na fila sozinha, com confirmação da posição. Também dá para subir vários arquivos de uma vez aqui no painel, ou mandar no privado do bot de divulgação.
       O bot posta uma mídia a cada intervalo nos grupos de divulgação, sempre com o texto único + botão. No <strong>modo loop</strong>, a mídia postada volta pro fim da fila: terminou o último, recomeça do primeiro, sem parar. Mídias novas entram no fim do ciclo.
-      Para a postagem sair sempre no horário, mantenha o <code>https://segueinstaa.onrender.com/cron/vipbot</code> no cron-job.org (a cada 1–5 min); sem ele, a fila também avança quando os bots recebem mensagens.
+      <strong>Vídeo acima de 20 MB</strong> não entra pelo bot de upload (limite do Telegram entre bots): suba ele aqui no painel (MP4 até 45 MB) ou mande no privado do bot de divulgação — o bot de upload avisa na hora quando isso acontece.
+      A postagem no horário é garantida pelo cron de 1 minuto da loja, que também dispara a fila e a remoção de vencidos; a fila também avança quando os bots recebem mensagens.
     </div>
 
     <form class="form actionForm" action="<?php echo cn("$module/ajax_save_settings"); ?>" data-redirect="<?php echo cn("$module/settings"); ?>" method="POST">
