@@ -60,6 +60,19 @@
           </div>
           <div class="col-md-6">
             <div class="form-group">
+              <label>Token do bot de upload (atual: <?php echo strip_tags($upload_token_masked); ?>)</label>
+              <input type="password" class="form-control square" name="upload_bot_token" placeholder="Cole o token — vazio mantém o salvo" autocomplete="off">
+              <small class="text-muted">Bot separado só para você mandar vídeos/fotos no privado dele e alimentar a fila automática. Só o seu chat ID de avisos é aceito.</small>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-group">
+              <label>Username do bot de upload</label>
+              <input type="text" class="form-control square" name="upload_bot_username" placeholder="Ex: meu_bot_upload" value="<?php echo strip_tags($val('upload_bot_username')); ?>">
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-group">
               <label>ID do grupo/canal VIP privado</label>
               <input type="text" class="form-control square" name="vip_chat_id" placeholder="Ex: -1001234567890" value="<?php echo strip_tags($val('vip_chat_id')); ?>">
               <small class="text-muted">O bot de vendas precisa ser admin desse grupo para gerar convites e remover vencidos.</small>
@@ -75,6 +88,7 @@
             <button type="submit" class="btn btn-primary btn-min-width mr-1 mb-1">Salvar configurações</button>
             <button type="button" class="btn btn-outline-primary mb-1 vip-set-webhook" data-which="promo">Definir webhook (divulgação)</button>
             <button type="button" class="btn btn-outline-primary mb-1 vip-set-webhook" data-which="sales">Definir webhook (vendas)</button>
+            <button type="button" class="btn btn-outline-primary mb-1 vip-set-webhook" data-which="upload">Definir webhook (upload)</button>
           </div>
         </div>
       </div>
@@ -199,6 +213,122 @@
 </div>
 
 <div class="card">
+  <div class="card-header"><h3 class="card-title sg-card-title">Fila automática de mídias</h3></div>
+  <div class="card-body">
+    <div class="alert alert-info">
+      <strong>Como funciona:</strong> mande os vídeos/fotos da pasta do celular no <strong>privado do bot de upload</strong> (crie ele no @BotFather, cole o token acima e clique em Definir webhook) — cada mídia entra na fila sozinha, com confirmação da posição. Também dá para subir vários arquivos de uma vez aqui no painel, ou mandar no privado do bot de divulgação.
+      O bot posta uma mídia a cada intervalo nos grupos de divulgação, sempre com o texto único + botão. No <strong>modo loop</strong>, a mídia postada volta pro fim da fila: terminou o último, recomeça do primeiro, sem parar. Mídias novas entram no fim do ciclo.
+      Para a postagem sair sempre no horário, mantenha o <code>https://segueinstaa.onrender.com/cron/vipbot</code> no cron-job.org (a cada 1–5 min); sem ele, a fila também avança quando os bots recebem mensagens.
+    </div>
+
+    <form class="form actionForm" action="<?php echo cn("$module/ajax_save_settings"); ?>" data-redirect="<?php echo cn("$module/settings"); ?>" method="POST">
+      <div class="form-body">
+        <div class="row">
+          <div class="col-md-4">
+            <div class="form-group">
+              <label>Postagem automática</label>
+              <select class="form-control square" name="queue_enabled">
+                <option value="1" <?php echo !empty($queue_enabled) ? 'selected' : ''; ?>>Ligada</option>
+                <option value="0" <?php echo empty($queue_enabled) ? 'selected' : ''; ?>>Desligada</option>
+              </select>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="form-group">
+              <label>Modo loop (repetir o ciclo)</label>
+              <select class="form-control square" name="queue_loop">
+                <option value="1" <?php echo !empty($queue_loop) ? 'selected' : ''; ?>>Ligado (postou, volta pro fim)</option>
+                <option value="0" <?php echo empty($queue_loop) ? 'selected' : ''; ?>>Desligado (postou, sai da fila)</option>
+              </select>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="form-group">
+              <label>Intervalo entre postagens (minutos)</label>
+              <input type="number" min="1" max="1440" class="form-control square" name="queue_interval_min" value="<?php echo (int)$queue_interval_min; ?>">
+            </div>
+          </div>
+          <div class="col-md-12">
+            <p>
+              <strong>Status:</strong> <?php echo strip_tags($queue_next_text); ?>
+              · No ciclo: <strong><?php echo (int)$queue_counts['waiting']; ?></strong>
+              · Postadas (fora do ciclo): <strong><?php echo (int)$queue_counts['posted']; ?></strong>
+              · Com erro: <strong><?php echo (int)$queue_counts['error']; ?></strong>
+              <?php if (!empty($queue_last_post_at)) { ?>· Última postagem: <?php echo date('d/m/Y H:i', (int)$queue_last_post_at); ?><?php } ?>
+            </p>
+            <button type="submit" class="btn btn-primary btn-min-width mr-1 mb-1">Salvar fila automática</button>
+            <button type="button" class="btn btn-success mb-1" id="vip-queue-post-now">Postar próxima agora</button>
+            <button type="button" class="btn btn-outline-secondary mb-1" id="vip-queue-clear-posted">Limpar postados</button>
+          </div>
+        </div>
+      </div>
+    </form>
+
+    <form action="<?php echo cn('vipbot/upload_queue'); ?>" method="POST" enctype="multipart/form-data" class="mt-3">
+      <input type="hidden" name="token" value="<?php echo $this->security->get_csrf_hash(); ?>">
+      <div class="form-group">
+        <label>Adicionar mídias à fila (vários arquivos de uma vez: MP4 até 45 MB, JPG/PNG/WEBP até 10 MB cada)</label>
+        <input type="file" class="form-control" name="queue_files[]" multiple accept="video/mp4,image/jpeg,image/png,image/webp">
+      </div>
+      <button type="submit" class="btn btn-primary mb-1">Enviar para a fila</button>
+    </form>
+  </div>
+  <div class="table-responsive sg-table-wrap">
+    <table class="table table-hover table-bordered table-vcenter card-table">
+      <thead><tr><th>#</th><th>Mídia</th><th>Arquivo</th><th>Status</th><th>Ações</th></tr></thead>
+      <tbody>
+        <?php $cycle_pos = 0; foreach ($queue as $q) { $is_waiting = ($q->status === 'waiting'); if ($is_waiting) { $cycle_pos++; } ?>
+        <tr>
+          <td><?php echo $is_waiting ? (int)$cycle_pos : '—'; ?></td>
+          <td style="width:110px;">
+            <?php if (!empty($q->has_data) && $q->media_type === 'image') { ?>
+            <img src="<?php echo cn('vipbot/queue_preview/' . (int)$q->id); ?>" alt="Prévia" style="max-width:100px;border-radius:6px;">
+            <?php } elseif (!empty($q->has_data)) { ?>
+            <video src="<?php echo cn('vipbot/queue_preview/' . (int)$q->id); ?>" preload="metadata" muted style="max-width:100px;border-radius:6px;"></video>
+            <?php } else { ?>
+            <span class="text-muted"><?php echo $q->media_type === 'image' ? '🖼️ Imagem' : '🎬 Vídeo'; ?> (Telegram)</span>
+            <?php } ?>
+          </td>
+          <td>
+            <?php echo strip_tags(!empty($q->filename) ? $q->filename : ('mídia #' . (int)$q->id)); ?><br>
+            <small class="text-muted">
+              <?php echo $q->media_type === 'image' ? 'Imagem' : 'Vídeo'; ?> · <?php echo number_format(((int)$q->size) / 1048576, 1, ',', '.'); ?> MB ·
+              <?php echo $q->source === 'telegram' ? 'veio do Telegram' : 'subiu pelo painel'; ?>
+              <?php if ((int)$q->posted_count > 0) { ?>· postada <?php echo (int)$q->posted_count; ?>x<?php } ?>
+              <?php if (!empty($q->posted_at)) { ?>· última: <?php echo date('d/m H:i', strtotime($q->posted_at)); ?><?php } ?>
+            </small>
+            <?php if ($is_waiting && $cycle_pos === 1) { ?><br><span class="badge badge-primary">▶ Próxima a postar</span><?php } ?>
+          </td>
+          <td>
+            <?php if ($q->status === 'waiting') { ?>
+            <span class="badge badge-info">No ciclo</span>
+            <?php } elseif ($q->status === 'posted') { ?>
+            <span class="badge badge-success">Postado</span>
+            <?php } else { ?>
+            <span class="badge badge-danger">Erro</span> <small><?php echo strip_tags($q->error); ?></small>
+            <?php } ?>
+          </td>
+          <td style="white-space:nowrap;">
+            <?php if ($is_waiting) { ?>
+            <button type="button" class="btn btn-sm btn-outline-primary vip-queue-move" data-id="<?php echo (int)$q->id; ?>" data-dir="-1" title="Subir no ciclo">↑</button>
+            <button type="button" class="btn btn-sm btn-outline-primary vip-queue-move" data-id="<?php echo (int)$q->id; ?>" data-dir="1" title="Descer no ciclo">↓</button>
+            <?php } ?>
+            <?php if ($q->status === 'error') { ?>
+            <button type="button" class="btn btn-sm btn-outline-success vip-queue-requeue" data-id="<?php echo (int)$q->id; ?>">Voltar pra fila</button>
+            <?php } ?>
+            <button type="button" class="btn btn-sm btn-outline-danger vip-queue-delete" data-id="<?php echo (int)$q->id; ?>">Remover</button>
+          </td>
+        </tr>
+        <?php } ?>
+        <?php if (empty($queue)) { ?>
+        <tr><td colspan="5" class="text-center text-muted">Fila vazia. Suba mídias aqui ou mande vídeos/fotos no privado do bot de divulgação.</td></tr>
+        <?php } ?>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
   <div class="card-header"><h3 class="card-title sg-card-title">Histórico de envios aos grupos</h3></div>
   <div class="table-responsive sg-table-wrap">
     <table class="table table-hover table-bordered table-vcenter card-table">
@@ -250,6 +380,32 @@ $(document).on('click', '#vip-broadcast', function(){
 });
 $(document).on('click', '#vip-test-send', function(){
   $.post('<?php echo cn('vipbot/ajax_test_send'); ?>', {token: token, chat_id: ''}, vipResult)
+    .fail(function(){ $('#vip-result').html('<div class="alert alert-danger">Falha de rede. Tente novamente.</div>'); });
+});
+$(document).on('click', '#vip-queue-post-now', function(){
+  if (!confirm('Postar a próxima mídia da fila agora nos grupos de divulgação?')) { return; }
+  var btn = $(this);
+  btn.prop('disabled', true).text('Postando...');
+  $.post('<?php echo cn('vipbot/ajax_queue_post_now'); ?>', {token: token}, vipResult)
+    .fail(function(){ $('#vip-result').html('<div class="alert alert-danger">Falha de rede. Tente novamente.</div>'); })
+    .always(function(){ btn.prop('disabled', false).text('Postar próxima agora'); });
+});
+$(document).on('click', '.vip-queue-move', function(){
+  $.post('<?php echo cn('vipbot/ajax_queue_move'); ?>', {token: token, item_id: $(this).data('id'), direction: $(this).data('dir')}, vipResult)
+    .fail(function(){ $('#vip-result').html('<div class="alert alert-danger">Falha de rede. Tente novamente.</div>'); });
+});
+$(document).on('click', '.vip-queue-delete', function(){
+  if (!confirm('Remover esta mídia da fila?')) { return; }
+  $.post('<?php echo cn('vipbot/ajax_queue_delete'); ?>', {token: token, item_id: $(this).data('id')}, vipResult)
+    .fail(function(){ $('#vip-result').html('<div class="alert alert-danger">Falha de rede. Tente novamente.</div>'); });
+});
+$(document).on('click', '.vip-queue-requeue', function(){
+  $.post('<?php echo cn('vipbot/ajax_queue_requeue'); ?>', {token: token, item_id: $(this).data('id')}, vipResult)
+    .fail(function(){ $('#vip-result').html('<div class="alert alert-danger">Falha de rede. Tente novamente.</div>'); });
+});
+$(document).on('click', '#vip-queue-clear-posted', function(){
+  if (!confirm('Remover da lista as mídias já postadas? O histórico de envios continua.')) { return; }
+  $.post('<?php echo cn('vipbot/ajax_queue_clear_posted'); ?>', {token: token}, vipResult)
     .fail(function(){ $('#vip-result').html('<div class="alert alert-danger">Falha de rede. Tente novamente.</div>'); });
 });
 </script>

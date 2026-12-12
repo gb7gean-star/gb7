@@ -8,6 +8,7 @@ require_once APPPATH . 'modules/vipbot/libraries/Vipbot_flow.php';
  *
  * - promo()       : POST /checkout/vipbot/promo      (bot de divulgação)
  * - sales()       : POST /checkout/vipbot/sales      (bot de vendas)
+ * - upload()      : POST /checkout/vipbot/upload     (bot de upload da fila)
  * - mercadopago() : POST /checkout/vipbot/mercadopago (Pix aprovado)
  * - cron()        : GET  /cron/vipbot                (remove vencidos)
  *
@@ -62,6 +63,7 @@ class webhook extends MX_Controller
             $this->flow()->handle_promo_message($update['message']);
         }
         $this->flow()->process_expired_throttled();
+        $this->flow()->process_queue_throttled();
         echo 'OK';
     }
 
@@ -85,6 +87,27 @@ class webhook extends MX_Controller
             $flow->handle_sales_message($update['message']);
         }
         $flow->process_expired_throttled();
+        $flow->process_queue_throttled();
+        echo 'OK';
+    }
+
+    public function upload()
+    {
+        $update = $this->read_update();
+        if ($update === null) {
+            echo 'OK';
+            return;
+        }
+        if (!$this->check_secret('upload_secret')) {
+            $this->model->log('webhook', 'Secret inválido no webhook do bot de upload — update ignorado', null);
+            http_response_code(403);
+            echo 'Forbidden';
+            return;
+        }
+        if (isset($update['message'])) {
+            $this->flow()->handle_upload_message($update['message']);
+        }
+        $this->flow()->process_queue_throttled();
         echo 'OK';
     }
 
@@ -172,7 +195,10 @@ class webhook extends MX_Controller
 
     public function cron()
     {
+        $this->model->ensure_tables();
         $removed = $this->flow()->process_expired();
-        echo 'VIPBOT cron OK — removidos: ' . (int)$removed;
+        $queue = $this->flow()->post_next_from_queue(false);
+        $queue_text = isset($queue['status']) ? $queue['status'] : 'ok';
+        echo 'VIPBOT cron OK — removidos: ' . (int)$removed . ' — fila: ' . $queue_text;
     }
 }

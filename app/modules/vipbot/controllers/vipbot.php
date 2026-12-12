@@ -178,6 +178,7 @@ class vipbot extends MX_Controller
             's' => $s,
             'promo_token_masked' => $this->model->mask_secret(isset($s['promo_bot_token']) ? $s['promo_bot_token'] : ''),
             'sales_token_masked' => $this->model->mask_secret(isset($s['sales_bot_token']) ? $s['sales_bot_token'] : ''),
+            'upload_token_masked' => $this->model->mask_secret(isset($s['upload_bot_token']) ? $s['upload_bot_token'] : ''),
             'sales_message' => $this->model->sales_message(),
             'plans_message' => $this->model->plans_message(),
             'delivery_mode' => $this->model->delivery_mode(),
@@ -190,6 +191,13 @@ class vipbot extends MX_Controller
             'media_type' => $this->model->media_type(),
             'promo_groups' => $this->model->promo_groups(),
             'broadcasts' => $this->model->get_broadcasts(50),
+            'queue' => $this->model->get_queue(300),
+            'queue_counts' => $this->model->queue_counts(),
+            'queue_enabled' => $this->model->queue_enabled(),
+            'queue_loop' => $this->model->queue_loop(),
+            'queue_interval_min' => $this->model->queue_interval_min(),
+            'queue_next_text' => $this->flow()->queue_next_text(),
+            'queue_last_post_at' => $this->model->queue_last_post_at(),
             'saved' => get('saved'),
             'error' => get('error'),
         );
@@ -199,11 +207,11 @@ class vipbot extends MX_Controller
     public function ajax_save_settings()
     {
         $fields = array(
-            'promo_bot_username', 'sales_bot_username', 'vip_chat_id',
+            'promo_bot_username', 'sales_bot_username', 'upload_bot_username', 'vip_chat_id',
             'support_username', 'notify_chat_id', 'promo_group_ids',
             'sales_message', 'plans_message', 'button_text', 'post_payment_message',
             'delivery_mode', 'support_hours', 'delivery_deadline',
-            'protect_content',
+            'protect_content', 'queue_enabled', 'queue_loop', 'queue_interval_min',
         );
         foreach ($fields as $f) {
             // Mensagens do bot podem conter formatação HTML do Telegram
@@ -213,11 +221,27 @@ class vipbot extends MX_Controller
             $keep_tags = ($f === 'sales_message' || $f === 'plans_message' || $f === 'post_payment_message');
             $v = $keep_tags ? $this->input->post($f, false) : $this->input->post($f);
             if ($v !== null) {
-                if ($f === 'promo_bot_username' || $f === 'sales_bot_username' || $f === 'support_username') {
+                if ($f === 'promo_bot_username' || $f === 'sales_bot_username' || $f === 'upload_bot_username' || $f === 'support_username') {
                     $v = ltrim(trim((string)$v), '@');
                 }
                 if ($f === 'protect_content') {
                     $v = trim((string)$v) === '0' ? '0' : '1';
+                }
+                if ($f === 'queue_enabled') {
+                    $v = trim((string)$v) === '1' ? '1' : '0';
+                }
+                if ($f === 'queue_loop') {
+                    $v = trim((string)$v) === '0' ? '0' : '1';
+                }
+                if ($f === 'queue_interval_min') {
+                    $mins = (int)$v;
+                    if ($mins < 1) {
+                        $mins = 20;
+                    }
+                    if ($mins > 1440) {
+                        $mins = 1440;
+                    }
+                    $v = (string)$mins;
                 }
                 $this->model->set_setting($f, trim((string)$v));
             }
@@ -231,12 +255,19 @@ class vipbot extends MX_Controller
         if ($sales_token !== '') {
             $this->model->set_setting('sales_bot_token', $sales_token);
         }
+        $upload_token = trim((string)$this->input->post('upload_bot_token'));
+        if ($upload_token !== '') {
+            $this->model->set_setting('upload_bot_token', $upload_token);
+        }
         // Secrets dos webhooks: gera se ainda não existirem.
         if (trim((string)$this->model->get_setting('promo_secret', '')) === '') {
             $this->model->set_setting('promo_secret', bin2hex(random_bytes(24)));
         }
         if (trim((string)$this->model->get_setting('sales_secret', '')) === '') {
             $this->model->set_setting('sales_secret', bin2hex(random_bytes(24)));
+        }
+        if (trim((string)$this->model->get_setting('upload_secret', '')) === '') {
+            $this->model->set_setting('upload_secret', bin2hex(random_bytes(24)));
         }
         $this->model->log('settings', 'Configurações do VIP BOT salvas no admin', null);
         ms(array('status' => 'success', 'message' => 'Configurações salvas'));
@@ -251,18 +282,26 @@ class vipbot extends MX_Controller
             $url = cn('checkout/vipbot/promo');
             $secret = trim((string)$this->model->get_setting('promo_secret', ''));
             $label = 'divulgação';
+            $secret_key = 'promo_secret';
+        } elseif ($which === 'upload') {
+            $tg = $flow->upload_bot();
+            $url = cn('checkout/vipbot/upload');
+            $secret = trim((string)$this->model->get_setting('upload_secret', ''));
+            $label = 'upload';
+            $secret_key = 'upload_secret';
         } else {
             $tg = $flow->sales_bot();
             $url = cn('checkout/vipbot/sales');
             $secret = trim((string)$this->model->get_setting('sales_secret', ''));
             $label = 'vendas';
+            $secret_key = 'sales_secret';
         }
         if ($tg === null) {
             ms(array('status' => 'error', 'message' => 'Cole o token do bot de ' . $label . ' primeiro e salve'));
         }
         if ($secret === '') {
             $secret = bin2hex(random_bytes(24));
-            $this->model->set_setting($which === 'promo' ? 'promo_secret' : 'sales_secret', $secret);
+            $this->model->set_setting($secret_key, $secret);
         }
         $res = $tg->set_webhook($url, $secret);
         if (!empty($res['ok'])) {
@@ -311,6 +350,110 @@ class vipbot extends MX_Controller
             }
         }
         ms(array('status' => $res['ok'] ? 'success' : 'error', 'message' => $msg));
+    }
+
+    /* ---------------- Fila automática de mídias ---------------- */
+
+    /** Posta a próxima mídia da fila agora (ignora o intervalo). */
+    public function ajax_queue_post_now()
+    {
+        $res = $this->flow()->post_next_from_queue(true);
+        ms(array('status' => !empty($res['ok']) ? 'success' : 'error', 'message' => $res['message']));
+    }
+
+    public function ajax_queue_move()
+    {
+        $item_id = (int)$this->input->post('item_id');
+        $direction = (int)$this->input->post('direction');
+        if ($this->model->move_queue_item($item_id, $direction)) {
+            ms(array('status' => 'success', 'message' => 'Ordem do ciclo atualizada'));
+        }
+        ms(array('status' => 'error', 'message' => 'Não foi possível mover (item já está na ponta ou fora do ciclo)'));
+    }
+
+    public function ajax_queue_delete()
+    {
+        $item_id = (int)$this->input->post('item_id');
+        $this->model->delete_queue_item($item_id);
+        $this->model->log('queue_delete', 'Mídia #' . $item_id . ' removida da fila pelo painel', null);
+        ms(array('status' => 'success', 'message' => 'Mídia removida da fila'));
+    }
+
+    public function ajax_queue_requeue()
+    {
+        $item_id = (int)$this->input->post('item_id');
+        $this->model->requeue_queue_item($item_id);
+        ms(array('status' => 'success', 'message' => 'Mídia de volta ao ciclo (fim da fila)'));
+    }
+
+    public function ajax_queue_clear_posted()
+    {
+        $removed = $this->model->clear_posted_queue();
+        ms(array('status' => 'success', 'message' => $removed . ' mídia(s) postada(s) removida(s) da lista'));
+    }
+
+    /** Upload de vários arquivos de uma vez para a fila. */
+    public function upload_queue()
+    {
+        if (empty($_FILES['queue_files']) || !isset($_FILES['queue_files']['name']) || !is_array($_FILES['queue_files']['name'])) {
+            redirect(cn('vipbot/settings?error=' . urlencode('Nenhum arquivo enviado para a fila')));
+            return;
+        }
+        $files = $_FILES['queue_files'];
+        $added = 0;
+        $errors = array();
+        $total = count($files['name']);
+        for ($i = 0; $i < $total; $i++) {
+            if (!isset($files['error'][$i]) || $files['error'][$i] === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            $name = basename((string)$files['name'][$i]);
+            if ($files['error'][$i] !== UPLOAD_ERR_OK) {
+                $errors[] = $name . ': falha no upload (arquivo grande demais?)';
+                continue;
+            }
+            $up = $this->handle_video_upload(array(
+                'name' => $files['name'][$i],
+                'tmp_name' => $files['tmp_name'][$i],
+                'size' => $files['size'][$i],
+                'error' => $files['error'][$i],
+            ));
+            if (!$up['ok']) {
+                $errors[] = $name . ': ' . $up['message'];
+                continue;
+            }
+            $media_type = strpos((string)$up['mime'], 'image/') === 0 ? 'image' : 'video';
+            $this->model->add_queue_item($up['original_name'], $up['mime'], $media_type, $up['size'], $up['data'], null, 'panel');
+            $added++;
+        }
+        if ($added > 0) {
+            $this->model->log('queue_add', $added . ' mídia(s) adicionada(s) à fila pelo painel', null);
+        }
+        if ($added === 0) {
+            $msg = !empty($errors) ? implode(' | ', $errors) : 'Nenhum arquivo válido';
+            redirect(cn('vipbot/settings?error=' . urlencode($msg)));
+            return;
+        }
+        if (!empty($errors)) {
+            redirect(cn('vipbot/settings?error=' . urlencode($added . ' mídia(s) na fila. Recusadas: ' . implode(' | ', $errors))));
+            return;
+        }
+        redirect(cn('vipbot/settings?saved=1'));
+    }
+
+    /** Prévia de uma mídia da fila (só admin logado; exige blob no banco). */
+    public function queue_preview($item_id = 0)
+    {
+        $item = $this->model->get_queue_item((int)$item_id, true);
+        if (empty($item) || empty($item->data)) {
+            http_response_code(404);
+            echo 'Sem prévia';
+            return;
+        }
+        header('Content-Type: ' . (!empty($item->mime) ? $item->mime : ($item->media_type === 'image' ? 'image/jpeg' : 'video/mp4')));
+        header('Content-Length: ' . strlen($item->data));
+        header('Cache-Control: private, max-age=0');
+        echo $item->data;
     }
 
     /* ---------------- Upload do vídeo ---------------- */

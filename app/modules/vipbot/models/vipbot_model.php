@@ -17,6 +17,7 @@ class vipbot_model extends MY_Model
     public $tb_state    = 'vipbot_state';
     public $tb_video    = 'vipbot_video';
     public $tb_broadcasts = 'vipbot_broadcasts';
+    public $tb_queue    = 'vipbot_media_queue';
     public $tb_logs     = 'gb7store_logs';
 
     /** Cria as tabelas se não existirem (auto-cura; idempotente). */
@@ -29,6 +30,7 @@ class vipbot_model extends MY_Model
             "CREATE TABLE IF NOT EXISTS vipbot_state (telegram_user_id BIGINT NOT NULL, step VARCHAR(50) NULL, plan_id INT NULL, subscription_id INT NULL, updated DATETIME NOT NULL, PRIMARY KEY(telegram_user_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
             "CREATE TABLE IF NOT EXISTS vipbot_video (id INT NOT NULL, filename VARCHAR(255) NULL, mime VARCHAR(100) NULL, size INT NOT NULL DEFAULT 0, data LONGBLOB NULL, telegram_file_id VARCHAR(255) NULL, created DATETIME NOT NULL, changed DATETIME NOT NULL, PRIMARY KEY(id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
             "CREATE TABLE IF NOT EXISTS vipbot_broadcasts (id INT NOT NULL AUTO_INCREMENT, chat_id VARCHAR(100) NOT NULL, media_type VARCHAR(10) NOT NULL DEFAULT 'video', video_filename VARCHAR(255) NULL, video_size INT NOT NULL DEFAULT 0, message_id BIGINT NULL, status VARCHAR(20) NOT NULL DEFAULT 'sent', error VARCHAR(500) NULL, created DATETIME NOT NULL, PRIMARY KEY(id), KEY idx_created(created)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS vipbot_media_queue (id INT NOT NULL AUTO_INCREMENT, filename VARCHAR(255) NULL, mime VARCHAR(100) NULL, media_type VARCHAR(10) NOT NULL DEFAULT 'video', size INT NOT NULL DEFAULT 0, data LONGBLOB NULL, telegram_file_id VARCHAR(255) NULL, source VARCHAR(20) NOT NULL DEFAULT 'panel', status VARCHAR(20) NOT NULL DEFAULT 'waiting', sort INT NOT NULL DEFAULT 0, error VARCHAR(500) NULL, posted_count INT NOT NULL DEFAULT 0, fail_count INT NOT NULL DEFAULT 0, posted_at DATETIME NULL, created DATETIME NOT NULL, changed DATETIME NOT NULL, PRIMARY KEY(id), KEY idx_status_sort(status, sort, id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         );
         foreach ($sqls as $sql) {
             $this->db->query($sql);
@@ -36,6 +38,10 @@ class vipbot_model extends MY_Model
         // Migração aditiva (bancos criados antes do desconto fixo).
         if (!$this->db->field_exists('full_price', $this->tb_plans)) {
             $this->db->query("ALTER TABLE vipbot_plans ADD COLUMN full_price DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER price");
+        }
+        // Migração aditiva: liga o histórico de envios ao item da fila.
+        if (!$this->db->field_exists('queue_item_id', $this->tb_broadcasts)) {
+            $this->db->query("ALTER TABLE vipbot_broadcasts ADD COLUMN queue_item_id INT NULL AFTER message_id");
         }
         $this->seed_coupon_plans();
     }
@@ -381,7 +387,7 @@ class vipbot_model extends MY_Model
         return $out;
     }
 
-    public function add_broadcast($chat_id, $media_type, $video_filename, $video_size, $message_id, $status, $error = null)
+    public function add_broadcast($chat_id, $media_type, $video_filename, $video_size, $message_id, $status, $error = null, $queue_item_id = null)
     {
         $this->db->insert($this->tb_broadcasts, array(
             'chat_id' => (string)$chat_id,
@@ -389,6 +395,7 @@ class vipbot_model extends MY_Model
             'video_filename' => $video_filename,
             'video_size' => (int)$video_size,
             'message_id' => $message_id === null ? null : (int)$message_id,
+            'queue_item_id' => $queue_item_id === null ? null : (int)$queue_item_id,
             'status' => $status,
             'error' => $error === null ? null : substr((string)$error, 0, 500),
             'created' => NOW,
@@ -399,6 +406,208 @@ class vipbot_model extends MY_Model
     public function get_broadcasts($limit = 50)
     {
         return $this->fetch('*', $this->tb_broadcasts, '', 'id', 'DESC', 0, (int)$limit);
+    }
+
+    /* ---------------- Fila automática de mídias ---------------- */
+
+    /** Automação da fila ligada? (padrão: desligada até o admin ligar) */
+    public function queue_enabled()
+    {
+        return trim((string)$this->get_setting('queue_enabled', '0')) === '1';
+    }
+
+    /**
+     * Modo loop (padrão: ligado): a mídia postada volta para o fim
+     * da fila e o ciclo recomeça do primeiro, sem parar. Desligado:
+     * postou, sai da fila de espera.
+     */
+    public function queue_loop()
+    {
+        return trim((string)$this->get_setting('queue_loop', '1')) !== '0';
+    }
+
+    /** Intervalo entre postagens automáticas, em minutos (padrão 20). */
+    public function queue_interval_min()
+    {
+        $v = (int)$this->get_setting('queue_interval_min', '20');
+        if ($v < 1) {
+            $v = 20;
+        }
+        if ($v > 1440) {
+            $v = 1440;
+        }
+        return $v;
+    }
+
+    /** Timestamp da última postagem automática (0 = nunca). */
+    public function queue_last_post_at()
+    {
+        return (int)$this->get_setting('queue_last_post_at', '0');
+    }
+
+    public function set_queue_last_post_at($ts)
+    {
+        $this->set_setting('queue_last_post_at', (string)(int)$ts);
+    }
+
+    /**
+     * Adiciona uma mídia à fila (fim da fila de espera).
+     * $data pode ser null quando só há telegram_file_id (arquivo do
+     * Telegram acima de 20 MB, que a Bot API não deixa baixar).
+     * Retorna o id do item.
+     */
+    public function add_queue_item($filename, $mime, $media_type, $size, $data, $telegram_file_id = null, $source = 'panel')
+    {
+        $this->db->select_max('sort');
+        $row = $this->db->get($this->tb_queue)->row();
+        $sort = (!empty($row) && $row->sort !== null) ? ((int)$row->sort + 1) : 1;
+        $this->db->insert($this->tb_queue, array(
+            'filename' => $filename,
+            'mime' => $mime,
+            'media_type' => $media_type === 'image' ? 'image' : 'video',
+            'size' => (int)$size,
+            'data' => $data,
+            'telegram_file_id' => $telegram_file_id,
+            'source' => $source === 'telegram' ? 'telegram' : 'panel',
+            'status' => 'waiting',
+            'sort' => $sort,
+            'created' => NOW,
+            'changed' => NOW,
+        ));
+        return (int)$this->db->insert_id();
+    }
+
+    /** Itens da fila (sem o blob), na ordem do ciclo de postagem. */
+    public function get_queue($limit = 300)
+    {
+        $this->db->select('id, filename, mime, media_type, size, telegram_file_id, source, status, sort, error, posted_count, fail_count, posted_at, created, changed, (data IS NOT NULL) AS has_data');
+        $this->db->from($this->tb_queue);
+        $this->db->order_by('sort', 'ASC');
+        $this->db->order_by('id', 'ASC');
+        $this->db->limit((int)$limit);
+        return $this->db->get()->result();
+    }
+
+    public function get_queue_item($item_id, $with_data = false)
+    {
+        $select = $with_data ? '*' : 'id, filename, mime, media_type, size, telegram_file_id, source, status, sort, error, posted_count, fail_count, posted_at, created, changed, (data IS NOT NULL) AS has_data';
+        return $this->get($select, $this->tb_queue, array('id' => (int)$item_id));
+    }
+
+    /** Manda o item para o fim do ciclo (modo loop: postou, volta pro fim). */
+    public function rotate_queue_item($item_id)
+    {
+        $this->db->select_max('sort');
+        $row = $this->db->get($this->tb_queue)->row();
+        $sort = (!empty($row) && $row->sort !== null) ? ((int)$row->sort + 1) : 1;
+        $this->db->update($this->tb_queue, array('sort' => $sort, 'changed' => NOW), array('id' => (int)$item_id));
+    }
+
+    /** Devolve um item com erro para o fim do ciclo (zera as falhas). */
+    public function requeue_queue_item($item_id)
+    {
+        $this->db->select_max('sort');
+        $row = $this->db->get($this->tb_queue)->row();
+        $sort = (!empty($row) && $row->sort !== null) ? ((int)$row->sort + 1) : 1;
+        $this->db->update($this->tb_queue, array(
+            'status' => 'waiting',
+            'sort' => $sort,
+            'error' => null,
+            'fail_count' => 0,
+            'changed' => NOW,
+        ), array('id' => (int)$item_id));
+    }
+
+    /** Próxima mídia aguardando postagem, ou null. */
+    public function next_queue_item()
+    {
+        $this->db->select('*');
+        $this->db->from($this->tb_queue);
+        $this->db->where('status', 'waiting');
+        $this->db->order_by('sort', 'ASC');
+        $this->db->order_by('id', 'ASC');
+        $this->db->limit(1);
+        $row = $this->db->get()->row();
+        return !empty($row) ? $row : null;
+    }
+
+    /** Posição do item entre os aguardando (1 = próximo). 0 se não aguarda. */
+    public function queue_position($item_id)
+    {
+        $item = $this->get_queue_item($item_id);
+        if (empty($item) || $item->status !== 'waiting') {
+            return 0;
+        }
+        $this->db->from($this->tb_queue);
+        $this->db->where('status', 'waiting');
+        $this->db->group_start();
+        $this->db->where('sort <', (int)$item->sort);
+        $this->db->or_group_start();
+        $this->db->where('sort', (int)$item->sort);
+        $this->db->where('id <=', (int)$item->id);
+        $this->db->group_end();
+        $this->db->group_end();
+        return (int)$this->db->count_all_results();
+    }
+
+    public function queue_counts()
+    {
+        $waiting = $this->db->where('status', 'waiting')->from($this->tb_queue)->count_all_results();
+        $posted = $this->db->where('status', 'posted')->from($this->tb_queue)->count_all_results();
+        $error = $this->db->where('status', 'error')->from($this->tb_queue)->count_all_results();
+        return array('waiting' => (int)$waiting, 'posted' => (int)$posted, 'error' => (int)$error);
+    }
+
+    public function update_queue_item($item_id, $data)
+    {
+        $data['changed'] = NOW;
+        $this->db->update($this->tb_queue, $data, array('id' => (int)$item_id));
+    }
+
+    public function delete_queue_item($item_id)
+    {
+        $this->db->delete($this->tb_queue, array('id' => (int)$item_id));
+    }
+
+    /** Remove da fila os itens já postados (o histórico de envios fica). */
+    public function clear_posted_queue()
+    {
+        $this->db->delete($this->tb_queue, array('status' => 'posted'));
+        return (int)$this->db->affected_rows();
+    }
+
+    /**
+     * Move um item aguardando uma posição para cima (-1) ou para
+     * baixo (+1), trocando o sort com o vizinho. Retorna true se moveu.
+     */
+    public function move_queue_item($item_id, $direction)
+    {
+        $this->db->select('id');
+        $this->db->from($this->tb_queue);
+        $this->db->where('status', 'waiting');
+        $this->db->order_by('sort', 'ASC');
+        $this->db->order_by('id', 'ASC');
+        $rows = $this->db->get()->result();
+        $ids = array();
+        foreach ($rows as $r) {
+            $ids[] = (int)$r->id;
+        }
+        $pos = array_search((int)$item_id, $ids, true);
+        if ($pos === false) {
+            return false;
+        }
+        $target = $pos + ((int)$direction < 0 ? -1 : 1);
+        if ($target < 0 || $target >= count($ids)) {
+            return false;
+        }
+        $tmp = $ids[$pos];
+        $ids[$pos] = $ids[$target];
+        $ids[$target] = $tmp;
+        // Renumera a fila de espera (sorts sempre únicos e na ordem).
+        foreach ($ids as $i => $id) {
+            $this->db->update($this->tb_queue, array('sort' => $i + 1, 'changed' => NOW), array('id' => $id));
+        }
+        return true;
     }
 
     /* ---------------- Estado da conversa ---------------- */

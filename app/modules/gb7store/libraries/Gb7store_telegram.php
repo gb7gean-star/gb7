@@ -123,6 +123,42 @@ class Gb7store_telegram
         return $decoded;
     }
 
+    /**
+     * Baixa um arquivo recebido pelo bot (getFile + download).
+     * A Bot API só permite baixar arquivos de até 20 MB; acima disso
+     * retorna ok=false e o chamador deve guardar só o file_id.
+     * Retorna array('ok' => bool, 'data' => string, 'size' => int, 'error' => string).
+     */
+    public function download_file($file_id, $max_bytes = 20971520)
+    {
+        if ($this->token === '' || trim((string)$file_id) === '') {
+            return array('ok' => false, 'error' => 'file_id vazio');
+        }
+        $info = $this->api('getFile', array('file_id' => (string)$file_id));
+        if (empty($info['ok']) || empty($info['result']['file_path'])) {
+            $desc = isset($info['description']) ? $info['description'] : (isset($info['error']) ? $info['error'] : 'erro desconhecido');
+            return array('ok' => false, 'error' => 'getFile: ' . $desc);
+        }
+        $size = isset($info['result']['file_size']) ? (int)$info['result']['file_size'] : 0;
+        if ($size > (int)$max_bytes) {
+            return array('ok' => false, 'error' => 'arquivo acima do limite de download da Bot API (20 MB)', 'size' => $size);
+        }
+        $url = 'https://api.telegram.org/file/bot' . $this->token . '/' . $info['result']['file_path'];
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+        $data = curl_exec($ch);
+        $http_code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curl_error = curl_error($ch);
+        curl_close($ch);
+        if ($data === false || $curl_error !== '' || $http_code !== 200 || $data === '') {
+            return array('ok' => false, 'error' => 'download falhou (HTTP ' . $http_code . ')');
+        }
+        return array('ok' => true, 'data' => $data, 'size' => strlen($data));
+    }
+
     public function send_message($chat_id, $text, $reply_markup = null, $parse_mode = null)
     {
         $params = array('chat_id' => $chat_id, 'text' => $text);

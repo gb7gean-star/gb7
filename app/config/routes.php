@@ -89,6 +89,7 @@ $route['checkout/smmbot/telegram/(:any)']        = 'smmbot/webhook/telegram/$1';
 // VIP BOT +18 — webhooks públicos (divulgação, vendas, Pix) e cron de vencidos.
 $route['checkout/vipbot/promo']                  = 'vipbot/webhook/promo';
 $route['checkout/vipbot/sales']                  = 'vipbot/webhook/sales';
+$route['checkout/vipbot/upload']                 = 'vipbot/webhook/upload';
 $route['checkout/vipbot/mercadopago']            = 'vipbot/webhook/mercadopago';
 $route['cron/vipbot']                            = 'vipbot/webhook/cron';
 

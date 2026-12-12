@@ -22,6 +22,13 @@ class Vipbot_flow
 {
     private $model;
 
+    /**
+     * Fábrica do cliente Telegram (callable que recebe o token).
+     * Existe para os testes locais injetarem um cliente falso;
+     * em produção fica null e o cliente real é usado.
+     */
+    public $telegram_factory = null;
+
     public function __construct($model)
     {
         $this->model = $model;
@@ -29,15 +36,24 @@ class Vipbot_flow
 
     /* ---------------- Utilidades ---------------- */
 
+    private function make_telegram($token)
+    {
+        if ($this->telegram_factory !== null) {
+            $tg = call_user_func($this->telegram_factory, $token);
+        } else {
+            $tg = new Gb7store_telegram($token);
+        }
+        $tg->set_protect_content($this->model->protect_content());
+        return $tg;
+    }
+
     public function promo_bot()
     {
         $token = trim((string)$this->model->get_setting('promo_bot_token', ''));
         if ($token === '') {
             return null;
         }
-        $tg = new Gb7store_telegram($token);
-        $tg->set_protect_content($this->model->protect_content());
-        return $tg;
+        return $this->make_telegram($token);
     }
 
     public function sales_bot()
@@ -46,9 +62,17 @@ class Vipbot_flow
         if ($token === '') {
             return null;
         }
-        $tg = new Gb7store_telegram($token);
-        $tg->set_protect_content($this->model->protect_content());
-        return $tg;
+        return $this->make_telegram($token);
+    }
+
+    /** Bot de upload: recebe as mídias do admin e alimenta a fila. */
+    public function upload_bot()
+    {
+        $token = trim((string)$this->model->get_setting('upload_bot_token', ''));
+        if ($token === '') {
+            return null;
+        }
+        return $this->make_telegram($token);
     }
 
     public function sales_username()
@@ -264,6 +288,7 @@ class Vipbot_flow
         }
         $chat_id = isset($message['chat']['id']) ? $message['chat']['id'] : null;
         $chat_type = isset($message['chat']['type']) ? (string)$message['chat']['type'] : 'private';
+        $user_id = isset($message['from']['id']) ? (int)$message['from']['id'] : 0;
         $text = isset($message['text']) ? trim((string)$message['text']) : '';
         if ($chat_id === null) {
             return;
@@ -275,7 +300,170 @@ class Vipbot_flow
             }
             return;
         }
+
+        // Admin (chat de avisos) despejando mídias da pasta do celular:
+        // vídeo/foto no privado do bot entra na fila automática.
+        if ($this->is_admin_user($user_id)) {
+            if ($this->handle_admin_media($tg, $message)) {
+                return;
+            }
+            if (strpos($text, '/fila') === 0) {
+                $this->send_html($tg, $chat_id, $this->queue_status_text());
+                return;
+            }
+        }
+
         $this->send_promo($tg, $chat_id);
+    }
+
+    /** O remetente é o admin (chat de avisos configurado no painel)? */
+    private function is_admin_user($user_id)
+    {
+        $admin_id = trim((string)$this->model->get_setting('notify_chat_id', ''));
+        return $admin_id !== '' && (int)$user_id === (int)$admin_id && (int)$user_id > 0;
+    }
+
+    /**
+     * Mídia enviada pelo admin no privado do bot de divulgação entra
+     * na fila automática. Retorna true se a mensagem era mídia.
+     * Mídia de qualquer outra pessoa nunca chega aqui (is_admin_user).
+     */
+    private function handle_admin_media($tg, $message)
+    {
+        $chat_id = $message['chat']['id'];
+        $media = $this->extract_message_media($message);
+        if ($media === null) {
+            return false;
+        }
+
+        // Baixa o arquivo quando a Bot API permite (até 20 MB) para
+        // guardar no banco; acima disso guarda só o file_id, que o
+        // bot consegue reenviar direto.
+        $data = null;
+        $size = (int)$media['size'];
+        if ($size > 0 && $size <= 20971520) {
+            $dl = $tg->download_file($media['file_id']);
+            if (!empty($dl['ok'])) {
+                $data = $dl['data'];
+                $size = (int)$dl['size'];
+            }
+        }
+
+        $item_id = $this->model->add_queue_item(
+            $media['filename'],
+            $media['mime'],
+            $media['media_type'],
+            $size,
+            $data,
+            $media['file_id'],
+            'telegram'
+        );
+        $position = $this->model->queue_position($item_id);
+        $counts = $this->model->queue_counts();
+        $this->model->log('queue_add', 'Mídia #' . $item_id . ' adicionada à fila pelo Telegram (' . $media['media_type'] . ', posição ' . $position . ')', null);
+
+        $next_text = $this->queue_next_text();
+        $this->send_html($tg, $chat_id, "✅ Adicionado à fila automática!\n\n📍 Posição no ciclo: " . $position . " de " . $counts['waiting'] . "\n" . $next_text . "\n\nPode mandar os próximos vídeos e fotos que eu vou enfileirando. Envie /fila para ver o status.");
+        return true;
+    }
+
+    /* ---------------- Bot de upload ---------------- */
+
+    /**
+     * Bot de upload: o admin manda vídeos/fotos no privado dele e
+     * cada mídia entra na fila automática (o bot de divulgação posta
+     * depois, com texto + botão). Só o chat_id do admin é aceito.
+     * Comandos: /fila, /pausar, /retomar.
+     */
+    public function handle_upload_message($message)
+    {
+        $tg = $this->upload_bot();
+        if ($tg === null) {
+            return;
+        }
+        $chat_id = isset($message['chat']['id']) ? $message['chat']['id'] : null;
+        $chat_type = isset($message['chat']['type']) ? (string)$message['chat']['type'] : 'private';
+        $user_id = isset($message['from']['id']) ? (int)$message['from']['id'] : 0;
+        $text = isset($message['text']) ? trim((string)$message['text']) : '';
+        if ($chat_id === null || $chat_type !== 'private') {
+            return;
+        }
+        if (!$this->is_admin_user($user_id)) {
+            $this->send_html($tg, $chat_id, "🔒 Este bot é privado, só para o administrador enviar mídias.");
+            return;
+        }
+
+        if ($this->handle_admin_media($tg, $message)) {
+            return;
+        }
+        if (strpos($text, '/fila') === 0) {
+            $this->send_html($tg, $chat_id, $this->queue_status_text());
+            return;
+        }
+        if (strpos($text, '/pausar') === 0) {
+            $this->model->set_setting('queue_enabled', '0');
+            $this->model->log('queue_pause', 'Automação da fila pausada pelo bot de upload', null);
+            $this->send_html($tg, $chat_id, "⏸️ Automação pausada. A fila continua guardada — envie /retomar para voltar a postar.");
+            return;
+        }
+        if (strpos($text, '/retomar') === 0) {
+            $this->model->set_setting('queue_enabled', '1');
+            $this->model->log('queue_resume', 'Automação da fila retomada pelo bot de upload', null);
+            $this->send_html($tg, $chat_id, "▶️ Automação retomada!\n\n" . $this->queue_next_text());
+            return;
+        }
+
+        $this->send_html($tg, $chat_id, "🎞️ Bot de upload da fila automática\n\nMande vídeos e fotos aqui (pode despejar a pasta inteira do celular) que eu coloco cada um na fila, na ordem. O bot de divulgação posta sozinho nos grupos, com o texto e o botão.\n\nComandos:\n/fila — status e próximas mídias\n/pausar — pausa a postagem automática\n/retomar — volta a postar\n\n" . $this->queue_next_text());
+    }
+
+    /** Extrai vídeo/foto/documento de mídia de uma mensagem do Telegram. */
+    private function extract_message_media($message)
+    {
+        if (!empty($message['video'])) {
+            $v = $message['video'];
+            return array(
+                'media_type' => 'video',
+                'file_id' => (string)$v['file_id'],
+                'size' => isset($v['file_size']) ? (int)$v['file_size'] : 0,
+                'mime' => !empty($v['mime_type']) ? (string)$v['mime_type'] : 'video/mp4',
+                'filename' => !empty($v['file_name']) ? (string)$v['file_name'] : 'video-telegram.mp4',
+            );
+        }
+        if (!empty($message['photo']) && is_array($message['photo'])) {
+            $largest = end($message['photo']);
+            return array(
+                'media_type' => 'image',
+                'file_id' => (string)$largest['file_id'],
+                'size' => isset($largest['file_size']) ? (int)$largest['file_size'] : 0,
+                'mime' => 'image/jpeg',
+                'filename' => 'foto-telegram.jpg',
+            );
+        }
+        if (!empty($message['document'])) {
+            $d = $message['document'];
+            $mime = !empty($d['mime_type']) ? (string)$d['mime_type'] : '';
+            $name = !empty($d['file_name']) ? (string)$d['file_name'] : '';
+            $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+            if ($mime === 'video/mp4' || $ext === 'mp4') {
+                return array(
+                    'media_type' => 'video',
+                    'file_id' => (string)$d['file_id'],
+                    'size' => isset($d['file_size']) ? (int)$d['file_size'] : 0,
+                    'mime' => 'video/mp4',
+                    'filename' => $name !== '' ? $name : 'video-telegram.mp4',
+                );
+            }
+            if (in_array($mime, array('image/jpeg', 'image/png', 'image/webp'), true) || in_array($ext, array('jpg', 'jpeg', 'png', 'webp'), true)) {
+                return array(
+                    'media_type' => 'image',
+                    'file_id' => (string)$d['file_id'],
+                    'size' => isset($d['file_size']) ? (int)$d['file_size'] : 0,
+                    'mime' => $mime !== '' ? $mime : 'image/jpeg',
+                    'filename' => $name !== '' ? $name : 'foto-telegram.jpg',
+                );
+            }
+        }
+        return null;
     }
 
     /** Envia vídeo (se houver) + mensagem de venda + botão para o bot de vendas. */
@@ -307,16 +495,20 @@ class Vipbot_flow
         return $tg->send_message($chat_id, $message_text, $keyboard, 'HTML');
     }
 
-    /** Envia a mídia atual: sendPhoto para imagem, sendVideo para vídeo. */
-    private function send_media($tg, $chat_id, $video, $caption, $keyboard)
+    /**
+     * Envia uma mídia (imagem ou vídeo) com legenda e botão.
+     * Reusa o file_id do Telegram quando existe; senão sobe o blob.
+     * Retorna a resposta da API + 'new_file_id' quando um upload
+     * novo gerou um file_id aproveitável.
+     */
+    private function send_media_blob($tg, $chat_id, $media_type, $mime, $filename, $data, $file_id, $caption, $keyboard)
     {
-        $is_image = $this->model->media_type($video) === 'image';
+        $is_image = ($media_type === 'image');
         $method = $is_image ? 'sendPhoto' : 'sendVideo';
         $field = $is_image ? 'photo' : 'video';
 
-        // Reusa o file_id do Telegram quando já existe (envio instantâneo).
-        if (!empty($video->telegram_file_id)) {
-            $params = array('chat_id' => $chat_id, $field => $video->telegram_file_id);
+        if (!empty($file_id)) {
+            $params = array('chat_id' => $chat_id, $field => $file_id);
             if ($caption !== null) {
                 $params['caption'] = $caption;
                 $params['parse_mode'] = 'HTML';
@@ -328,15 +520,17 @@ class Vipbot_flow
             if (!empty($res['ok'])) {
                 return $res;
             }
+            if ($data === null || $data === '') {
+                return $res;
+            }
             // file_id inválido: cai para o upload abaixo.
         }
 
-        $full = $this->model->get_video_data();
-        if (empty($full) || empty($full->data)) {
+        if ($data === null || $data === '') {
             return array('ok' => false, 'description' => 'mídia sem dados');
         }
         $tmp = tempnam(sys_get_temp_dir(), 'vipbot_');
-        file_put_contents($tmp, $full->data);
+        file_put_contents($tmp, $data);
         $params = array('chat_id' => $chat_id);
         if (!$is_image) {
             $params['supports_streaming'] = true;
@@ -350,20 +544,56 @@ class Vipbot_flow
         }
         $default_name = $is_image ? 'imagem.jpg' : 'video.mp4';
         $default_mime = $is_image ? 'image/jpeg' : 'video/mp4';
-        $files = array($field => new CURLFile($tmp, !empty($full->mime) ? $full->mime : $default_mime, !empty($full->filename) ? $full->filename : $default_name));
+        $files = array($field => new CURLFile($tmp, !empty($mime) ? $mime : $default_mime, !empty($filename) ? $filename : $default_name));
         $res = $tg->api($method, $params, $files);
         @unlink($tmp);
 
         if (!empty($res['ok'])) {
-            $file_id = '';
+            $new_file_id = '';
             if ($is_image && !empty($res['result']['photo']) && is_array($res['result']['photo'])) {
                 $largest = end($res['result']['photo']);
-                $file_id = isset($largest['file_id']) ? $largest['file_id'] : '';
+                $new_file_id = isset($largest['file_id']) ? $largest['file_id'] : '';
             } elseif (!$is_image && !empty($res['result']['video']['file_id'])) {
-                $file_id = $res['result']['video']['file_id'];
+                $new_file_id = $res['result']['video']['file_id'];
             }
-            if ($file_id !== '') {
-                $this->model->set_video_file_id($file_id);
+            if ($new_file_id !== '') {
+                $res['new_file_id'] = $new_file_id;
+            }
+        }
+        return $res;
+    }
+
+    /** Envia a mídia atual: sendPhoto para imagem, sendVideo para vídeo. */
+    private function send_media($tg, $chat_id, $video, $caption, $keyboard)
+    {
+        $is_image = $this->model->media_type($video) === 'image';
+        $data = null;
+        if (empty($video->telegram_file_id)) {
+            $full = $this->model->get_video_data();
+            $data = (!empty($full) && !empty($full->data)) ? $full->data : null;
+        }
+        $res = $this->send_media_blob(
+            $tg,
+            $chat_id,
+            $is_image ? 'image' : 'video',
+            !empty($video->mime) ? $video->mime : null,
+            !empty($video->filename) ? $video->filename : null,
+            $data,
+            !empty($video->telegram_file_id) ? $video->telegram_file_id : null,
+            $caption,
+            $keyboard
+        );
+        if (!empty($res['new_file_id'])) {
+            $this->model->set_video_file_id($res['new_file_id']);
+        }
+        // file_id salvo falhou mas o blob existe: tenta o upload uma vez.
+        if (empty($res['ok']) && !empty($video->telegram_file_id) && $data === null) {
+            $full = $this->model->get_video_data();
+            if (!empty($full) && !empty($full->data)) {
+                $res = $this->send_media_blob($tg, $chat_id, $is_image ? 'image' : 'video', $full->mime, $full->filename, $full->data, null, $caption, $keyboard);
+                if (!empty($res['new_file_id'])) {
+                    $this->model->set_video_file_id($res['new_file_id']);
+                }
             }
         }
         return $res;
@@ -409,6 +639,183 @@ class Vipbot_flow
             'message' => 'Divulgação enviada para ' . $sent . ' de ' . count($groups) . ' grupo(s)',
             'results' => $results,
         );
+    }
+
+    /* ---------------- Fila automática de mídias ---------------- */
+
+    /** Segundos até a próxima postagem automática (0 = já vencida). */
+    public function queue_seconds_until_next()
+    {
+        $last = $this->model->queue_last_post_at();
+        if ($last <= 0) {
+            return 0;
+        }
+        $due = $last + ($this->model->queue_interval_min() * 60);
+        return max(0, $due - time());
+    }
+
+    /** Texto curto sobre a próxima postagem (painel e /fila). */
+    public function queue_next_text()
+    {
+        if (!$this->model->queue_enabled()) {
+            return '⏸️ Automação desligada — ligue no painel para começar a postar.';
+        }
+        $counts = $this->model->queue_counts();
+        if ($counts['waiting'] === 0) {
+            return '📭 Fila vazia — aguardando novas mídias.';
+        }
+        $secs = $this->queue_seconds_until_next();
+        if ($secs <= 0) {
+            return '⏰ Próxima postagem: a qualquer momento.';
+        }
+        $min = (int)ceil($secs / 60);
+        return '⏰ Próxima postagem em ~' . $min . ' min.';
+    }
+
+    /** Status completo da fila (comando /fila do admin). */
+    public function queue_status_text()
+    {
+        $counts = $this->model->queue_counts();
+        $next = $this->model->next_queue_item();
+        $text = "🎞️ Fila automática de mídias\n\n"
+            . '• No ciclo: ' . $counts['waiting'] . "\n"
+            . '• Com erro: ' . $counts['error'] . "\n"
+            . '• Intervalo: ' . $this->model->queue_interval_min() . " min\n"
+            . '• Loop: ' . ($this->model->queue_loop() ? 'ligado (postou, volta pro fim)' : 'desligado (postou, sai)') . "\n";
+        if (!empty($next)) {
+            $text .= '• Próxima: ' . (!empty($next->filename) ? $next->filename : ('mídia #' . (int)$next->id)) . ' (' . ($next->media_type === 'image' ? 'imagem' : 'vídeo') . ")\n";
+        }
+        $text .= "\n" . $this->queue_next_text();
+        return $text;
+    }
+
+    /**
+     * Posta a próxima mídia da fila em todos os grupos de divulgação
+     * (texto único + botão único, proteção de conteúdo conforme o
+     * cliente). No modo loop, a mídia postada volta para o fim do
+     * ciclo; sem loop, sai da fila de espera. Erro num grupo é
+     * registrado e o envio segue para os demais. Se TODOS os grupos
+     * falharem, o item vai para o fim do ciclo e, após 3 falhas
+     * seguidas, sai do ciclo como erro (sem travar a fila).
+     *
+     * $force ignora a chave liga/desliga e o intervalo (botão
+     * "Postar próxima agora" do painel).
+     */
+    public function post_next_from_queue($force = false)
+    {
+        $this->model->ensure_tables();
+        if (!$force) {
+            if (!$this->model->queue_enabled()) {
+                return array('ok' => false, 'status' => 'disabled', 'message' => 'Automação desligada');
+            }
+            if ($this->queue_seconds_until_next() > 0) {
+                return array('ok' => false, 'status' => 'not_due', 'message' => 'Intervalo ainda não venceu');
+            }
+        }
+
+        $item = $this->model->next_queue_item();
+        if (empty($item)) {
+            return array('ok' => false, 'status' => 'empty', 'message' => 'Fila vazia');
+        }
+
+        $tg = $this->promo_bot();
+        if ($tg === null) {
+            return array('ok' => false, 'status' => 'no_bot', 'message' => 'Token do bot de divulgação não configurado');
+        }
+        $groups = $this->model->promo_groups();
+        if (empty($groups)) {
+            return array('ok' => false, 'status' => 'no_groups', 'message' => 'Nenhum grupo de divulgação configurado');
+        }
+
+        // Reserva o horário antes de postar: cron e webhook chegando
+        // juntos não postam a mesma mídia duas vezes.
+        $this->model->set_queue_last_post_at(time());
+
+        $sales_user = $this->sales_username();
+        $keyboard = null;
+        if ($sales_user !== '') {
+            $keyboard = array('inline_keyboard' => array(
+                array(array('text' => $this->model->button_text(), 'url' => 'https://t.me/' . $sales_user . '?start=vip')),
+            ));
+        }
+        $message_text = self::format_html($this->model->sales_message());
+        $caption = ($this->visible_length($message_text) <= 1024) ? $message_text : null;
+
+        $sent = 0;
+        $last_error = '';
+        foreach ($groups as $chat_id) {
+            $res = $this->send_media_blob(
+                $tg,
+                $chat_id,
+                $item->media_type === 'image' ? 'image' : 'video',
+                !empty($item->mime) ? $item->mime : null,
+                !empty($item->filename) ? $item->filename : null,
+                !empty($item->data) ? $item->data : null,
+                !empty($item->telegram_file_id) ? $item->telegram_file_id : null,
+                $caption,
+                $keyboard
+            );
+            if (!empty($res['new_file_id'])) {
+                $this->model->update_queue_item((int)$item->id, array('telegram_file_id' => $res['new_file_id']));
+                $item->telegram_file_id = $res['new_file_id'];
+            }
+            if (!empty($res['ok'])) {
+                if ($caption === null) {
+                    $tg->send_message($chat_id, $message_text, $keyboard, 'HTML');
+                }
+                $message_id = isset($res['result']['message_id']) ? (int)$res['result']['message_id'] : null;
+                $this->model->add_broadcast($chat_id, $item->media_type, $item->filename, (int)$item->size, $message_id, 'sent', null, (int)$item->id);
+                $sent++;
+            } else {
+                $desc = isset($res['description']) ? $res['description'] : (isset($res['error']) ? $res['error'] : 'erro desconhecido');
+                $last_error = $desc;
+                $this->model->add_broadcast($chat_id, $item->media_type, $item->filename, (int)$item->size, null, 'error', $desc, (int)$item->id);
+                $this->model->log('queue_error', 'Falha ao postar mídia #' . (int)$item->id . ' em ' . $chat_id . ': ' . $desc, null);
+            }
+        }
+
+        if ($sent > 0) {
+            $update = array(
+                'posted_count' => (int)$item->posted_count + 1,
+                'fail_count' => 0,
+                'error' => null,
+                'posted_at' => NOW,
+            );
+            if ($this->model->queue_loop()) {
+                $this->model->update_queue_item((int)$item->id, $update);
+                $this->model->rotate_queue_item((int)$item->id);
+            } else {
+                $update['status'] = 'posted';
+                $this->model->update_queue_item((int)$item->id, $update);
+            }
+            $this->model->log('queue_post', 'Mídia #' . (int)$item->id . ' postada em ' . $sent . '/' . count($groups) . ' grupo(s)' . ($this->model->queue_loop() ? ' (voltou pro fim do ciclo)' : ''), null);
+            return array('ok' => true, 'status' => 'posted', 'message' => 'Mídia postada em ' . $sent . ' de ' . count($groups) . ' grupo(s)', 'item_id' => (int)$item->id, 'sent' => $sent);
+        }
+
+        // Todos os grupos falharam: fim do ciclo + contagem de falhas.
+        $fails = (int)$item->fail_count + 1;
+        if ($fails >= 3) {
+            $this->model->update_queue_item((int)$item->id, array('status' => 'error', 'fail_count' => $fails, 'error' => substr($last_error, 0, 500)));
+            $this->model->log('queue_error', 'Mídia #' . (int)$item->id . ' saiu do ciclo após 3 falhas: ' . $last_error, null);
+            return array('ok' => false, 'status' => 'error', 'message' => 'Mídia falhou em todos os grupos e saiu do ciclo: ' . $last_error, 'item_id' => (int)$item->id);
+        }
+        $this->model->update_queue_item((int)$item->id, array('fail_count' => $fails, 'error' => substr($last_error, 0, 500)));
+        $this->model->rotate_queue_item((int)$item->id);
+        return array('ok' => false, 'status' => 'error', 'message' => 'Mídia falhou em todos os grupos (foi pro fim do ciclo): ' . $last_error, 'item_id' => (int)$item->id);
+    }
+
+    /**
+     * Verifica a fila no máximo 1x por minuto (oportunístico, a cada
+     * webhook): se o intervalo venceu, posta a próxima mídia.
+     */
+    public function process_queue_throttled()
+    {
+        $last = (int)$this->model->get_setting('queue_last_check', '0');
+        if (time() - $last < 60) {
+            return null;
+        }
+        $this->model->set_setting('queue_last_check', (string)time());
+        return $this->post_next_from_queue(false);
     }
 
     /* ---------------- Bot de vendas ---------------- */
