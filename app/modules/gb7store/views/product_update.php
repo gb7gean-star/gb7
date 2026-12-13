@@ -90,7 +90,16 @@
               <div class="col-md-12">
                 <div class="form-group">
                   <label>Variações do produto (no máximo 4) — o estoque fica só nas variações</label>
-                  <small class="text-muted d-block mb-2">Ex.: LEVEL 15 AO 20, LEVEL 21 AO 30 — cada variação tem o próprio preço e estoque (número ou linhas dinâmicas, um link/código por linha). Deixe as linhas em branco para não usar.</small>
+                  <small class="text-muted d-block mb-2">Ex.: NÍVEL 8 AO 14, NÍVEL 30+ — cada variação tem o próprio preço e estoque. O estoque é ligado pelo <strong>nome</strong> da variação: salvar o produto nunca apaga nem desanexa contas. O campo principal mostra as contas disponíveis (uma por linha, ex.: <code>BR | login:senha</code>); deixar ele vazio <strong>não</strong> apaga o estoque — para zerar, marque a caixa própria. Para repor, use o campo "Adicionar contas em lote": entra sem apagar as existentes e ignora contas repetidas.</small>
+                  <?php if (!empty($orphan_available_count) || !empty($orphan_sold_count)) { ?>
+                  <div class="alert alert-warning">
+                    <strong>Contas de variação antiga (fora de venda):</strong>
+                    <?php echo (int)$orphan_available_count; ?> disponível(is) e <?php echo (int)$orphan_sold_count; ?> vendida(s) vinculadas a uma variação que não existe mais. Elas <strong>não</strong> estão à venda. Se quiser aproveitar as disponíveis, copie as linhas abaixo e cole no campo "Adicionar contas em lote" da variação certa.
+                    <?php if (!empty($orphan_available_text)) { ?>
+                    <textarea class="form-control square mt-2" rows="4" readonly><?php echo strip_tags($orphan_available_text); ?></textarea>
+                    <?php } ?>
+                  </div>
+                  <?php } ?>
                   <?php for ($vi = 0; $vi < 4; $vi++) { $v = isset($variations[$vi]) ? $variations[$vi] : null; ?>
                   <div class="row mb-2">
                     <div class="col-md-5 col-sm-12">
@@ -111,8 +120,23 @@
                   </div>
                   <div class="row mb-2">
                     <div class="col-md-12">
-                      <textarea class="form-control square" name="var_stock_lines[]" rows="2" placeholder="Estoque dinâmico desta variação — um link/código por linha"><?php echo ($v !== null) ? strip_tags($v->stock_lines_text) : ''; ?></textarea>
-                      <?php if ($v !== null && !empty($v->stock_available)) { ?><small class="text-muted"><strong><?php echo (int)$v->stock_available; ?> disponíveis.</strong></small><?php } ?>
+                      <textarea class="form-control square" name="var_stock_lines[]" rows="2" placeholder="Contas disponíveis desta variação — uma conta por linha (ex.: BR | login:senha)"><?php echo ($v !== null) ? strip_tags($v->stock_lines_text) : ''; ?></textarea>
+                      <?php if ($v !== null) { ?>
+                      <small class="text-muted">
+                        <strong>Estoque: <?php echo (int)$v->stock_available; ?> disponível(is) · <?php echo (int)$v->stock_sold; ?> vendida(s).</strong>
+                        <?php if (!empty($v->has_dynamic) && (int)$v->stock_available <= (int)$stock_low_threshold) { ?><span class="badge badge-warning">estoque baixo</span><?php } ?>
+                        <?php if (empty($v->has_dynamic)) { ?>Sem contas cadastradas: a entrega usa a mensagem manual (WhatsApp). Cole contas abaixo para ligar a entrega em segundos.<?php } ?>
+                      </small>
+                      <?php } ?>
+                    </div>
+                  </div>
+                  <div class="row mb-3">
+                    <div class="col-md-12">
+                      <textarea class="form-control square" name="var_stock_add[]" rows="2" placeholder="Adicionar contas em lote — cole várias de uma vez, uma por linha (entra sem apagar as existentes)"></textarea>
+                      <div class="form-check mt-1">
+                        <input type="checkbox" class="form-check-input" name="var_stock_clear[<?php echo $vi; ?>]" value="1" id="gb7-clear-stock-<?php echo $vi; ?>">
+                        <label class="form-check-label" for="gb7-clear-stock-<?php echo $vi; ?>">Apagar todo o estoque disponível desta variação ao salvar (só marque se quiser zerar)</label>
+                      </div>
                     </div>
                   </div>
                   <?php } ?>

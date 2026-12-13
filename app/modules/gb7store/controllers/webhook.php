@@ -208,12 +208,17 @@ class webhook extends MX_Controller
         }
         $variations = $this->model->get_variations((int)$product->id, true);
         $in_stock = true;
+        $dynamic_available = false;
         if (!empty($variations)) {
             $in_stock = false;
             $min = null;
             foreach ($variations as $v) {
                 if ($this->model->is_in_stock((int)$product->id, (int)$v->id)) {
                     $in_stock = true;
+                }
+                $vst = $this->model->effective_stock((int)$product->id, (int)$v->id);
+                if ($vst['mode'] === 'dynamic' && (int)$vst['available'] > 0) {
+                    $dynamic_available = true;
                 }
                 if ($min === null || (float)$v->price < $min) {
                     $min = (float)$v->price;
@@ -225,10 +230,14 @@ class webhook extends MX_Controller
             }
         } else {
             $in_stock = $this->model->is_in_stock((int)$product->id, null);
+            $pst = $this->model->effective_stock((int)$product->id, null);
+            $dynamic_available = ($pst['mode'] === 'dynamic' && (int)$pst['available'] > 0);
         }
         $lines[] = "";
         if ($in_stock) {
-            $lines[] = "✅ Compra automática: pague no Pix e receba o produto na hora, aqui mesmo no Telegram.";
+            $lines[] = $dynamic_available
+                ? "⚡ Entrega automática em segundos: pague no Pix e receba sua conta na hora, aqui mesmo no Telegram."
+                : "✅ Compra automática: pague no Pix e receba o produto na hora, aqui mesmo no Telegram.";
             $keyboard = Gb7store_telegram::product_keyboard($product);
         } else {
             $lines[] = "❌ Esgotado no momento. Volte em breve!";
@@ -558,12 +567,22 @@ class webhook extends MX_Controller
             }
             $lines = array("📦 " . $product->name . "\n", "Escolha uma opção:");
             $keyboard = array();
+            $any_dynamic = false;
             foreach ($in_stock as $v) {
-                $lines[] = "• " . $v->name . " — R$ " . number_format((float)$v->price, 2, ',', '.');
+                $vst = $this->model->effective_stock((int)$product->id, (int)$v->id);
+                $instant = ($vst['mode'] === 'dynamic' && (int)$vst['available'] > 0);
+                if ($instant) {
+                    $any_dynamic = true;
+                }
+                $lines[] = "• " . $v->name . " — R$ " . number_format((float)$v->price, 2, ',', '.') . ($instant ? " ⚡ entrega em segundos" : "");
                 $keyboard[] = array(array(
                     'text' => $v->name . " — R$ " . number_format((float)$v->price, 2, ',', '.'),
                     'callback_data' => 'var_' . (int)$v->id,
                 ));
+            }
+            if ($any_dynamic) {
+                $lines[] = "";
+                $lines[] = "⚡ Opções com entrega automática em segundos após o Pix — pagou, recebeu, sem esperar atendimento.";
             }
             $keyboard[] = array(array('text' => '⬅️ Voltar ao menu', 'callback_data' => 'menu'));
             $tg->send_message($chat_id, implode("\n", $lines), array('inline_keyboard' => $keyboard));
@@ -918,8 +937,15 @@ class webhook extends MX_Controller
         } elseif (!empty($delivery['partial'])) {
             $this->notify_admin('⚠️ GB7 STORE — venda #' . $order->id . ' — entrega PARCIAL: ' . (int)$delivery['delivered_qty'] . ' de ' . (int)$delivery['requested_qty'] . ' itens (o estoque acabou durante a entrega). Verifique no painel.');
             $this->notify_buyer((int)$order->telegram_user_id, "✅ Pagamento aprovado! Recebemos seu Pix de R$ " . number_format($paid, 2, ',', '.') . " (pedido #" . $order->id . "), mas só conseguimos enviar " . (int)$delivery['delivered_qty'] . " de " . (int)$delivery['requested_qty'] . " itens — o estoque acabou. Fale com o suporte que a gente resolve.");
+        } elseif (!empty($delivery['fallback'])) {
+            $this->notify_admin('⚠️ GB7 STORE — venda #' . $order->id . ' — R$ ' . number_format($paid, 2, ',', '.') . ' — pago SEM estoque dinâmico: entreguei a mensagem manual (WhatsApp) ao comprador. Reponha as contas no painel.');
         } else {
-            $this->notify_admin('✅ GB7 STORE — venda #' . $order->id . ($qty > 1 ? ' (' . $qty . ' un.)' : '') . ' — R$ ' . number_format($paid, 2, ',', '.') . ' — produto entregue no Telegram.');
+            $sale_label = $order->product_name . (!empty($order->variation_name) ? ' — ' . $order->variation_name : '');
+            $stock_note = '';
+            if (isset($delivery['remaining_stock']) && $delivery['remaining_stock'] !== null) {
+                $stock_note = ' Estoque restante da opção: ' . (int)$delivery['remaining_stock'] . ' conta(s).';
+            }
+            $this->notify_admin('✅ GB7 STORE — venda #' . $order->id . ' (' . $sale_label . ($qty > 1 ? ', ' . $qty . ' un.' : '') . ') — R$ ' . number_format($paid, 2, ',', '.') . ' — conta entregue automaticamente no Telegram.' . $stock_note);
         }
 
         echo 'OK';

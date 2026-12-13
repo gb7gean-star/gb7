@@ -130,7 +130,7 @@ class gb7store_model extends MY_Model
 
     public function get_products($active_only = false)
     {
-        $this->db->select('p.*, (SELECT COUNT(*) FROM ' . $this->tb_files . ' f WHERE f.product_id = p.id AND f.kind = \'file\') AS has_file, (SELECT COUNT(*) FROM ' . $this->tb_files . ' f WHERE f.product_id = p.id AND f.kind = \'cover\') AS has_cover, (SELECT COUNT(*) FROM ' . $this->tb_variations . ' v WHERE v.product_id = p.id) AS variations_count, (SELECT COUNT(*) FROM ' . $this->tb_stock_items . ' s WHERE s.product_id = p.id AND s.status = \'available\') AS dynamic_available, (SELECT COUNT(*) FROM ' . $this->tb_stock_items . ' s WHERE s.product_id = p.id) AS dynamic_total');
+        $this->db->select('p.*, (SELECT COUNT(*) FROM ' . $this->tb_files . ' f WHERE f.product_id = p.id AND f.kind = \'file\') AS has_file, (SELECT COUNT(*) FROM ' . $this->tb_files . ' f WHERE f.product_id = p.id AND f.kind = \'cover\') AS has_cover, (SELECT COUNT(*) FROM ' . $this->tb_variations . ' v WHERE v.product_id = p.id) AS variations_count, (SELECT COUNT(*) FROM ' . $this->tb_stock_items . ' s WHERE s.product_id = p.id AND s.status = \'available\' AND (s.variation_id IS NULL OR EXISTS (SELECT 1 FROM ' . $this->tb_variations . ' vv WHERE vv.id = s.variation_id AND vv.product_id = s.product_id))) AS dynamic_available, (SELECT COUNT(*) FROM ' . $this->tb_stock_items . ' s WHERE s.product_id = p.id) AS dynamic_total');
         $this->db->from($this->tb_products . ' p');
         if ($active_only) {
             $this->db->where('p.status', 1);
@@ -247,25 +247,51 @@ class gb7store_model extends MY_Model
     }
 
     /**
-     * Substitui as variações do produto. $rows = array de
-     * array('name'=>, 'price'=>, 'stock'=>null|int, 'status'=>0|1).
+     * Salva as variações do produto PRESERVANDO os ids por nome.
+     * $rows = array de array('name'=>, 'price'=>, 'stock'=>null|int, 'status'=>0|1).
      * Corta silenciosamente em 4 (o controller já valida e recusa a 5ª).
+     *
+     * Trava anti-apagão: variação existente com o mesmo nome é ATUALIZADA
+     * no lugar (mesmo id), então o estoque dinâmico vinculado a ela nunca
+     * fica órfão. Variação que saiu do formulário é DESATIVADA (status 0),
+     * nunca apagada — o estoque dela continua no banco, fora de venda,
+     * até o admin decidir o que fazer.
      */
     public function save_variations($product_id, $rows)
     {
         $rows = array_slice((array)$rows, 0, 4);
-        $this->db->delete($this->tb_variations, array('product_id' => (int)$product_id));
+        $existing = $this->get_variations($product_id);
+        $by_name = array();
+        foreach ($existing as $v) {
+            $by_name[mb_strtolower(trim((string)$v->name), 'UTF-8')] = $v;
+        }
+        $kept_ids = array();
         $order = 0;
         foreach ($rows as $r) {
-            $this->db->insert($this->tb_variations, array(
+            $name = trim((string)$r['name']);
+            $key = mb_strtolower($name, 'UTF-8');
+            $data = array(
                 'product_id' => (int)$product_id,
-                'name'       => trim((string)$r['name']),
+                'name'       => $name,
                 'price'      => (float)$r['price'],
                 'stock'      => ($r['stock'] === null) ? null : max(0, (int)$r['stock']),
                 'status'     => ((int)$r['status'] === 1) ? 1 : 0,
                 'sort_order' => $order++,
-                'created'    => NOW,
-            ));
+            );
+            if (isset($by_name[$key]) && !isset($kept_ids[(int)$by_name[$key]->id])) {
+                $vid = (int)$by_name[$key]->id;
+                $this->db->update($this->tb_variations, $data, array('id' => $vid));
+                $kept_ids[$vid] = true;
+            } else {
+                $data['created'] = NOW;
+                $this->db->insert($this->tb_variations, $data);
+                $kept_ids[(int)$this->db->insert_id()] = true;
+            }
+        }
+        foreach ($existing as $v) {
+            if (!isset($kept_ids[(int)$v->id])) {
+                $this->db->update($this->tb_variations, array('status' => 0), array('id' => (int)$v->id));
+            }
         }
         return true;
     }
@@ -413,6 +439,122 @@ class gb7store_model extends MY_Model
             ));
         }
         return count($lines);
+    }
+
+    /**
+     * ADICIONA linhas ao estoque de um escopo sem apagar as existentes
+     * (cadastro em lote). Linhas que já existem no escopo — disponíveis
+     * OU já vendidas — são ignoradas, para a mesma conta nunca ser
+     * entregue a dois clientes. Retorna quantas entraram.
+     */
+    public function add_stock_items($product_id, $variation_id, $lines)
+    {
+        $lines = $this->normalize_stock_lines($lines);
+        if (empty($lines)) {
+            return 0;
+        }
+        $seen = array();
+        foreach ($this->get_stock_items($product_id, $variation_id) as $r) {
+            $seen[trim((string)$r->content)] = true;
+        }
+        $added = 0;
+        foreach ($lines as $line) {
+            if (isset($seen[$line])) {
+                continue;
+            }
+            $this->db->insert($this->tb_stock_items, array(
+                'product_id'   => (int)$product_id,
+                'variation_id' => ($variation_id === null) ? null : (int)$variation_id,
+                'content'      => $line,
+                'status'       => 'available',
+                'created'      => NOW,
+            ));
+            $seen[$line] = true;
+            $added++;
+        }
+        return $added;
+    }
+
+    /** Quantidade já vendida de um escopo (histórico). */
+    public function count_sold_stock($product_id, $variation_id = null)
+    {
+        $this->db->select('COUNT(*) AS total');
+        $this->db->from($this->tb_stock_items);
+        $this->db->where('product_id', (int)$product_id);
+        if ($variation_id === null) {
+            $this->db->where('variation_id IS NULL', null, false);
+        } else {
+            $this->db->where('variation_id', (int)$variation_id);
+        }
+        $this->db->where('status', 'sold');
+        $row = $this->db->get()->row();
+        return !empty($row) ? (int)$row->total : 0;
+    }
+
+    /**
+     * Itens de estoque ÓRFÃOS de um produto: variation_id aponta para
+     * uma variação que não existe mais (apagada por salvamentos antigos).
+     * Só leitura — quem decide o destino é o admin, no painel.
+     */
+    public function get_orphan_stock_items($product_id)
+    {
+        $this->db->select('s.*');
+        $this->db->from($this->tb_stock_items . ' s');
+        $this->db->join($this->tb_variations . ' v', 'v.id = s.variation_id AND v.product_id = s.product_id', 'left');
+        $this->db->where('s.product_id', (int)$product_id);
+        $this->db->where('s.variation_id IS NOT NULL', null, false);
+        $this->db->where('v.id IS NULL', null, false);
+        $this->db->order_by('s.id', 'ASC');
+        return $this->db->get()->result();
+    }
+
+    /* ---------------- Avisos de estoque ---------------- */
+
+    /** Limiar do aviso de estoque baixo (configurável no admin). */
+    public function stock_low_threshold()
+    {
+        $v = (int)$this->get_setting('stock_low_threshold', '3');
+        return ($v >= 0) ? $v : 3;
+    }
+
+    /** Aviso ao admin no Telegram (melhor esforço, nunca quebra o fluxo). */
+    public function notify_admin_telegram($message)
+    {
+        $chat_id = trim((string)$this->get_setting('notify_chat_id', ''));
+        $token = $this->bot_token();
+        if ($chat_id === '' || $token === '') {
+            return false;
+        }
+        $tg = new Gb7store_telegram($token);
+        $r = $tg->send_message($chat_id, $message);
+        return !empty($r['ok']);
+    }
+
+    /**
+     * Aviso de estoque baixo/zerado de um escopo dinâmico. Chamado após
+     * cada entrega: como o estoque só desce de 1 em 1 por venda, cada
+     * nível (3, 2, 1, 0) avisa uma vez; repôs e desceu de novo, avisa de novo.
+     */
+    public function check_low_stock_alert($product_id, $variation_id, $product_name = '', $variation_name = '')
+    {
+        if (!$this->has_dynamic_stock($product_id, $variation_id)) {
+            return;
+        }
+        $remaining = $this->count_available_stock($product_id, $variation_id);
+        if ($remaining > $this->stock_low_threshold()) {
+            return;
+        }
+        $label = ($product_name !== '') ? $product_name : ('Produto #' . (int)$product_id);
+        if ($variation_name !== '') {
+            $label .= ' — ' . $variation_name;
+        }
+        if ($remaining === 0) {
+            $msg = '🚨 GB7 STORE — ESTOQUE ZERADO: ' . $label . '. Reponha as contas no painel (GB7 STORE → Produtos → Editar) para voltar a vender essa opção.';
+        } else {
+            $msg = '⚠️ GB7 STORE — estoque baixo: ' . $label . ' — restam ' . $remaining . ' conta(s). Reponha no painel antes de zerar.';
+        }
+        $this->log('stock_low', $msg, null);
+        $this->notify_admin_telegram($msg);
     }
 
     /**
@@ -610,29 +752,38 @@ class gb7store_model extends MY_Model
      */
     public function get_product_stock_summary($product_id)
     {
-        $variations = $this->get_variations((int)$product_id);
+        $variations = $this->get_variations((int)$product_id, true);
+        if (empty($variations)) {
+            $variations = $this->get_variations((int)$product_id);
+        }
         if (empty($variations)) {
             $st = $this->effective_stock((int)$product_id, null);
             return array('mode' => $st['mode'], 'available' => $st['available'], 'dynamic' => $st['mode'] === 'dynamic');
         }
         $total = 0;
+        $dynamic_total = 0;
         $unlimited = false;
         $any_dynamic = false;
         foreach ($variations as $v) {
             $st = $this->effective_stock((int)$product_id, (int)$v->id);
-            if ($st['mode'] === 'unlimited') {
+            if ($st['mode'] === 'dynamic') {
+                $any_dynamic = true;
+                $dynamic_total += (int)$st['available'];
+            } elseif ($st['mode'] === 'unlimited') {
                 $unlimited = true;
             } else {
                 $total += (int)$st['available'];
-                if ($st['mode'] === 'dynamic') {
-                    $any_dynamic = true;
-                }
             }
         }
+        if ($any_dynamic) {
+            // Com estoque dinâmico em alguma variação, o número que
+            // importa é o de contas disponíveis (entrega em segundos).
+            return array('mode' => 'dynamic', 'available' => $dynamic_total, 'dynamic' => true);
+        }
         return array(
-            'mode'      => $unlimited ? 'unlimited' : ($any_dynamic ? 'dynamic' : 'numeric'),
+            'mode'      => $unlimited ? 'unlimited' : 'numeric',
             'available' => $unlimited ? null : $total,
-            'dynamic'   => $any_dynamic,
+            'dynamic'   => false,
         );
     }
 
@@ -704,6 +855,9 @@ class gb7store_model extends MY_Model
         $qty = isset($order->quantity) ? max(1, (int)$order->quantity) : 1;
         $result = null;
         $claimed_item_ids = array();
+        $partial = false;
+        $fallback_used = false;
+        $remaining_stock = null;
 
         if ($order->product_type === 'file') {
             $file = $this->get_product_file($order->product_id);
@@ -729,13 +883,22 @@ class gb7store_model extends MY_Model
                 $contents[] = $item->content;
             }
             if (empty($contents)) {
-                $this->revert_delivery_claim($order_id);
-                $this->log('delivery_error', 'Pedido #' . $order_id . ': estoque dinâmico esgotado', null);
-                return array('ok' => false, 'message' => 'Estoque dinâmico esgotado — cadastre mais links/códigos');
+                // Estoque dinâmico zerou entre a compra e o pagamento:
+                // cai no fluxo manual atual (mensagem do produto, ex.:
+                // chamar no WhatsApp) e avisa o admin para repor.
+                $fallback = !empty($order->product_content)
+                    ? $order->product_content
+                    : 'Chama no WhatsApp desse site para receber o seu pedido https://segueinstaa.onrender.com';
+                $text = "✅ Pagamento aprovado!\n\n📦 " . $product_name . "\n\n" . $fallback . "\n\nObrigado pela compra! 🙏";
+                $result = $tg->send_message($chat_id, $text, Gb7store_telegram::copy_keyboard($fallback));
+                $fallback_used = true;
+                $remaining_stock = 0;
+            } else {
+                $text = "✅ Pagamento aprovado!\n\n📦 " . $product_name . "\n\n⚡ Entrega automática — sua conta:\n" . implode("\n", $contents) . "\n\nObrigado pela compra! 🙏";
+                $result = $tg->send_message($chat_id, $text, Gb7store_telegram::copy_keyboard($contents));
+                $partial = count($contents) < $qty;
+                $remaining_stock = $this->count_available_stock((int)$order->product_id, $order->variation_id);
             }
-            $text = "✅ Pagamento aprovado!\n\n📦 " . $product_name . "\n\n" . implode("\n", $contents) . "\n\nObrigado pela compra! 🙏";
-            $result = $tg->send_message($chat_id, $text, Gb7store_telegram::copy_keyboard($contents));
-            $partial = count($contents) < $qty;
         } else {
             $content = !empty($order->product_content) ? $order->product_content : '';
             $label = ($order->product_type === 'link') ? 'Link de acesso' : 'Seu produto';
@@ -754,13 +917,25 @@ class gb7store_model extends MY_Model
             return array('ok' => false, 'message' => 'Falha ao enviar no Telegram: ' . $err);
         }
 
+        $variation_name = !empty($order->variation_name) ? (string)$order->variation_name : '';
+        if ($fallback_used) {
+            $this->log('delivery', 'Pedido #' . $order_id . ' entregue pelo fluxo manual (' . $product_name . ($variation_name !== '' ? ' — ' . $variation_name : '') . '): estoque dinâmico zerado na entrega', null);
+            $this->notify_admin_telegram('⚠️ GB7 STORE — pedido #' . $order_id . ' (' . $product_name . ($variation_name !== '' ? ' — ' . $variation_name : '') . ') pago sem estoque dinâmico: entreguei a mensagem manual (WhatsApp). Reponha as contas no painel.');
+            $this->check_low_stock_alert((int)$order->product_id, $order->variation_id, $product_name, $variation_name);
+            return array('ok' => true, 'message' => 'Produto entregue pelo fluxo manual (sem estoque)', 'partial' => false, 'fallback' => true, 'delivered_qty' => 0, 'requested_qty' => $qty, 'remaining_stock' => 0);
+        }
+
+        if (!empty($claimed_item_ids)) {
+            $this->check_low_stock_alert((int)$order->product_id, $order->variation_id, $product_name, $variation_name);
+        }
+
         if (!empty($partial)) {
             $this->log('delivery', 'Pedido #' . $order_id . ' entregue PARCIAL no Telegram (' . $product_name . '): ' . count($claimed_item_ids) . ' de ' . $qty . ' itens — estoque acabou durante a entrega', null);
-            return array('ok' => true, 'message' => 'Produto entregue parcialmente', 'partial' => true, 'delivered_qty' => count($claimed_item_ids), 'requested_qty' => $qty);
+            return array('ok' => true, 'message' => 'Produto entregue parcialmente', 'partial' => true, 'fallback' => false, 'delivered_qty' => count($claimed_item_ids), 'requested_qty' => $qty, 'remaining_stock' => $remaining_stock);
         }
 
         $this->log('delivery', 'Pedido #' . $order_id . ' entregue no Telegram (' . $product_name . ')', null);
-        return array('ok' => true, 'message' => 'Produto entregue', 'partial' => false, 'delivered_qty' => $qty, 'requested_qty' => $qty);
+        return array('ok' => true, 'message' => 'Produto entregue', 'partial' => false, 'fallback' => false, 'delivered_qty' => $qty, 'requested_qty' => $qty, 'remaining_stock' => $remaining_stock);
     }
 
     private function revert_delivery_claim($order_id)

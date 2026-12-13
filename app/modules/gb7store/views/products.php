@@ -62,7 +62,7 @@
                   <?php if ($s['mode'] === 'unlimited') { ?>
                     Ilimitado
                   <?php } else { ?>
-                    <?php echo !empty($s['dynamic']) ? '🔗 ' : ''; ?><?php echo (int)$s['available']; ?> disp.<?php if ((int)$s['available'] === 0) { ?> <span class="badge badge-warning">Esgotado</span><?php } ?>
+                    <?php echo !empty($s['dynamic']) ? '⚡ ' : ''; ?><?php echo (int)$s['available']; ?> disp.<?php if ((int)$s['available'] === 0) { ?> <span class="badge badge-warning">Esgotado</span><?php } elseif (!empty($s['dynamic']) && (int)$s['available'] <= (int)$stock_low_threshold) { ?> <span class="badge badge-warning">estoque baixo</span><?php } ?>
                   <?php } ?>
                 <?php } elseif (!empty($row->dynamic_total)) { ?>
                   🔗 <?php echo (int)$row->dynamic_available; ?> disp.<?php if ((int)$row->dynamic_available === 0) { ?> <span class="badge badge-warning">Esgotado</span><?php } ?>

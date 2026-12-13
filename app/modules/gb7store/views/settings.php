@@ -43,7 +43,14 @@
                 <div class="form-group">
                   <label>Chat ID para notificações de venda</label>
                   <input type="text" class="form-control square" name="notify_chat_id" placeholder="Ex: 123456789" value="<?php echo strip_tags($settings['notify_chat_id']); ?>">
-                  <small class="text-muted">Seu ID no Telegram (pegue no @userinfobot). Vazio = sem notificação.</small>
+                  <small class="text-muted">Seu ID no Telegram (pegue no @userinfobot). Recebe aviso de venda entregue, estoque baixo e estoque zerado. Vazio = sem notificação.</small>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label>Avisar estoque baixo com quantas contas ou menos?</label>
+                  <input type="number" min="0" class="form-control square" name="stock_low_threshold" placeholder="Ex: 3" value="<?php echo (int)$settings['stock_low_threshold']; ?>">
+                  <small class="text-muted">Quando uma variação chegar a esse número de contas disponíveis (ou menos), o bot te avisa no Telegram para repor antes de zerar.</small>
                 </div>
               </div>
               <div class="col-md-6">

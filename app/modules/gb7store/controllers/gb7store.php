@@ -56,6 +56,7 @@ class gb7store extends MX_Controller
         $data = array(
             'module'   => $this->module,
             'products' => $products,
+            'stock_low_threshold' => $this->model->stock_low_threshold(),
             'saved'    => get('saved'),
             'error'    => get('error'),
         );
@@ -68,17 +69,43 @@ class gb7store extends MX_Controller
         $file = null;
         $cover = null;
         $variations = array();
+        $orphans = array();
         if ($ids !== '') {
             $product = $this->model->get_product($ids);
             if (!empty($product)) {
                 $file = $this->model->get_product_file($product->id);
                 $cover = $this->model->get_product_cover($product->id);
-                $variations = $this->model->get_variations($product->id);
+                // Exibição: variações ativas primeiro (máx. 4 linhas no
+                // formulário); inativas antigas só ocupam linha se sobrar
+                // espaço — o estoque delas nunca é apagado por isso.
+                $all_variations = $this->model->get_variations($product->id);
+                $active = array();
+                $inactive = array();
+                foreach ($all_variations as $v) {
+                    if ((int)$v->status === 1) {
+                        $active[] = $v;
+                    } else {
+                        $inactive[] = $v;
+                    }
+                }
+                $variations = array_slice(array_merge($active, $inactive), 0, 4);
                 foreach ($variations as $v) {
                     $vlines = $this->model->get_available_stock_lines($product->id, (int)$v->id);
                     $v->stock_lines_text = implode("\n", $vlines);
                     $v->stock_available = count($vlines);
+                    $v->stock_sold = $this->model->count_sold_stock($product->id, (int)$v->id);
+                    $v->has_dynamic = $this->model->has_dynamic_stock($product->id, (int)$v->id);
                 }
+                $orphans = $this->model->get_orphan_stock_items($product->id);
+            }
+        }
+        $orphan_available_lines = array();
+        $orphan_sold = 0;
+        foreach ($orphans as $o) {
+            if ($o->status === 'available') {
+                $orphan_available_lines[] = $o->content;
+            } else {
+                $orphan_sold++;
             }
         }
         $data = array(
@@ -87,6 +114,10 @@ class gb7store extends MX_Controller
             'file'       => $file,
             'cover'      => $cover,
             'variations' => $variations,
+            'stock_low_threshold' => $this->model->stock_low_threshold(),
+            'orphan_available_text' => implode("\n", $orphan_available_lines),
+            'orphan_available_count' => count($orphan_available_lines),
+            'orphan_sold_count' => $orphan_sold,
         );
         $this->template->build('product_update', $data);
     }
@@ -163,6 +194,15 @@ class gb7store extends MX_Controller
             $fail('No máximo 4 variações por produto');
             return;
         }
+        $seen_var_names = array();
+        foreach ($variations as $var) {
+            $nkey = mb_strtolower(trim($var['name']), 'UTF-8');
+            if (isset($seen_var_names[$nkey])) {
+                $fail('Duas variações com o mesmo nome ("' . $var['name'] . '") — cada variação precisa de um nome único, porque o estoque é ligado pelo nome');
+                return;
+            }
+            $seen_var_names[$nkey] = true;
+        }
 
         // Estoque dinâmico das variações (um link/código por linha):
         // valida o tamanho das linhas. O estoque agora fica SÓ nas
@@ -183,8 +223,31 @@ class gb7store extends MX_Controller
         }
         // Guarda a posição original de cada variação no formulário, para
         // ligar as linhas de estoque à variação certa depois de salvar
-        // (save_variations recria as variações com ids novos).
+        // (save_variations preserva os ids por nome).
         // (form_index já vem do loop de variações acima.)
+
+        // Cadastro em lote (adicionar sem apagar) e caixa "zerar estoque".
+        $var_stock_add_raw = $this->input->post('var_stock_add');
+        $var_stock_add = array();
+        if (is_array($var_stock_add_raw)) {
+            foreach ($var_stock_add_raw as $i => $txt) {
+                $parsed = $this->model->normalize_stock_lines((string)$txt);
+                foreach ($parsed as $line) {
+                    if (mb_strlen($line, 'UTF-8') > 2000) {
+                        $fail('Cada linha do estoque dinâmico pode ter no máximo 2000 caracteres');
+                        return;
+                    }
+                }
+                $var_stock_add[(int)$i] = $parsed;
+            }
+        }
+        $var_stock_clear_raw = $this->input->post('var_stock_clear');
+        $var_stock_clear = array();
+        if (is_array($var_stock_clear_raw)) {
+            foreach ($var_stock_clear_raw as $i => $v) {
+                $var_stock_clear[(int)$i] = ((int)$v === 1);
+            }
+        }
 
         $is_new = ($ids === '');
         $product = $is_new ? null : $this->model->get_product($ids);
@@ -251,16 +314,36 @@ class gb7store extends MX_Controller
         // Variações (substitui todas: no máximo 4, já validadas acima).
         $this->model->save_variations($product_id, $variations);
 
-        // Estoque dinâmico das variações: substitui os itens disponíveis
-        // pelas linhas coladas, ligando cada uma à variação certa pela
-        // posição no formulário (save_variations recria as variações
-        // com ids novos).
-        $fresh_variations = $this->model->get_variations($product_id);
-        foreach ($variations as $idx => $var) {
-            $fi = isset($var['form_index']) ? (int)$var['form_index'] : $idx;
+        // Estoque dinâmico das variações. save_variations preserva os ids
+        // por nome, então o mapa nome -> variação é a ligação segura.
+        // Trava anti-apagão: campo de linhas vazio NÃO apaga estoque
+        // existente — zerar só com a caixa "apagar todo o estoque" marcada.
+        $fresh_by_name = array();
+        foreach ($this->model->get_variations($product_id) as $fv) {
+            $fkey = mb_strtolower(trim((string)$fv->name), 'UTF-8');
+            if (!isset($fresh_by_name[$fkey])) {
+                $fresh_by_name[$fkey] = $fv;
+            }
+        }
+        foreach ($variations as $var) {
+            $fi = isset($var['form_index']) ? (int)$var['form_index'] : 0;
+            $vkey = mb_strtolower(trim($var['name']), 'UTF-8');
+            if (!isset($fresh_by_name[$vkey])) {
+                continue;
+            }
+            $vid = (int)$fresh_by_name[$vkey]->id;
             $lines = isset($var_stock_lines[$fi]) ? $var_stock_lines[$fi] : array();
-            if (isset($fresh_variations[$idx])) {
-                $this->model->save_stock_items($product_id, (int)$fresh_variations[$idx]->id, $lines);
+            $clear = !empty($var_stock_clear[$fi]);
+            $existing_available = $this->model->count_available_stock($product_id, $vid);
+            if (empty($lines) && !$clear && $existing_available > 0) {
+                $this->model->log('stock_guard', 'Produto #' . $product_id . ' variação "' . $var['name'] . '": campo de estoque veio vazio — ' . $existing_available . ' conta(s) preservadas', null);
+            } else {
+                $this->model->save_stock_items($product_id, $vid, $lines);
+            }
+            $add_lines = isset($var_stock_add[$fi]) ? $var_stock_add[$fi] : array();
+            if (!empty($add_lines)) {
+                $added = $this->model->add_stock_items($product_id, $vid, $add_lines);
+                $this->model->log('stock_add', 'Produto #' . $product_id . ' variação "' . $var['name'] . '": ' . $added . ' conta(s) adicionadas em lote', null);
             }
         }
 
@@ -444,6 +527,7 @@ class gb7store extends MX_Controller
                 'bot_secret_token' => $this->model->get_setting('bot_secret_token', ''),
                 'support_username' => $this->model->get_setting('support_username', ''),
                 'notify_chat_id'   => $this->model->get_setting('notify_chat_id', ''),
+                'stock_low_threshold' => $this->model->stock_low_threshold(),
                 'mp_access_token'  => $this->model->get_setting('mp_access_token', ''),
                 'mp_webhook_secret' => $this->model->get_setting('mp_webhook_secret', ''),
             ),
@@ -476,6 +560,10 @@ class gb7store extends MX_Controller
         $this->model->set_setting('bot_username', $bot_username);
         $this->model->set_setting('support_username', $support_username);
         $this->model->set_setting('notify_chat_id', $notify_chat_id);
+        $threshold_raw = trim((string)$this->input->post('stock_low_threshold'));
+        if ($threshold_raw !== '') {
+            $this->model->set_setting('stock_low_threshold', (string)max(0, (int)$threshold_raw));
+        }
 
         // Secret do webhook do Telegram: gera um se ainda não existir.
         $secret = trim((string)$this->model->get_setting('bot_secret_token', ''));
