@@ -41,7 +41,7 @@ class Gb7store_telegram
      * os envios deste cliente: o Telegram bloqueia encaminhar, salvar
      * mídia e copiar o conteúdo nos clientes oficiais (e screenshot
      * no Android onde o cliente respeita a flag). Padrão: desligado —
-     * só quem chama este método ativa (ex.: VIP BOT).
+     * só quem chama este método ativa.
      */
     public function set_protect_content($enabled)
     {

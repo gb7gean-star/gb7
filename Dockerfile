@@ -21,7 +21,7 @@ RUN sed -i 's|http://deb.debian.org|http://archive.debian.org|g; s|http://securi
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # PHP 7.4 com limites generosos para uploads do painel
-# (mídia única até 45 MB e upload em lote da fila automática do VIP BOT)
+# (mídia única até 45 MB e upload em lote)
 RUN echo "upload_max_filesize = 50M" >> /usr/local/etc/php/conf.d/painel.ini \
     && echo "post_max_size = 250M" >> /usr/local/etc/php/conf.d/painel.ini \
     && echo "memory_limit = 512M" >> /usr/local/etc/php/conf.d/painel.ini \

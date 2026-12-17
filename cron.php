@@ -195,19 +195,3 @@ try {
     //echo "Erro de conexão: " . $e->getMessage();
 }
 
-// VIP BOT: aproveita este cron de 1 minuto (cron-job.org) para a
-// fila automática postar no horário e os vencidos serem removidos,
-// mesmo sem ninguém falando com os bots. A chamada é só um gatilho:
-// quem decide postar é o /cron/vipbot (intervalo + reserva de
-// horário evitam postagem duplicada). Falha aqui nunca quebra o
-// cron de pedidos acima.
-try {
-    $vip_ch = curl_init('https://segueinstaa.onrender.com/cron/vipbot');
-    curl_setopt($vip_ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($vip_ch, CURLOPT_CONNECTTIMEOUT, 5);
-    curl_setopt($vip_ch, CURLOPT_TIMEOUT, 20);
-    curl_exec($vip_ch);
-    curl_close($vip_ch);
-} catch (Throwable $vip_e) {
-    error_log('VIPBOT cron trigger: ' . $vip_e->getMessage());
-}
